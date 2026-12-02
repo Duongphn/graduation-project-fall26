@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { AuthController } from '../controllers/auth.controller.js';
 import { env } from '../config/env.js';
+import { authenticate } from '../middlewares/authenticate.js';
 import { createRateLimiter } from '../middlewares/rate-limit.js';
 import type { AuthService } from '../services/auth.service.js';
 
@@ -39,6 +40,8 @@ export function createAuthRouter(
   authRouter.post('/auth/forgot-password', controller.forgotPassword);
   authRouter.post('/auth/verify-reset-code', controller.verifyResetCode);
   authRouter.post('/auth/reset-password', controller.resetPassword);
+  // Đổi mật khẩu khi đang đăng nhập (vẫn đi qua giới hạn tần suất /auth/* ở trên)
+  authRouter.post('/auth/change-password', authenticate, controller.changePassword);
 
   // 4. Token Refresh & Logout
   authRouter.post('/auth/refresh-token', controller.refreshToken);

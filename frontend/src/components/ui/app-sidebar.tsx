@@ -72,7 +72,7 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { key: "wallet", label: "Ví ToyFlow", icon: Wallet, to: PATHS.wallet },
   { key: "favorites", label: "Danh sách yêu thích", icon: Heart },
   { key: "reviews", label: "Đánh giá nhận được", icon: Star, to: PATHS.myReviews },
-  { key: "password", label: "Đổi mật khẩu", icon: KeyRound },
+  { key: "password", label: "Đổi mật khẩu", icon: KeyRound, to: PATHS.changePassword },
 ];
 
 export function SidebarBrand() {

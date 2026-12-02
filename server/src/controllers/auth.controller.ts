@@ -16,6 +16,7 @@ import {
   forgotPasswordSchema,
   verifyResetCodeSchema,
   resetPasswordSchema,
+  changePasswordSchema,
   refreshTokenSchema,
   logoutSchema,
 } from '../validations/auth.validation.js';
@@ -370,6 +371,34 @@ export class AuthController {
     try {
       const validated = resetPasswordSchema.parse(req.body);
       const result = await this.authService.resetPassword(validated);
+
+      res.status(200).json({
+        success: true,
+        statusCode: 200,
+        message: result.message,
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
+   * POST /api/v1/auth/change-password (cần đăng nhập)
+   * Đổi mật khẩu bằng mật khẩu hiện tại; trả về cặp token mới cho thiết bị đang dùng
+   */
+  public changePassword = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const userId = req.auth?.userId;
+      if (!userId) {
+        throw new AppError(401, 'UNAUTHORIZED', 'Authentication required.');
+      }
+      const validated = changePasswordSchema.parse(req.body);
+      const result = await this.authService.changePassword(String(userId), validated);
 
       res.status(200).json({
         success: true,

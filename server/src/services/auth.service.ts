@@ -29,6 +29,7 @@ import type {
   VerifyResetCodeDTO,
   VerifyResetCodeResponse,
   ResetPasswordDTO,
+  ChangePasswordDTO,
   RefreshTokenResponse,
 } from '../types/auth.types.js';
 
@@ -881,6 +882,35 @@ export class AuthService {
     return {
       message: 'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới.',
     };
+  }
+
+  /**
+   * Đổi mật khẩu khi đang đăng nhập: phải đúng mật khẩu hiện tại và mật khẩu mới phải khác.
+   * Mọi Refresh Token cũ bị thu hồi (các thiết bị khác bị đăng xuất); thiết bị đang đổi nhận
+   * phiên mới ngay trong phản hồi nên không bị đăng xuất.
+   */
+  public async changePassword(
+    userId: string,
+    dto: ChangePasswordDTO,
+  ): Promise<{ message: string; tokens: AuthSessionResponse['tokens'] }> {
+    const user = await User.findById(userId);
+    if (!user) {
+      throw new AppError(404, 'USER_NOT_FOUND', 'Không tìm thấy người dùng tương ứng.');
+    }
+
+    if (!(await bcrypt.compare(dto.currentPassword, user.passwordHash))) {
+      throw new AppError(400, 'INVALID_CURRENT_PASSWORD', 'Mật khẩu hiện tại không đúng.');
+    }
+    if (await bcrypt.compare(dto.newPassword, user.passwordHash)) {
+      throw new AppError(400, 'PASSWORD_UNCHANGED', 'Mật khẩu mới phải khác mật khẩu hiện tại.');
+    }
+
+    user.passwordHash = await bcrypt.hash(dto.newPassword, 10);
+    await user.save();
+    await RefreshToken.deleteMany({ userId: user._id });
+
+    const { tokens } = await this.issueSession(user);
+    return { message: 'Đổi mật khẩu thành công.', tokens };
   }
 
   /**
