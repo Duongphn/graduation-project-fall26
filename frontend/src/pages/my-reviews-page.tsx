@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Pagination } from 'antd'
-import { ChevronRight, Home, Star } from 'lucide-react'
+import { ChevronRight, Home } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
@@ -8,7 +8,7 @@ import { QueryErrorAlert } from '../components/common'
 import { profileQuery } from '../features/profile/profile-queries'
 import { ReviewItem, ReviewListSkeleton } from '../features/reviews/components/review-item'
 import { REVIEWS_PAGE_SIZE, userReviewsQuery, type ReceivedRole } from '../features/reviews/reviews-api'
-import { SiteLayout } from '../layouts/site/site-layout'
+import { AccountLayout } from '../layouts/account/account-layout'
 import { PATHS } from '../routes/paths'
 
 const ROLE_TABS: { key: ReceivedRole | undefined; label: string }[] = [
@@ -52,24 +52,29 @@ export function MyReviewsPage() {
   const total = list.data?.total ?? 0
 
   return (
-    <SiteLayout>
-      <div className="home-container reviews-page">
-        <nav aria-label="Breadcrumb" className="reviews-page__crumbs">
-          <Link to={PATHS.home}>
+    <AccountLayout activeItem="reviews">
+      <div className="reviews-page">
+        <nav aria-label="Breadcrumb" className="tf-breadcrumb">
+          <Link to={PATHS.home} className="tf-breadcrumb__link">
             <Home aria-hidden /> Trang chủ
           </Link>
           <ChevronRight aria-hidden />
-          <span aria-current="page">Đánh giá nhận được</span>
+          <Link to={PATHS.profile} className="tf-breadcrumb__link">
+            Hồ sơ của tôi
+          </Link>
+          <ChevronRight aria-hidden />
+          <span aria-current="page" className="tf-breadcrumb__current">
+            Đánh giá nhận được
+          </span>
         </nav>
 
-        <header className="reviews-page__head">
-          <p className="reviews-page__eyebrow">
-            <Star aria-hidden /> Uy tín của bạn
-          </p>
-          <h1 className="reviews-page__title">Đánh giá nhận được</h1>
-          <p className="reviews-page__lead">
-            Những gì người thuê và chủ đồ nói về bạn sau mỗi đơn thuê hoàn tất.
-          </p>
+        <header className="listings-header">
+          <div className="listings-header__text">
+            <h1 className="listings-header__title">Đánh giá nhận được</h1>
+            <p className="listings-header__lead">
+              Những gì người thuê và chủ đồ nói về bạn sau mỗi đơn thuê hoàn tất.
+            </p>
+          </div>
         </header>
 
         <div className="reviews-page__tabs" role="tablist" aria-label="Lọc theo vai trò">
@@ -128,6 +133,6 @@ export function MyReviewsPage() {
           </>
         )}
       </div>
-    </SiteLayout>
+    </AccountLayout>
   )
 }

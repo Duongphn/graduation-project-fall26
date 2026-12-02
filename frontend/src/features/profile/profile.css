@@ -334,7 +334,7 @@
 
   /* Bước 2: mobile xếp Mật khẩu mới → Yêu cầu → Nhập lại; màn rộng đặt khối Yêu cầu cạnh hai ô */
   .pw-form__new {
-    @apply grid grid-cols-1 gap-x-8 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)];
+    @apply grid grid-cols-1 gap-x-8 lg:grid-cols-[minmax(0,28rem)_minmax(0,24rem)];
     grid-template-areas: 'password' 'rules' 'confirm';
   }
 
