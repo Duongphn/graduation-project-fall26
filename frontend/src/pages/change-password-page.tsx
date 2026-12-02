@@ -94,10 +94,6 @@ export function ChangePasswordPage() {
           <Home aria-hidden /> Trang chủ
         </Link>
         <ChevronRight aria-hidden />
-        <Link to={PATHS.profile} className="tf-breadcrumb__link">
-          Hồ sơ của tôi
-        </Link>
-        <ChevronRight aria-hidden />
         <span aria-current="page" className="tf-breadcrumb__current">
           Đổi mật khẩu
         </span>
