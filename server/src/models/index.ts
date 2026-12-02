@@ -5,6 +5,7 @@ export { Category, type ICategory } from './category.model.js';
 export { Conversation } from './conversation.model.js';
 export { Dispute, type IDispute } from './dispute.model.js';
 export { DonationRequest } from './donation-request.model.js';
+export { Favorite, type IFavorite } from './favorite.model.js';
 export { IdentityVerification, type IIdentityVerification } from './identity-verification.model.js';
 export { Message } from './message.model.js';
 export { Notification, type INotification } from './notification.model.js';

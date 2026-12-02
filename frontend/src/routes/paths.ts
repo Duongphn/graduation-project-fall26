@@ -7,6 +7,7 @@ export const PATHS = {
   privacy: '/privacy',
   profile: '/profile',
   identityVerification: '/profile/verification',
+  changePassword: '/profile/password',
   myListings: '/listings',
   newListing: '/listings/new',
   editListing: '/listings/:toyId/edit',

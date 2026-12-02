@@ -102,6 +102,11 @@ export interface ResetPasswordDTO {
   newPassword: string;
 }
 
+export interface ChangePasswordDTO {
+  currentPassword: string;
+  newPassword: string;
+}
+
 export interface RefreshTokenResponse {
   accessToken: string;
   refreshToken: string;

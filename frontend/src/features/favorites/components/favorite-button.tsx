@@ -1,9 +1,11 @@
+import { useQuery } from '@tanstack/react-query'
+import { App } from 'antd'
 import { Heart } from 'lucide-react'
-import { useSyncExternalStore } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useIsSignedIn } from '../../../hooks/use-is-signed-in'
 import { PATHS } from '../../../routes/paths'
-import { readFavoriteIds, subscribeFavorites, toggleFavoriteId } from '../favorites-storage'
+import { getApiErrorMessage } from '../../../services/http-client'
+import { favoriteIdsQuery, useToggleFavorite } from '../favorites-api'
 
 interface FavoriteButtonProps {
   toyId: string
@@ -13,21 +15,31 @@ interface FavoriteButtonProps {
 
 /**
  * Nút ♡ trên thẻ đồ chơi. Khách → sang trang đăng nhập (đăng nhập xong quay lại trang đang xem);
- * đã đăng nhập → bật/tắt yêu thích.
+ * đã đăng nhập → lưu/bỏ lưu vào danh sách yêu thích của tài khoản.
  */
 export function FavoriteButton({ toyId, toyTitle, className = '' }: FavoriteButtonProps) {
+  const { message } = App.useApp()
   const isSignedIn = useIsSignedIn()
-  const favoriteIds = useSyncExternalStore(subscribeFavorites, readFavoriteIds)
+  const favoriteIds = useQuery({ ...favoriteIdsQuery, enabled: isSignedIn })
+  const toggle = useToggleFavorite()
   const navigate = useNavigate()
   const location = useLocation()
-  const isFavorite = isSignedIn && favoriteIds.includes(toyId)
+  const isFavorite = isSignedIn && (favoriteIds.data?.includes(toyId) ?? false)
 
   const handleClick = () => {
     if (!isSignedIn) {
       navigate(PATHS.login, { state: { from: location.pathname + location.search } })
       return
     }
-    toggleFavoriteId(toyId)
+    toggle.mutate(
+      { toyId, save: !isFavorite },
+      {
+        onSuccess: () => {
+          if (!isFavorite) message.success('Đã thêm vào danh sách yêu thích')
+        },
+        onError: (error) => message.error(getApiErrorMessage(error)),
+      },
+    )
   }
 
   return (

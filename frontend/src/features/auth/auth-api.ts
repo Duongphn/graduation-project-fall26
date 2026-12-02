@@ -81,6 +81,12 @@ export async function resetPassword(payload: { resetToken: string; newPassword: 
   await httpClient.post<ApiResponse<{ message: string }>>('/auth/reset-password', payload)
 }
 
+/** Đổi mật khẩu khi đang đăng nhập; server thu hồi các phiên cũ và trả cặp token mới cho thiết bị này */
+export async function changePassword(payload: { currentPassword: string; newPassword: string }): Promise<AuthTokens> {
+  const { data } = await httpClient.post<ApiResponse<{ tokens: AuthTokens }>>('/auth/change-password', payload)
+  return data.data.tokens
+}
+
 /** Đổi mã `googleCode` (backend gắn vào URL khi Gmail đã đăng ký) lấy phiên đăng nhập — mã chỉ dùng được một lần */
 export async function exchangeGoogleLoginCode(code: string): Promise<AuthSession> {
   const { data } = await httpClient.post<ApiResponse<AuthSession>>('/auth/google/exchange', { code })

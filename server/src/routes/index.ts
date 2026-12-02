@@ -38,6 +38,7 @@ import { createIdentityVerificationRouter } from './identity-verification.routes
 import { createAdminDisputeRouter } from './rental-dispute.routes.js';
 import { createRentalOrderRouter } from './rental-order.routes.js';
 import { createToyCatalogRouter } from './toy-catalog.routes.js';
+import { createFavoriteRouter } from './favorite.routes.js';
 import { createToyListingRouter } from './toy-listing.routes.js';
 import { createUsersRouter } from './user.routes.js';
 import { createPaymentRouter } from './payment.routes.js';
@@ -59,6 +60,8 @@ export function createApiRouter(container: Container): Router {
   router.use('/toys', createToyReviewsRouter(container.reviewService));
   router.use('/toys', createToyListingRouter(container.toyListingService));
   router.use('/toys', createToyCatalogRouter(container.toyCatalogService));
+
+  router.use('/favorites', createFavoriteRouter(container.favoriteService));
 
   router.use('/users', createUserReviewsRouter(container.reviewService));
   router.use('/users', authenticate, createUsersRouter(container.usersService));

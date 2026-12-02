@@ -85,6 +85,21 @@ export const resetPasswordSchema = z
 
 export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>
 
+/** Đổi mật khẩu khi đang đăng nhập; server kiểm tra lại mật khẩu hiện tại và mật khẩu mới khác cũ */
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại'),
+    password: newPasswordField,
+    confirmPassword: confirmPasswordField,
+  })
+  .refine(passwordsMatch.check, passwordsMatch.params)
+  .refine((values) => values.password !== values.currentPassword, {
+    message: 'Mật khẩu mới phải khác mật khẩu hiện tại',
+    path: ['password'],
+  })
+
+export type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>
+
 export function getPasswordStrength(password: string): 0 | 1 | 2 | 3 {
   if (!password) return 0
   let score = 0

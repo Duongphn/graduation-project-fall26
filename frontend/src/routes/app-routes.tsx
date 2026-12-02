@@ -18,6 +18,8 @@ import {
 import { ForgotPasswordPage } from '../pages/forgot-password-page'
 import { addressesQuery, latestVerificationQuery, profileQuery } from '../features/profile/profile-queries'
 import { IdentityVerificationPage } from '../pages/identity-verification-page'
+import { ChangePasswordPage } from '../pages/change-password-page'
+import { FavoritesPage } from '../pages/favorites-page'
 import { HomePage } from '../pages/home-page'
 import { LoginPage } from '../pages/login-page'
 import { MyListingsPage } from '../pages/my-listings-page'
@@ -252,6 +254,14 @@ export const router = createBrowserRouter([
     HydrateFallback: PageLoadingFallback,
   },
   {
+    path: PATHS.changePassword,
+    element: (
+      <RequireAuth>
+        <ChangePasswordPage />
+      </RequireAuth>
+    ),
+  },
+  {
     path: PATHS.identityVerification,
     loader: profileLoader,
     element: (
@@ -446,6 +456,14 @@ export const router = createBrowserRouter([
     element: (
       <RequireAuth>
         <RentalOrdersListPage role="renter" />
+      </RequireAuth>
+    ),
+  },
+  {
+    path: PATHS.favorites,
+    element: (
+      <RequireAuth>
+        <FavoritesPage />
       </RequireAuth>
     ),
   },

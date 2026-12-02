@@ -70,9 +70,9 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { key: "rentals", label: "Đơn đặt thuê", icon: ReceiptText, to: PATHS.myRentals },
   { key: "purchases", label: "Đơn mua bán", icon: ShoppingBag, to: PATHS.purchases },
   { key: "wallet", label: "Ví ToyFlow", icon: Wallet, to: PATHS.wallet },
-  { key: "favorites", label: "Danh sách yêu thích", icon: Heart },
+  { key: "favorites", label: "Danh sách yêu thích", icon: Heart, to: PATHS.favorites },
   { key: "reviews", label: "Đánh giá nhận được", icon: Star, to: PATHS.myReviews },
-  { key: "password", label: "Đổi mật khẩu", icon: KeyRound },
+  { key: "password", label: "Đổi mật khẩu", icon: KeyRound, to: PATHS.changePassword },
 ];
 
 export function SidebarBrand() {

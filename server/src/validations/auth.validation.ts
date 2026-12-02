@@ -89,6 +89,12 @@ export const resetPasswordSchema = z.object({
   newPassword: passwordField('Mật khẩu mới'),
 });
 
+/** Đổi mật khẩu khi đang đăng nhập: mật khẩu hiện tại chỉ cần có, mật khẩu mới theo quy tắc như lúc đăng ký */
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại'),
+  newPassword: passwordField('Mật khẩu mới'),
+});
+
 export const refreshTokenSchema = z.object({
   refreshToken: z.string().min(1, 'Refresh Token là bắt buộc'),
 });
