@@ -2,6 +2,7 @@ import { Image } from 'antd'
 import { AlertCircle, ImageOff, ShieldAlert } from 'lucide-react'
 
 import { inVietnam } from '../../../utils/dayjs'
+import { ReportButton } from '../../violation-reports/components/ReportButton'
 import type { ChatMessage } from '../chat-api'
 import type { PendingMessage } from '../hooks/use-chat-room'
 
@@ -10,6 +11,10 @@ export const MASKED_NOTICE =
   'Một số thông tin liên hệ đã được ẩn (***) để bảo vệ bạn. Hãy trao đổi và giao dịch ngay trên ToyFlow.'
 
 const timeOf = (iso: string) => inVietnam(iso).format('HH:mm')
+
+/** Dòng mô tả tin nhắn trong form báo cáo: nội dung (đã che) hoặc số ảnh */
+const messageLabel = (message: ChatMessage) =>
+  message.text ? `“${message.text}”` : message.images.length > 0 ? `[${message.images.length} ảnh]` : undefined
 
 function BubbleImages({ urls, alt }: { urls: (string | null)[]; alt: string }) {
   if (urls.length === 0) return null
@@ -60,6 +65,14 @@ export function MessageBubble({ message, mine, showSeen }: MessageBubbleProps) {
       <p className="chat-bubble__meta">
         <time dateTime={message.createdAt}>{timeOf(message.createdAt)}</time>
         {showSeen && <span className="chat-bubble__seen"> · Đã xem</span>}
+        {/* UC28: chỉ báo cáo được tin của người kia */}
+        {!mine && (
+          <ReportButton
+            target={{ kind: 'message', id: message.id, label: messageLabel(message) }}
+            className="chat-bubble__report"
+            title="Báo cáo tin nhắn này"
+          />
+        )}
       </p>
     </li>
   )

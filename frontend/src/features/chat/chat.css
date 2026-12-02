@@ -221,6 +221,15 @@
     @apply size-10 shrink-0 rounded-lg object-cover;
   }
 
+  /* UC28: báo cáo người đang trò chuyện */
+  .chat-room__report {
+    @apply grid size-9 shrink-0 place-items-center rounded-full text-tf-ink-muted hover:bg-tf-surface-low hover:text-tf-error focus-ring dark:text-slate-300 dark:hover:bg-night-800 dark:hover:text-red-300;
+  }
+
+  .chat-room__report svg {
+    @apply size-4;
+  }
+
   .chat-room__head-skeleton {
     @apply h-9 w-48 animate-pulse rounded-lg bg-tf-surface-low dark:bg-night-800;
   }
@@ -348,6 +357,15 @@
 
   .chat-bubble__meta {
     @apply px-1 text-[11px] text-tf-ink-muted tabular-nums dark:text-slate-400;
+  }
+
+  /* UC28: nút cờ nhỏ cạnh giờ gửi của tin người kia */
+  .chat-bubble__report {
+    @apply ml-1.5 inline-grid size-5 place-items-center rounded-full align-middle text-tf-ink-muted hover:bg-tf-surface-low hover:text-tf-error focus-ring dark:text-slate-500 dark:hover:bg-night-800 dark:hover:text-red-300;
+  }
+
+  .chat-bubble__report svg {
+    @apply size-3;
   }
 
   .chat-bubble__seen {
