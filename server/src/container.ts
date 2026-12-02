@@ -56,6 +56,7 @@ import { RentalSystemService } from './services/rental-system.service.js';
 import { RentalTimerService } from './services/rental-timer.service.js';
 import { PurchaseOrderService } from './services/purchase-order.service.js';
 import { SystemSettingService } from './services/system-setting.service.js';
+import { FavoriteService } from './services/favorite.service.js';
 import { ToyCatalogService } from './services/toy-catalog.service.js';
 import { ToyListingService } from './services/toy-listing.service.js';
 import { UsersService } from './services/user.service.js';
@@ -97,6 +98,7 @@ export interface ContainerOverrides {
   identityVerificationService?: IdentityVerificationService;
   toyListingService?: ToyListingService;
   toyCatalogService?: ToyCatalogService;
+  favoriteService?: FavoriteService;
   walletService?: WalletService;
   payosTopupService?: PayosTopupService;
   withdrawalService?: WithdrawalService;
@@ -121,6 +123,7 @@ export interface Container {
   identityVerificationService: IdentityVerificationService;
   toyListingService: ToyListingService;
   toyCatalogService: ToyCatalogService;
+  favoriteService: FavoriteService;
   walletService: WalletService;
   payosTopupService: PayosTopupService;
   withdrawalService: WithdrawalService;
@@ -222,6 +225,8 @@ export function createContainer(overrides: ContainerOverrides = {}): Container {
     repository: rentalOrderRepository,
   };
   const rentalOrderService = overrides.rentalOrderService ?? new RentalOrderService(rentalDeps);
+  const favoriteService = overrides.favoriteService ?? new FavoriteService(toyCatalogService);
+
   const rentalDisputeService =
     overrides.rentalDisputeService ?? new RentalDisputeService(rentalDeps);
   const reviewService =
@@ -254,6 +259,7 @@ export function createContainer(overrides: ContainerOverrides = {}): Container {
     identityVerificationService,
     toyListingService,
     toyCatalogService,
+    favoriteService,
     walletService,
     payosTopupService,
     withdrawalService,

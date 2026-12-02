@@ -161,6 +161,21 @@ export class ToyCatalogService {
   }
 
   /**
+   * Tin công khai theo danh sách id, giữ đúng thứ tự truyền vào (danh sách yêu thích).
+   * Tin đã ẩn, bị gỡ hoặc đã bán bị bỏ qua.
+   */
+  public async listByIds(ids: string[]): Promise<PublicToyDto[]> {
+    if (ids.length === 0) return [];
+    const soldToyIds = await this.ports.getSoldToyIds();
+    const records = await this.repository.findByIds({ excludeIds: soldToyIds }, ids);
+    const byId = new Map(records.map((record) => [record.id, record]));
+    return ids.flatMap((id) => {
+      const record = byId.get(id);
+      return record ? [toPublicDto(record)] : [];
+    });
+  }
+
+  /**
    * Tin có đơn thuê gần đây đứng trước (nhiều đơn hơn đứng trước), phần còn lại xếp theo tin mới nhất.
    * Khi chưa có đơn thuê nào, kết quả giống hệt sort=newest.
    */
