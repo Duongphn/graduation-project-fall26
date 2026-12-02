@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Bookmark, ChevronRight, Flag, Home, ShoppingBag } from 'lucide-react'
+import { Bookmark, ChevronRight, Home, ShoppingBag } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { OpenChatButton } from '../features/chat/components/open-chat-button'
@@ -14,6 +14,7 @@ import type { ToyDetail } from '../features/toy-catalog/toy-catalog-api'
 import { toyDetailQuery } from '../features/toy-catalog/toy-catalog-queries'
 import { formatVnd } from '../features/toy-listings/format-vnd'
 import { formatDate } from '../features/toy-listings/listing-display'
+import { ReportButton } from '../features/violation-reports/components/ReportButton'
 import { SiteLayout } from '../layouts/site/site-layout'
 import { profileQuery } from '../features/profile/profile-queries'
 import { useIsSignedIn } from '../hooks/use-is-signed-in'
@@ -173,7 +174,17 @@ export function OwnerCard({ toy }: { toy: ToyDetail }) {
         <strong className="owner-card__name">{toy.owner.displayName}</strong>
       </div>
       {!isOwner && (
-        <OpenChatButton kind="TOY" id={toy.id} className="tf-btn tf-btn--soft tf-btn--inline owner-card__chat" />
+        <>
+          <OpenChatButton kind="TOY" id={toy.id} className="tf-btn tf-btn--soft tf-btn--inline owner-card__chat" />
+          {/* Cùng cách nhận biết chủ tin với nút báo cáo tin đăng: không chờ hồ sơ tải xong */}
+          {getStoredUser()?.id !== toy.owner.id && (
+            <ReportButton
+              target={{ kind: 'user', id: toy.owner.id, label: toy.owner.displayName }}
+              className="owner-card__report"
+              title="Báo cáo người dùng này"
+            />
+          )}
+        </>
       )}
     </section>
   )
@@ -277,6 +288,7 @@ export function ToyDetailPage() {
   const isRent = data.listingType === 'rent'
   const isDonate = data.listingType === 'donate'
   const label = LISTING_LABELS[data.listingType]
+  const isOwnToy = getStoredUser()?.id === data.owner.id
   const badge = <span className={`toy-detail__badge toy-detail__badge--${data.listingType}`}>{label}</span>
 
   return (
@@ -297,9 +309,16 @@ export function ToyDetailPage() {
               <button type="button" className="toy-detail__action" disabled title={UPCOMING}>
                 <Bookmark aria-hidden /> Lưu
               </button>
-              <button type="button" className="toy-detail__action" disabled title={UPCOMING}>
-                <Flag aria-hidden /> Báo cáo
-              </button>
+              {/* UC28: chủ tin không tự báo cáo tin của mình (server cũng chặn: CANNOT_REPORT_SELF) */}
+              {!isOwnToy && (
+                <ReportButton
+                  target={{ kind: 'toy', id: data.id, label: data.title }}
+                  className="toy-detail__action"
+                  title="Báo cáo tin đăng vi phạm"
+                >
+                  Báo cáo
+                </ReportButton>
+              )}
             </div>
           </header>
 

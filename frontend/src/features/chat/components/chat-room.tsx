@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { QueryErrorAlert } from '../../../components/common'
 import { myRentalPath, PATHS, toyDetailPath } from '../../../routes/paths'
+import { ReportButton } from '../../violation-reports/components/ReportButton'
 import { counterpartName, type Conversation } from '../chat-api'
 import { useChatRoom } from '../hooks/use-chat-room'
 import { ChatAvatar } from './chat-avatar'
@@ -63,6 +64,14 @@ export function ChatRoom({ conversationId }: { conversationId: string }) {
               </p>
             </div>
             {conversation.toy?.imageUrl && <img src={conversation.toy.imageUrl} alt="" className="chat-room__toy" />}
+            {/* UC28: báo cáo người đang trò chuyện (tài khoản đã xóa thì không còn gì để báo cáo) */}
+            {conversation.counterpart && (
+              <ReportButton
+                target={{ kind: 'user', id: conversation.counterpart.id, label: counterpartName(conversation.counterpart) }}
+                className="chat-room__report"
+                title="Báo cáo người dùng này"
+              />
+            )}
           </>
         ) : (
           <span className="chat-room__head-skeleton" aria-hidden />

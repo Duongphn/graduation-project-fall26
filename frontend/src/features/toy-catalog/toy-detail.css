@@ -318,6 +318,29 @@
     margin-left: auto;
   }
 
+  /* UC28: icon-only "report this user" next to the chat button */
+  .owner-card__report {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    color: var(--pl-muted);
+    transition: background-color 0.15s, color 0.15s;
+  }
+
+  .owner-card__report:hover,
+  .owner-card__report:focus-visible {
+    background: var(--pl-navy-soft);
+    color: var(--pl-navy);
+  }
+
+  .owner-card__report svg {
+    width: 16px;
+    height: 16px;
+  }
+
   .booking-card {
     gap: 14px;
   }

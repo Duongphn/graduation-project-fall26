@@ -4,7 +4,7 @@ import { useApiMutation } from '../../hooks/useApiMutation'
 import { accountKeys } from '../accounts/hooks'
 import { auditLogKeys } from '../audit-logs/hooks'
 import { violationReportsApi } from './api'
-import type { ReportFilters, ReportListParams, ResolveReportInput } from './types'
+import type { CreateReportInput, ReportFilters, ReportListParams, ResolveReportInput } from './types'
 
 export const reportKeys = {
   all: ['violation-reports'] as const,
@@ -43,4 +43,20 @@ export const useResolveReport = ({ onSuccess }: { onSuccess?: () => void } = {})
     invalidate: [reportKeys.all, accountKeys.all, auditLogKeys.all],
     invalidateOnConflict: true,
     ...(onSuccess ? { onSuccess } : {}),
+  })
+
+// UC28: a user reports a toy post, a user or a message. The caller shows server errors
+// (409 REPORT_ALREADY_PENDING, 429 REPORT_RATE_LIMITED…) inside the form via onError.
+export const useCreateReport = ({
+  onSuccess,
+  onError,
+}: {
+  onSuccess?: () => void
+  onError?: (error: unknown) => boolean | void
+} = {}) =>
+  useApiMutation({
+    mutationFn: (input: CreateReportInput) => violationReportsApi.create(input),
+    successMessage: 'Đã gửi báo cáo. Admin sẽ xem xét và xử lý sớm.',
+    ...(onSuccess ? { onSuccess } : {}),
+    ...(onError ? { onError } : {}),
   })
