@@ -22,7 +22,7 @@ import {
 } from '../validations/rental-dispute.validation.js';
 import { RentalOrderCore } from './rental-order-core.js';
 import { toRentalOrderDto } from './rental-order.mapper.js';
-import { type RulingSplit, rulingEntries, rulingSplit } from './rental-pricing.js';
+import { type RulingSplit, rulingEntries, rulingSplit, voucherDiscountOf } from './rental-pricing.js';
 
 const HOUR_MS = 3_600_000;
 
@@ -240,7 +240,10 @@ export class RentalDisputeService extends RentalOrderCore {
       claimant === 'owner'
         ? Math.min(Math.round(rate * depositAmount), depositAmount - lateFee)
         : 0;
-    const rentRefund = claimant === 'renter' ? Math.round(rate * rentalFee) : 0;
+    // Chỉ hoàn trên phần tiền thuê người thuê đã thực trả (giá gốc trừ voucher)
+    const voucherDiscount = voucherDiscountOf(order.pricing);
+    const rentRefund =
+      claimant === 'renter' ? Math.round(rate * (rentalFee - voucherDiscount)) : 0;
     const split = rulingSplit({
       rentalFee,
       depositAmount,
@@ -248,6 +251,7 @@ export class RentalDisputeService extends RentalOrderCore {
       lateFee,
       compensation,
       rentRefund,
+      voucherDiscount,
     });
     return { split, compensation, rentRefund };
   }

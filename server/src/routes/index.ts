@@ -44,6 +44,7 @@ import { createUsersRouter } from './user.routes.js';
 import { createPaymentRouter } from './payment.routes.js';
 import { createPurchaseOrderRouter } from './purchase-order.routes.js';
 import { createWalletRouter } from './wallet.routes.js';
+import { createAdminVoucherRouter } from './voucher.routes.js';
 
 export function createApiRouter(container: Container): Router {
   const router = Router();
@@ -80,6 +81,7 @@ export function createApiRouter(container: Container): Router {
 
   // Admin back office and charity donations (each router checks requireActor / requireAdmin).
   router.use('/admin/categories', authenticate, adminCategoriesRouter);
+  router.use('/admin/vouchers', authenticate, createAdminVoucherRouter(container.voucherService));
   router.use('/admin/organizations', authenticate, adminOrganizationsRouter);
   router.use('/admin/toys', authenticate, adminToyModerationRouter);
   router.use('/admin/identity-verifications', authenticate, adminIdentityReviewRouter);

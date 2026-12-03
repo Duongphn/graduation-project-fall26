@@ -82,14 +82,56 @@ export interface RentalPeriod {
   endDate: Date;
 }
 
+/**
+ * Voucher đã áp khi thanh toán (UC09): chỉ giảm tiền thuê người thuê phải trả, tiền cọc giữ nguyên.
+ * Nền tảng chịu phần giảm, nên pricing.rentalFee vẫn là giá thuê gốc.
+ */
+export interface RentalVoucherSnapshot {
+  voucherId: string;
+  code: string;
+  discountAmount: number;
+}
+
+/** Kết quả xem trước voucher cho người thuê (không lộ phí nền tảng). */
+/**
+ * Một voucher người thuê chọn được cho đơn (GET /rentals/:id/vouchers). `discountAmount` tính
+ * trên tiền thuê của chính đơn này; `usable: false` kèm lý do khi chưa đạt điều kiện.
+ */
+export interface RentalVoucherOptionDto {
+  code: string;
+  discountType: 'percentage' | 'fixed';
+  discountValue: number;
+  maxDiscount?: number | undefined;
+  minOrderValue: number;
+  remaining: number;
+  validTo: Date;
+  usable: boolean;
+  discountAmount: number;
+  reason?: string | undefined;
+}
+
+export interface RentalVoucherPreviewDto {
+  code: string;
+  /** Giá thuê gốc, trước khi giảm */
+  rentalFee: number;
+  discountAmount: number;
+  /** Tiền thuê người thuê trả sau giảm */
+  rentalFeeAfterDiscount: number;
+  depositAmount: number;
+  totalPayable: number;
+}
+
 export interface RentalPricing {
   days: number;
   dailyRate: number;
+  /** Giá thuê gốc (chủ đồ nhận theo số này kể cả khi có voucher) */
   rentalFee: number;
   depositAmount: number;
   platformFeeRate: number;
   platformFee: number;
+  /** Số người thuê thực trả vào escrow: rentalFee − giảm voucher + depositAmount */
   totalPayable: number;
+  voucher?: RentalVoucherSnapshot | undefined;
 }
 
 export interface DateRange {
@@ -233,6 +275,8 @@ export interface RenterFinancialItemsDto {
   compensation?: number | undefined;
   /** Everything credited back to the renter's wallet (cancel or ruling) */
   totalRefunded?: number | undefined;
+  /** Voucher discount on the rent (paid by the platform) */
+  voucherDiscount?: number | undefined;
 }
 
 export interface OwnerFinancialItemsDto {
@@ -262,6 +306,8 @@ export interface AdminFinancialItemsDto {
   netEarnings: number;
   escrowBalance?: number | undefined;
   platformRevenue?: number | undefined;
+  /** Voucher discount the platform pays for this order (deducted from platformRevenue) */
+  voucherSubsidy?: number | undefined;
   renter?: RenterFinancialItemsDto | undefined;
   owner?: OwnerFinancialItemsDto | undefined;
 }
@@ -315,6 +361,7 @@ export interface RentalOrderItemPricingDto {
   totalPayable: number;
   platformFeeRate?: number | undefined;
   platformFee?: number | undefined;
+  voucher?: RentalVoucherSnapshot | undefined;
 }
 
 export interface RentalOrderItemDto {

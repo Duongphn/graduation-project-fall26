@@ -8,6 +8,7 @@ import {
   validateReturnRentalInput,
   validateSettleRentalInput,
 } from '../validations/rental-order.validation.js';
+import { payRentalBodySchema, voucherCodeBodySchema } from '../validations/voucher.validation.js';
 
 export class RentalOrderController {
   public constructor(private readonly service: RentalOrderService) {}
@@ -61,7 +62,37 @@ export class RentalOrderController {
   ): Promise<void> => {
     try {
       const orderId = req.params.id as string;
-      const data = await this.service.pay(req.auth!, orderId);
+      const { voucherCode } = payRentalBodySchema.parse(req.body ?? {});
+      const data = await this.service.pay(req.auth!, orderId, voucherCode);
+      res.status(200).json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  /** UC09: xem trước tiền thuê sau khi nhập voucher (chưa trừ lượt). */
+  public voucherOptions = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const data = await this.service.voucherOptions(req.auth!, req.params.id as string);
+      res.status(200).json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public previewVoucher = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const orderId = req.params.id as string;
+      const { voucherCode } = voucherCodeBodySchema.parse(req.body ?? {});
+      const data = await this.service.previewVoucher(req.auth!, orderId, voucherCode);
       res.status(200).json({ success: true, data });
     } catch (err) {
       next(err);

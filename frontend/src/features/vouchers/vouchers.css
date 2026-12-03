@@ -1,0 +1,19 @@
+@layer components {
+  /* Form tạo/sửa voucher: hai ô số cạnh nhau trên màn rộng */
+  .voucher-form__row {
+    @apply grid gap-x-4 sm:grid-cols-2;
+  }
+
+  /* Cột "Đã dùng" trong bảng voucher của Admin */
+  .voucher-usage {
+    @apply flex min-w-32 flex-col gap-1;
+  }
+
+  .voucher-usage__bar {
+    @apply h-1.5 overflow-hidden rounded-full bg-slate-200;
+  }
+
+  .voucher-usage__bar span {
+    @apply block h-full rounded-full bg-brand-button;
+  }
+}

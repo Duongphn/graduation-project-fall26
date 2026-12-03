@@ -105,6 +105,7 @@ export function toRentalOrderItemDto(
     rentalFee: doc.pricing.rentalFee,
     depositAmount: doc.pricing.depositAmount,
     totalPayable: doc.pricing.totalPayable,
+    ...(doc.pricing.voucher ? { voucher: doc.pricing.voucher } : {}),
   };
 
   if (!isRenter) {
@@ -154,6 +155,7 @@ export function toRentalOrderDetailDto(
     rentalFee: order.pricing.rentalFee,
     depositAmount: order.pricing.depositAmount,
     totalPayable: order.pricing.totalPayable,
+    ...(order.pricing.voucher ? { voucher: order.pricing.voucher } : {}),
   };
   if (extras.viewerRole !== 'renter') {
     pricing.platformFeeRate = order.pricing.platformFeeRate;

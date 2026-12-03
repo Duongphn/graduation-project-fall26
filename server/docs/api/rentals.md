@@ -18,7 +18,9 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
 | `POST` | `/:id/accept` | UC07 | Owner | Accepts a pending rental request (`ACCEPTED`), starts 12h payment timer |
 | `POST` | `/:id/reject` | UC07 | Owner | Rejects a pending request (`REJECTED`) with a required reason, frees calendar |
 | `POST` | `/:id/cancel` | UC14 | Party | Cancels the order under the status policy (`CANCELLED`), refunds escrow for `PAID` orders, frees calendar |
-| `POST` | `/:id/pay` | UC08 | Renter | Debits Renter wallet into escrow (`PAID`) |
+| `GET` | `/:id/vouchers` | UC09 | Renter | Vouchers the renter can pick on an `ACCEPTED` order, with the discount for this order |
+| `POST` | `/:id/voucher-preview` | UC09 | Renter | Previews the price after a voucher code on an `ACCEPTED` order; does not use up a voucher use |
+| `POST` | `/:id/pay` | UC08, UC09 | Renter | Debits Renter wallet into escrow (`PAID`), optionally with a voucher code |
 | `POST` | `/:id/ship` | UC09 | Owner | Uploads handover photos and ships toy (`SHIPPING`), starts 48h receipt timer |
 | `POST` | `/:id/receive` | UC09 | Renter | Uploads receipt photos and starts rental period (`IN_USE`) |
 | `POST` | `/:id/return` | UC10 | Renter | Uploads return photos, computes late fee (`RETURNING`), starts 72h settlement timer |
@@ -207,6 +209,27 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
 - **Method / Path**: `POST /api/v1/rentals/:id/pay`
 - **Auth**: Renter only
 - **Response (`200 OK`)**: Updates status to `PAID`, posts double-entry transaction debiting Renter `totalPayable` and crediting `escrow`.
+- **Body (optional)**: `{ "voucherCode": "GIAM20" }` — case-insensitive.
+- **Voucher rules (UC09)**:
+  - Only the rental fee is discounted; the deposit is never reduced. The discount is capped at the rental fee (`maxDiscount` also caps percentage vouchers).
+  - Vouchers are issued by Admins (see [vouchers.md](vouchers.md)) and work on any owner's rental listing. The voucher must be `active`, inside `validFrom`–`validTo`, and the rental fee before discount must reach `minOrderValue`.
+  - The new pricing, the voucher use and the escrow posting happen in one transaction: an `INSUFFICIENT_BALANCE` or a voucher that just ran out changes nothing.
+  - The last use turns the voucher `used_up`; later attempts get `409 VOUCHER_USED_UP` ("Used Up"). Two renters racing for the last use: exactly one succeeds.
+  - **The platform (Admin) bears the discount V.** `pricing.rentalFee` and `pricing.platformFee` keep the original price; `pricing.totalPayable = rentalFee − V + depositAmount` is what the renter pays and what escrow holds; `pricing.voucher` holds `{ voucherId, code, discountAmount }`.
+  - Settlement GOOD: `escrow −(R+D−V)`, `owner +(R−F+L)` (same as without a voucher), `platform +(F−V)`, `renter +(D−L)`. Dispute ruling: frozen `R+D−V`, platform `F'−V`, owner and renter as without a voucher; the rent refund G is capped at the rent actually paid (`R−V`). The platform wallet may go negative when V > F (the only non-external wallet allowed to).
+  - Cancelling a `PAID` order refunds what the renter paid (minus the cancel fee, computed on the original rental fee) and gives the voucher use back in the same transaction (`used_up` → `active`; a voucher an Admin disabled stays `disabled`).
+  - Vouchers do not apply to purchase orders: `POST /purchase-orders/buy-now` with `voucherCode` is `400 VALIDATION_ERROR`.
+
+### 9a. Pick a Voucher (UC09)
+- **Method / Path**: `GET /api/v1/rentals/:id/vouchers`
+- **Who**: the renter, while the order is `ACCEPTED`.
+- **Response (`200 OK`)**: up to 20 vouchers that are `active`, inside their validity period and not used up: `{ code, discountType, discountValue, maxDiscount?, minOrderValue, remaining, validTo, usable, discountAmount, reason? }`. `discountAmount` is computed on this order's rental fee. A voucher whose `minOrderValue` the order does not reach is listed with `usable: false`, `discountAmount: 0` and the reason. Usable vouchers come first, biggest discount first. Picking one goes through the preview below, then `pay`.
+
+### 9b. Preview a Voucher (UC09)
+- **Method / Path**: `POST /api/v1/rentals/:id/voucher-preview`
+- **Auth**: Renter only; order must be `ACCEPTED`
+- **Body**: `{ "voucherCode": "GIAM20" }`
+- **Response (`200 OK`)**: `{ code, rentalFee, discountAmount, rentalFeeAfterDiscount, depositAmount, totalPayable }`. Same checks and errors as paying with a voucher; nothing is saved.
 
 ### 10. Ship Handover with Photos (UC09)
 - **Method / Path**: `POST /api/v1/rentals/:id/ship`
@@ -291,3 +314,8 @@ All error responses adhere to the standard envelope `{ "success": false, "error"
 | `DISPUTE_REPLY_CLOSED` | 409 | The reply comes after the 72h deadline |
 | `DISPUTE_ALREADY_RESOLVED` | 409 | Admin: the dispute already has a ruling |
 | `INSUFFICIENT_BALANCE` | 409 | Renter wallet balance is insufficient to pay totalPayable. Returns `{ required, balance, shortfall }` |
+| `VOUCHER_NOT_FOUND` | 404 | No voucher has this code |
+| `VOUCHER_USED_UP` | 409 | "Used Up": the voucher has no uses left |
+| `VOUCHER_DISABLED` | 409 | An Admin turned the voucher off |
+| `VOUCHER_NOT_STARTED` / `VOUCHER_EXPIRED` | 409 | Outside `validFrom`–`validTo` |
+| `MIN_ORDER_VALUE_NOT_MET` | 409 | Rental fee before discount is below `minOrderValue`. Returns `{ minOrderValue }` |

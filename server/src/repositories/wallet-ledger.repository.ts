@@ -158,7 +158,13 @@ export class WalletLedgerRepository implements WalletLedgerPort {
         const res = await this.walletModel.updateOne(
           {
             _id: new Types.ObjectId(entry.walletId),
-            $or: [{ ownerType: 'external' }, { balance: { $gte: debitAmount } }],
+            // external: tiền ra/vào hệ thống. platform: Admin bù giảm giá voucher khi quyết toán
+            // có thể vượt số phí đã thu (UC09), nên ví nền tảng được phép âm. Ví người dùng và
+            // escrow vẫn không bao giờ âm.
+            $or: [
+              { ownerType: { $in: ['external', 'platform'] } },
+              { balance: { $gte: debitAmount } },
+            ],
           },
           { $inc: { balance: -debitAmount } },
           { session },

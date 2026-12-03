@@ -8,6 +8,7 @@ export const auditAreaLabels: Record<string, string> = {
   toy: 'Tin đăng',
   identity: 'Xác minh danh tính',
   category: 'Danh mục',
+  voucher: 'Voucher',
   organization: 'Tổ chức từ thiện',
   donation: 'Quyên góp',
   user: 'Tài khoản',
@@ -31,6 +32,9 @@ export const auditActionLabels: Record<string, string> = {
   'category.show': 'Hiện danh mục',
   'category.delete': 'Xóa danh mục',
   'category.reorder': 'Sắp xếp danh mục',
+  'voucher.create': 'Tạo voucher',
+  'voucher.update': 'Sửa voucher',
+  'voucher.disable': 'Tắt voucher',
   'organization.create': 'Thêm tổ chức',
   'organization.update': 'Sửa tổ chức',
   'organization.hide': 'Ẩn tổ chức',
@@ -66,6 +70,7 @@ export const auditActionLabel = (action: string): string =>
 
 export const auditTargetLabels: Record<AuditTargetType, string> = {
   CATEGORY: 'Danh mục',
+  VOUCHER: 'Voucher',
   ORGANIZATION: 'Tổ chức',
   TOY: 'Tin đăng',
   DONATION_REQUEST: 'Yêu cầu quyên góp',

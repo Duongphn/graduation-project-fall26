@@ -14,6 +14,8 @@ export const adminRoutes: RouteObject[] = [
   { path: adminChildPath(adminPaths.identityVerifications, '/:id'), ...lazyPage(() => import('../features/identity-verifications/pages/IdentityVerificationDetailPage'), 'IdentityVerificationDetailPage') },
   // Toy categories (UC30)
   { path: adminChildPath(adminPaths.categories), ...lazyPage(() => import('../features/categories/pages/CategoriesPage'), 'CategoriesPage') },
+  // Rental vouchers (UC36): Admin issues discount codes, the platform bears the discount
+  { path: adminChildPath(adminPaths.vouchers), ...lazyPage(() => import('../features/vouchers/pages/AdminVouchersPage'), 'AdminVouchersPage') },
   // Charity organizations (FE-02, UC34)
   { path: adminChildPath(adminPaths.organizations), ...lazyPage(() => import('../features/organizations/pages/OrganizationsPage'), 'OrganizationsPage') },
   // Donation requests (FE-02, BF-04)

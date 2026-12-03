@@ -786,31 +786,24 @@
   }
 
   /* ---------- Mã giảm giá (đang khoá) ---------- */
+  /* Gợi ý voucher: mã được nhập ở bước thanh toán (UC09) */
   .rent-ticket__voucher {
     display: flex;
+    align-items: flex-start;
     gap: 8px;
-  }
-
-  .rent-ticket__voucher-input {
-    flex: 1;
-    min-width: 0;
-    height: 44px;
-    padding-inline: 12px;
+    padding: 10px 12px;
     border: 1px dashed var(--pl-rule-strong);
     border-radius: 8px;
-    background: transparent;
-    /* ≥ 16px để iOS không tự phóng to khi chạm vào ô nhập */
-    font-size: 16px;
-    color: var(--pl-ink);
-  }
-
-  .rent-ticket__voucher-input:disabled {
-    cursor: not-allowed;
-  }
-
-  .rent-ticket__voucher-input::placeholder {
-    font-size: 14px;
+    font-size: 13px;
+    line-height: 1.5;
     color: var(--pl-muted);
+  }
+
+  .rent-ticket__voucher svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
   }
 
   .rent-ticket__ghost-btn {
@@ -1155,10 +1148,6 @@
 
     .rent-ticket__span:not(.is-set) {
       display: none;
-    }
-
-    .rent-ticket__voucher {
-      flex-wrap: wrap;
     }
 
     .rent-ticket__ghost-btn {

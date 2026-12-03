@@ -30,6 +30,10 @@ export const createBuyNowSchema = z
     ward: z.string().trim().optional(),
     street: z.string().trim().optional(),
     notes: z.string().trim().max(500, 'Ghi chú tối đa 500 ký tự.').optional(),
+    // Voucher chỉ áp dụng cho đơn thuê (UC09): báo lỗi rõ thay vì lặng lẽ bỏ qua
+    voucherCode: z
+      .never({ error: 'Voucher chỉ áp dụng cho đơn thuê, không dùng cho đơn mua.' })
+      .optional(),
   })
   .superRefine((data, ctx) => {
     if (data.deliveryMethod === 'DELIVERY') {

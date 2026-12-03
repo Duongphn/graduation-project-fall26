@@ -13,6 +13,7 @@ export type AuditTargetType =
   | 'WITHDRAWAL_REQUEST'
   | 'MESSAGE'
   | 'SYSTEM_SETTING'
+  | 'VOUCHER'
 
 export interface AuditLogItem {
   id: string

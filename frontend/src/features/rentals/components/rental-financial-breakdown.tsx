@@ -39,6 +39,7 @@ const ifPositive = (row: MoneyRow): MoneyRow[] => (row.amount > 0 ? [row] : [])
  */
 const renterCostRows = (items: RenterFinancialItems): MoneyRow[] => [
   { label: 'Tiền thuê', amount: items.rentalFee },
+  ...ifPositive({ label: 'Giảm giá voucher', amount: items.voucherDiscount ?? 0, sign: '−' }),
   ...ifPositive({ label: 'Tiền thuê được hoàn', amount: items.rentRefunded ?? 0, sign: '−' }),
   { label: 'Phí trả trễ', amount: items.lateFee, sign: '+' },
   ...ifPositive({ label: 'Bồi thường hư hỏng', amount: items.compensation ?? 0, sign: '+' }),
@@ -119,6 +120,7 @@ export function RentalFinancialBreakdown({ breakdown }: { breakdown: Breakdown }
           <MoneyList
             label="Nền tảng"
             rows={[
+              ...ifPositive({ label: 'Nền tảng bù voucher', amount: breakdown.items.voucherSubsidy ?? 0, sign: '−' }),
               { label: 'Doanh thu nền tảng', amount: breakdown.platformRevenue ?? breakdown.items.platformRevenue ?? 0 },
               { label: 'Số dư ký quỹ', amount: breakdown.items.escrowBalance ?? 0 },
             ]}
