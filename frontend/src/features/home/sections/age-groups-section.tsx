@@ -5,12 +5,12 @@ import { AiAdvisorCard } from '../components/ai-advisor-card'
 import { IconBadge } from '../components/icon-badge'
 import { SectionHeader } from '../components/section-header'
 import { AGE_GROUPS } from '../home-content'
-import { TONE_CLASSES } from '../home-styles'
+import { HOME_SECTION_GAP, TONE_CLASSES } from '../home-styles'
 
 export function AgeGroupsSection() {
   return (
     <section
-      className="home-container mt-6 grid gap-6 sm:mt-8 lg:grid-cols-[1.8fr_1fr] lg:items-stretch"
+      className={`home-container grid gap-6 lg:grid-cols-[1.8fr_1fr] lg:items-stretch ${HOME_SECTION_GAP}`}
       aria-labelledby="home-ages-title"
     >
       <div>

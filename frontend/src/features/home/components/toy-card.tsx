@@ -28,13 +28,10 @@ export const TOY_CARD_MEDIA = 'relative grid aspect-[4/3] place-items-center ove
 /** py-[14px]: khoảng đệm dọc trước đây đến từ rule `.toy-card__body` của trang tìm kiếm — giữ để thẻ không đổi */
 export const TOY_CARD_BODY = 'flex flex-1 flex-col gap-1 px-1 py-[14px]'
 
-/**
- * Nhãn loại tin. Nhãn "Bán lại" không có nền: trước đây rule `.toy-card--sell .toy-card__badge`
- * của trang tìm kiếm xoá nền trắng của nhãn — giữ nguyên để giao diện không đổi.
- */
+/** Nhãn loại tin nằm trên ảnh: luôn có nền đặc để chữ đọc được trên mọi ảnh (kể cả ảnh tối) */
 const BADGE_CLASSES: Record<PublicToy['listingType'], string> = {
   rent: 'bg-white/95 text-tf-primary dark:bg-night-900/90 dark:text-sky-300',
-  sell: 'text-site-sale dark:text-orange-300',
+  sell: 'bg-white/95 text-site-sale dark:bg-night-900/90 dark:text-orange-300',
   donate: 'bg-white/95 text-tf-secondary dark:bg-night-900/90',
 }
 
@@ -59,8 +56,9 @@ export function ToyCard({ toy, category }: ToyCardProps) {
         >
           {LISTING_TYPE_LABELS[toy.listingType]}
         </span>
-        {/* z-10: nằm trên link phủ thẻ nên bấm ♡ không mở trang chi tiết */}
-        <FavoriteButton toyId={toy.id} toyTitle={toy.title} className="absolute top-2 right-2 z-10" />
+        {/* z-10: nằm trên link phủ thẻ nên bấm ♡ không mở trang chi tiết; ::before nới vùng bấm 32px → 44px */}
+        <FavoriteButton toyId={toy.id} toyTitle={toy.title} className="absolute top-2 right-2 z-10 before:absolute before:-inset-1.5 before:content-['']"
+        />
       </div>
 
       <div className={TOY_CARD_BODY}>

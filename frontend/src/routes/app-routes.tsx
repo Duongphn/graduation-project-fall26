@@ -79,14 +79,15 @@ const ignoreError = () => undefined
 /** Khách chưa đăng nhập: bỏ qua gọi API (chắc chắn 401) — RequireAuth sẽ chuyển sang trang đăng nhập */
 const isGuest = () => getAccessToken() === null
 
-/** Loader gọi API trước khi render trang và lưu kết quả vào cache react-query */
-async function homeLoader() {
-  await Promise.all([
-    queryClient.query(homeCategoriesQuery).catch(ignoreError), // GET /categories
-    queryClient.infiniteQuery(featuredRentalsQuery).catch(ignoreError), // GET /toys?listingType=rent&sort=popular&page=1
-    queryClient.infiniteQuery(resaleToysQuery).catch(ignoreError), // GET /toys?listingType=sell&sort=newest&page=1
-    queryClient.infiniteQuery(donateToysQuery).catch(ignoreError), // GET /toys?listingType=donate&sort=newest&page=1
-  ])
+/**
+ * Trang chủ: bắt đầu gọi API ngay nhưng KHÔNG chờ. Hero, header hiện tức thì; từng section tự hiện
+ * skeleton rồi dữ liệu khi API của nó trả về — một API chậm/lỗi không làm trắng cả trang.
+ */
+function homeLoader() {
+  void queryClient.prefetchQuery(homeCategoriesQuery) // GET /categories
+  void queryClient.prefetchInfiniteQuery(featuredRentalsQuery) // GET /toys/showcase?listingType=rent&sort=popular
+  void queryClient.prefetchInfiniteQuery(resaleToysQuery) // GET /toys/showcase?listingType=sell&sort=newest
+  void queryClient.prefetchInfiniteQuery(donateToysQuery) // GET /toys/showcase?listingType=donate&sort=newest
   return null
 }
 

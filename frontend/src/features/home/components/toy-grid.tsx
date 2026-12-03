@@ -77,11 +77,12 @@ export function ToyGrid({ query: queryOptions, listingType, empty }: ToyGridProp
         ))}
       </div>
 
-      <div className="mt-5 flex flex-col items-center gap-3">
-        <p className="text-xs text-site-muted dark:text-slate-400" aria-live="polite">
-          Đang xem {items.length} / {total} đồ chơi
-        </p>
-        {hasMore && (
+      {/* Đã hiện đủ thì ẩn cả dòng đếm lẫn nút "Xem thêm" */}
+      {hasMore && (
+        <div className="mt-5 flex flex-col items-center gap-3">
+          <p className="text-xs text-site-muted dark:text-slate-400" aria-live="polite">
+            Đang xem {items.length} / {total} đồ chơi
+          </p>
           <button
             type="button"
             className={`${homeButton('outline', 'pill')} min-w-48 disabled:cursor-wait disabled:opacity-70`}
@@ -98,8 +99,8 @@ export function ToyGrid({ query: queryOptions, listingType, empty }: ToyGridProp
               </>
             )}
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </>
   )
 }

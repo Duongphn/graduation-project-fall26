@@ -30,9 +30,15 @@ export type HomeButtonVariant = keyof typeof BUTTON_VARIANTS
 export const homeButton = (variant: HomeButtonVariant, size: keyof typeof BUTTON_SIZES = 'md') =>
   `${BUTTON_BASE} ${BUTTON_SIZES[size]} ${BUTTON_VARIANTS[variant]}`
 
-/** Link chữ kèm mũi tên, mũi tên nhích sang phải khi rê chuột ("Xem tất cả") */
+/**
+ * Link chữ kèm mũi tên, mũi tên nhích sang phải khi rê chuột ("Xem tất cả").
+ * Mobile: py-3 + -my-3 mở rộng vùng bấm lên ≥ 44px mà không đẩy bố cục.
+ */
 export const HOME_LINK =
-  'inline-flex shrink-0 items-center gap-1 rounded text-sm font-semibold text-site-primary hover:underline focus-ring dark:text-indigo-300 [&_svg]:size-4 [&_svg]:transition-transform [&_svg]:duration-300 [&_svg]:ease-out-quint hover:[&_svg]:translate-x-0.5'
+  'inline-flex shrink-0 items-center gap-1 rounded -my-3 py-3 sm:my-0 sm:py-0 text-sm font-semibold text-site-primary hover:underline focus-ring dark:text-indigo-300 [&_svg]:size-4 [&_svg]:transition-transform [&_svg]:duration-300 [&_svg]:ease-out-quint hover:[&_svg]:translate-x-0.5'
+
+/** Khoảng cách giữa các section của trang chủ — đủ thoáng để mỗi khối tách bạch */
+export const HOME_SECTION_GAP = 'mt-10 lg:mt-16'
 
 /** Lưới thẻ đồ chơi 2 → 3 → 4 → 5 cột — số cột PHẢI khớp hooks/use-grid-columns.ts */
 export const TOY_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'

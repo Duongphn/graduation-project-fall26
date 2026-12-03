@@ -46,7 +46,7 @@ export function ToyGridEmpty({ icon: Icon, title, description, ctaLabel, to, gho
         {Array.from({ length: ghostCount }, (_, index) => (
           <div
             key={index}
-            className={`${TOY_CARD_FRAME} border-dashed bg-white/70 hover:-translate-y-0.5 hover:border-site-primary/30 hover:shadow-[0_18px_36px_-26px_rgb(18_23_31/0.55)] dark:bg-night-900/60 dark:hover:border-site-primary/30`}
+            className={`${TOY_CARD_FRAME} border-dashed bg-white/70 dark:bg-night-900/60`}
           >
             <div className={`${TOY_CARD_MEDIA} ${GHOST_MEDIA_CLASSES[variant]}`} />
             <div className={TOY_CARD_BODY}>

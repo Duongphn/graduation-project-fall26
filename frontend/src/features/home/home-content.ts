@@ -128,10 +128,16 @@ export interface HeroSearchMode {
 /** Header ẩn ô tìm kiếm của nó cho tới khi người dùng cuộn qua ô tìm kiếm ở hero (tránh 2 ô cùng lúc) */
 export const HERO_SEARCH_ANCHOR_ID = 'home-hero-search'
 
+/** Hai link dưới ô tìm kiếm ở hero: luồng quyên góp và đăng đồ không cần tìm kiếm */
+export const HERO_QUICK_LINKS = [
+  { prompt: 'Muốn tặng đồ?', label: 'Quyên góp đồ chơi', to: PATHS.newDonation },
+  { prompt: 'Có đồ bé không chơi?', label: 'Đăng cho thuê / bán', to: PATHS.newListing },
+] as const
+
 /** Tab phía trên ô tìm kiếm ở hero: chọn tìm đồ cho thuê hay đồ bán lại (thay cho 3 card dịch vụ) */
 export const HERO_SEARCH_MODES: HeroSearchMode[] = [
   { value: 'rent', label: 'Thuê đồ chơi', placeholder: 'Bé cần đồ chơi gì? Ví dụ: Lego, xe đạp thăng bằng…' },
-  { value: 'sell', label: 'Mua đồ cũ', placeholder: 'Tìm đồ chơi cũ giá tốt? Ví dụ: búp bê, board game…' },
+  { value: 'sell', label: 'Mua lại', placeholder: 'Tìm đồ chơi cũ giá tốt? Ví dụ: búp bê, board game…' },
 ]
 
 export interface IconText {
@@ -143,7 +149,7 @@ export const TRUST_POINTS: IconText[] = [
   { icon: ShieldCheck, text: 'Người dùng xác minh CCCD' },
   { icon: Wallet, text: 'Tiền cọc giữ trong ví' },
   { icon: Camera, text: 'Ảnh bàn giao 2 chiều' },
-  { icon: Lock, text: 'Nạp ví qua PayOS (VietQR)' },
+  { icon: Lock, text: 'Nạp ví bằng mã QR ngân hàng' },
 ]
 
 export interface HeroBannerSlide {
@@ -169,7 +175,7 @@ export const HERO_BANNER_SLIDES: HeroBannerSlide[] = [
     tone: 'sky',
     icon: RefreshCw,
     eyebrow: 'Thuê theo ngày',
-    title: 'Mỗi tuần một món mới cho bé',
+    title: 'Chơi chán thì đổi, không phải mua thêm',
     description: 'Chơi vài tuần rồi đổi món khác. Tiền cọc được giữ trong ví ToyFlow và hoàn lại khi trả đồ.',
     highlights: ['Cọc giữ trong ví', 'Ảnh bàn giao 2 chiều'],
     ctaLabel: 'Xem đồ cho thuê',
@@ -288,7 +294,7 @@ export const AI_ADVISOR_CONTENT = {
   titleHighlight: 'Hỏi AI tư vấn',
   description: 'Cho biết tuổi, sở thích và ngân sách của bé. AI gợi ý những món đồ chơi đang có sẵn gần bạn.',
   inputLabel: 'Câu hỏi cho trợ lý AI',
-  inputPlaceholder: 'Bạn đang tìm đồ chơi gì cho bé?…',
+  inputPlaceholder: 'Bé cần đồ chơi gì?…',
   examplePromptsLabel: 'Hoặc thử hỏi',
   examplePrompts: ['Bé 4 tuổi thích xe', 'Đồ STEM dưới 50.000 đ/ngày'],
 }
@@ -304,7 +310,7 @@ export const RENTAL_GUARANTEE: IconText = {
 export const DONATION_CONTENT = {
   badge: 'Sẻ chia niềm vui · Cộng đồng ToyFlow',
   title: 'Góc yêu thương',
-  description: 'Đăng đồ chơi ở mục "Tặng". Gia đình khác hoặc tổ chức từ thiện đã xác minh sẽ gửi yêu cầu nhận đồ.',
+  description: 'Bấm “Tặng đồ chơi” để đăng món bé không chơi nữa. Gia đình khác hoặc tổ chức từ thiện đã xác minh sẽ gửi yêu cầu nhận đồ.',
   /**
    * Điểm nổi bật dạng chip. Đây là cam kết của nền tảng, KHÔNG phải số liệu —
    * khi backend có thống kê (số món đã tặng, số tổ chức) thì thay bằng số thật từ API.

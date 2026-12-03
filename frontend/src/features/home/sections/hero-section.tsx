@@ -1,12 +1,13 @@
-import { Search, Sparkles } from 'lucide-react'
+import { ArrowRight, Search, Sparkles } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { browseToysPath } from '../../../routes/paths'
 import type { ListingType } from '../../toy-listings/toy-listing-api'
 import { HeroBannerCarousel } from '../components/hero-banner-carousel'
 import {
   HERO_BANNER_SLIDES,
   HERO_CONTENT,
+  HERO_QUICK_LINKS,
   HERO_SEARCH_ANCHOR_ID,
   HERO_SEARCH_MODES,
   TRUST_POINTS,
@@ -29,13 +30,14 @@ export function HeroSection() {
           </p>
           <h1
             id="home-hero-title"
-            className="text-4xl leading-[1.1] font-bold tracking-[-0.02em] sm:text-5xl lg:text-[56px]"
+            className="text-4xl leading-[1.1] font-bold tracking-[-0.02em] text-balance sm:text-5xl lg:text-[56px]"
           >
             {HERO_CONTENT.titleLead}
             <span className="block text-site-hero-accent">{HERO_CONTENT.titleHighlight}</span>
           </h1>
           <p className="max-w-xl text-base leading-7 text-white/75">{HERO_CONTENT.lead}</p>
           <HeroSearch />
+          <HeroQuickLinks />
         </div>
 
         <HeroBannerCarousel slides={HERO_BANNER_SLIDES} label="Dịch vụ của ToyFlow" />
@@ -72,7 +74,7 @@ function HeroSearch() {
         {HERO_SEARCH_MODES.map((option) => (
           <label
             key={option.value}
-            className={`cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold transition-[background-color,color] duration-200 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-white ${
+            className={`cursor-pointer rounded-lg px-4 py-3 text-sm font-semibold sm:py-2 transition-[background-color,color] duration-200 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-white ${
               option.value === mode
                 ? 'bg-white text-site-hero shadow-sm hover:text-site-hero dark:bg-night-900 dark:text-white'
                 : 'text-white/80 hover:text-white'
@@ -91,7 +93,7 @@ function HeroSearch() {
         ))}
       </fieldset>
 
-      <div className="relative flex items-center gap-2 rounded-2xl bg-white p-2 shadow-[0_20px_40px_-20px_rgb(18_23_31/0.5)] dark:bg-night-900">
+      <div className="relative flex items-center gap-2 rounded-2xl bg-white p-2 shadow-[0_20px_40px_-20px_rgb(18_23_31/0.5)] transition-shadow focus-within:ring-[3px] focus-within:ring-site-highlight-bright dark:bg-night-900">
         <label htmlFor={inputId} className="sr-only">
           {HERO_CONTENT.searchLabel}
         </label>
@@ -110,5 +112,24 @@ function HeroSearch() {
         </button>
       </div>
     </form>
+  )
+}
+
+/** Lối vào 2 luồng không đi qua ô tìm kiếm: tặng đồ (quyên góp) và đăng đồ cho thuê / bán */
+function HeroQuickLinks() {
+  return (
+    <ul className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-white/75">
+      {HERO_QUICK_LINKS.map(({ prompt, label, to }) => (
+        <li key={to}>
+          {prompt}{' '}
+          <Link
+            to={to}
+            className="inline-flex items-center gap-1 rounded py-3 font-semibold text-white underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none sm:py-1 [&_svg]:size-4"
+          >
+            {label} <ArrowRight aria-hidden />
+          </Link>
+        </li>
+      ))}
+    </ul>
   )
 }

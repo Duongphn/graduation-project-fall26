@@ -217,7 +217,7 @@ export function AiAdvisorCard() {
           {isChatting ? AI_CHAT_CONTENT.inputLabel : AI_ADVISOR_CONTENT.inputLabel}
         </label>
         <div
-          className={`flex items-center gap-1.5 border border-white/15 bg-white/10 transition-[border-color,background-color] duration-200 focus-within:border-site-highlight-bright focus-within:bg-white/15 ${mode.field}`}
+          className={`flex items-center gap-1.5 border border-white/15 bg-white/10 transition-[border-color,background-color] duration-200 focus-within:border-site-highlight-bright focus-within:bg-white/15 focus-within:ring-2 focus-within:ring-white/70 ${mode.field}`}
         >
           <button
             type="button"
