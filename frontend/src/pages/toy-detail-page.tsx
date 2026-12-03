@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { Bookmark, ChevronRight, Home, ShoppingBag } from 'lucide-react'
+import { ChevronRight, Home, ShoppingBag } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { OpenChatButton } from '../features/chat/components/open-chat-button'
 import { RatingSummaryText } from '../features/reviews/components/star-rating'
 import { ToyReviews } from '../features/reviews/components/toy-reviews'
 import { RequestDonationCard } from '../features/donations/components/request-donation-card'
+import { FavoriteButton } from '../features/favorites/components/favorite-button'
 import { RentalBookingCard } from '../features/toy-catalog/components/rental-booking-card'
 import { SimilarToys } from '../features/toy-catalog/components/similar-toys'
 import { ToyGallery } from '../features/toy-catalog/components/toy-gallery'
@@ -306,9 +307,7 @@ export function ToyDetailPage() {
             <h1 className="toy-detail__title">{data.title}</h1>
             {data.listingType === 'rent' && <RatingSummaryText rating={data.rating} />}
             <div className="toy-detail__actions">
-              <button type="button" className="toy-detail__action" disabled title={UPCOMING}>
-                <Bookmark aria-hidden /> Lưu
-              </button>
+              <FavoriteButton toyId={data.id} toyTitle={data.title} className="toy-detail__favorite" />
               {/* UC28: chủ tin không tự báo cáo tin của mình (server cũng chặn: CANNOT_REPORT_SELF) */}
               {!isOwnToy && (
                 <ReportButton

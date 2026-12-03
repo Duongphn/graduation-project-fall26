@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
+import { renderWithProviders } from '../../../test/render'
 
 import type { ToyCard as ToyCardData } from '../toy-catalog-api'
 import { ToyCard } from './toy-card'
@@ -19,7 +20,7 @@ const base: ToyCardData = {
 }
 
 const renderCard = (toy: ToyCardData, distanceKm?: number) =>
-  render(
+  renderWithProviders(
     <MemoryRouter>
       <ToyCard toy={toy} index={0} distanceKm={distanceKm} />
     </MemoryRouter>,
