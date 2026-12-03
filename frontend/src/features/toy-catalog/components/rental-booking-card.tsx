@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import dayjs, { type Dayjs } from 'dayjs'
-import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, LogIn, ShieldCheck } from 'lucide-react'
+import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, LogIn, ShieldCheck, TicketPercent } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useIsSignedIn } from '../../../hooks/use-is-signed-in'
@@ -329,20 +329,11 @@ export function RentalBookingCard({ toy }: { toy: ToyDetail }) {
               </div>
             </div>
 
-            <div className="rent-ticket__voucher" title="Sắp ra mắt">
-              <label htmlFor="booking-voucher" className="sr-only">
-                Mã giảm giá
-              </label>
-              <input
-                id="booking-voucher"
-                className="rent-ticket__voucher-input"
-                placeholder="Mã giảm giá (sắp ra mắt)"
-                disabled
-              />
-              <button type="button" className="rent-ticket__ghost-btn" disabled>
-                Áp dụng
-              </button>
-            </div>
+            {/* Voucher nhập ở bước thanh toán, sau khi chủ đồ chấp nhận (UC09) */}
+            <p className="rent-ticket__voucher">
+              <TicketPercent aria-hidden />
+              Có mã giảm giá? Nhập khi thanh toán, sau khi chủ đồ chấp nhận. Mã chỉ giảm tiền thuê, không giảm cọc.
+            </p>
           </>
         )}
       </div>

@@ -1,13 +1,37 @@
 import { useQuery } from '@tanstack/react-query'
 import { App } from 'antd'
-import { Clock, Plus, RefreshCw, ShieldCheck, Wallet } from 'lucide-react'
-import { useState } from 'react'
+import { Check, Clock, Plus, RefreshCw, ShieldCheck, TicketPercent, Wallet, X } from 'lucide-react'
+import { useId, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { PATHS } from '../../../routes/paths'
 import { formatVnd } from '../../toy-listings/format-vnd'
-import { myWalletQuery, useRentalPayment, type InsufficientBalance, type RentalOrderDetail } from '../rental-orders-api'
+import {
+  myWalletQuery,
+  rentalVoucherOptionsQuery,
+  useRentalPayment,
+  useRentalVoucherPreview,
+  type InsufficientBalance,
+  type RentalOrderDetail,
+  type RentalVoucherOption,
+  type RentalVoucherPreview,
+} from '../rental-orders-api'
 import { suggestedTopupAmount, walletTopupLink } from '../../wallet/topup-session'
 import { formatDateTime } from '../rental-display'
+import { inVietnam } from '../../../utils/dayjs'
+
+/** Số voucher hiện sẵn; phần còn lại mở bằng "Xem thêm" */
+const VISIBLE_VOUCHER_OPTIONS = 3
+
+const voucherOptionMeta = (option: RentalVoucherOption) =>
+  [
+    option.discountType === 'percentage'
+      ? `${option.discountValue}%${option.maxDiscount ? `, tối đa ${formatVnd(option.maxDiscount)}` : ''}`
+      : null,
+    `còn ${option.remaining} lượt`,
+    `HSD ${inVietnam(option.validTo).format('DD/MM/YYYY')}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
 interface RentalPayPanelProps {
   order: RentalOrderDetail
@@ -16,8 +40,9 @@ interface RentalPayPanelProps {
 }
 
 /**
- * Người thuê trả tiền thuê + cọc bằng ví ToyFlow vào ký quỹ (UC08).
+ * Người thuê trả tiền thuê + cọc bằng ví ToyFlow vào ký quỹ (UC08), có thể nhập voucher (UC09).
  * So số dư với số cần trả ngay trên khung; thiếu tiền thì chỉ rõ còn thiếu bao nhiêu và cách nạp.
+ * Voucher chỉ giảm tiền thuê, tiền cọc giữ nguyên; lượt voucher chỉ bị trừ khi thanh toán thành công.
  */
 export function RentalPayPanel({ order, remaining }: RentalPayPanelProps) {
   const { modal } = App.useApp()
@@ -25,9 +50,58 @@ export function RentalPayPanel({ order, remaining }: RentalPayPanelProps) {
   const wallet = useQuery(myWalletQuery)
   // Số thiếu do server báo khi bấm thanh toán (số dư có thể đổi sau lần tải ví gần nhất)
   const [serverShortfall, setServerShortfall] = useState<InsufficientBalance | null>(null)
-  const pay = useRentalPayment(order.id, setServerShortfall)
+  // Voucher đã kiểm tra hợp lệ (xem trước); gửi kèm khi bấm thanh toán
+  const [voucherInput, setVoucherInput] = useState('')
+  const [applied, setApplied] = useState<RentalVoucherPreview | null>(null)
+  const [voucherError, setVoucherError] = useState<string | null>(null)
+  const voucherInputId = useId()
+  const voucherErrorId = useId()
+  const preview = useRentalVoucherPreview(order.id, (error) => setVoucherError(error.message))
+  // Voucher có sẵn để chọn; lỗi tải thì vẫn nhập mã tay được nên không báo
+  const voucherOptions = useQuery(rentalVoucherOptionsQuery(order.id))
+  const [showAllVouchers, setShowAllVouchers] = useState(false)
+  const pay = useRentalPayment(order.id, setServerShortfall, (error) => {
+    // Voucher vừa hết lượt hoặc hết hạn giữa lúc xem trước và lúc trả: bỏ mã, báo dưới ô nhập
+    setApplied(null)
+    setVoucherError(error.message)
+  })
 
-  const total = order.pricing.totalPayable
+  const checkVoucher = (code: string) => {
+    setVoucherError(null)
+    preview.mutate(code, {
+      onSuccess: (data) => {
+        setApplied(data)
+        setServerShortfall(null)
+      },
+    })
+  }
+
+  const applyVoucher = (event: FormEvent) => {
+    event.preventDefault()
+    const code = voucherInput.trim()
+    if (!code) {
+      setVoucherError('Nhập mã hoặc chọn một voucher bên dưới.')
+      return
+    }
+    checkVoucher(code)
+  }
+
+  const chooseVoucher = (code: string) => {
+    setVoucherInput(code)
+    checkVoucher(code)
+  }
+
+  const options = voucherOptions.data ?? []
+  const visibleOptions = showAllVouchers ? options : options.slice(0, VISIBLE_VOUCHER_OPTIONS)
+
+  const removeVoucher = () => {
+    setApplied(null)
+    setVoucherInput('')
+    setVoucherError(null)
+    setServerShortfall(null)
+  }
+
+  const total = applied?.totalPayable ?? order.pricing.totalPayable
   const balance = serverShortfall?.balance ?? wallet.data?.balance
   const shortfall = serverShortfall?.shortfall ?? (balance !== undefined ? Math.max(0, total - balance) : 0)
   const enough = balance !== undefined && shortfall === 0
@@ -41,7 +115,7 @@ export function RentalPayPanel({ order, remaining }: RentalPayPanelProps) {
       cancelText: 'Để sau',
       onOk: () => {
         setServerShortfall(null)
-        pay.mutate()
+        pay.mutate(applied?.code)
       },
     })
   }
@@ -73,8 +147,26 @@ export function RentalPayPanel({ order, remaining }: RentalPayPanelProps) {
             )}
           </dd>
         </div>
+        {applied && (
+          <>
+            <div>
+              <dt>Tiền thuê</dt>
+              <dd>{formatVnd(applied.rentalFee)}</dd>
+            </div>
+            <div className="rental-pay__discount">
+              <dt>
+                <TicketPercent aria-hidden /> Voucher {applied.code}
+              </dt>
+              <dd>−{formatVnd(applied.discountAmount)}</dd>
+            </div>
+            <div>
+              <dt>Tiền cọc (không giảm)</dt>
+              <dd>{formatVnd(applied.depositAmount)}</dd>
+            </div>
+          </>
+        )}
         <div>
-          <dt>Cần thanh toán (tiền thuê + cọc)</dt>
+          <dt>Cần thanh toán (tiền thuê{applied ? ' sau giảm' : ''} + cọc)</dt>
           <dd>−{formatVnd(total)}</dd>
         </div>
         <div className={`rental-pay__result ${enough ? 'is-ok' : balance !== undefined ? 'is-short' : ''}`}>
@@ -82,6 +174,101 @@ export function RentalPayPanel({ order, remaining }: RentalPayPanelProps) {
           <dd>{balance === undefined ? '—' : enough ? formatVnd(balance - total) : formatVnd(shortfall)}</dd>
         </div>
       </dl>
+
+      {applied ? (
+        <div className="rental-pay__voucher-applied">
+          <TicketPercent aria-hidden />
+          <p>
+            Đã áp mã <strong>{applied.code}</strong>: giảm {formatVnd(applied.discountAmount)} tiền thuê. Lượt dùng chỉ
+            bị trừ khi thanh toán thành công.
+          </p>
+          <button
+            type="button"
+            className="rental-pay__voucher-remove"
+            onClick={removeVoucher}
+            disabled={pay.isPending}
+            aria-label={`Bỏ voucher ${applied.code}`}
+          >
+            <X aria-hidden />
+          </button>
+        </div>
+      ) : (
+        <form className="rental-pay__voucher" onSubmit={applyVoucher} noValidate>
+          <label htmlFor={voucherInputId} className="rental-pay__voucher-label">
+            Mã giảm giá <span>(chỉ giảm tiền thuê, không giảm cọc)</span>
+          </label>
+          <div className="rental-pay__voucher-row">
+            <input
+              id={voucherInputId}
+              className="rental-pay__voucher-input"
+              value={voucherInput}
+              onChange={(event) => {
+                setVoucherInput(event.target.value.toUpperCase())
+                if (voucherError) setVoucherError(null)
+              }}
+              placeholder="VD: GIAM20"
+              maxLength={20}
+              autoComplete="off"
+              spellCheck={false}
+              aria-invalid={voucherError ? true : undefined}
+              aria-describedby={voucherError ? voucherErrorId : undefined}
+            />
+            <button type="submit" className="rental-btn rental-btn--ghost" disabled={preview.isPending}>
+              {preview.isPending ? 'Đang kiểm tra…' : 'Áp dụng'}
+            </button>
+          </div>
+          {voucherError && (
+            <p id={voucherErrorId} className="rental-pay__voucher-error" role="alert">
+              {voucherError}
+            </p>
+          )}
+
+          {options.length > 0 && (
+            <div className="rental-pay__voucher-options">
+              <p className="rental-pay__voucher-options-title">Hoặc chọn voucher có sẵn</p>
+              <ul>
+                {visibleOptions.map((option) => (
+                  <li key={option.code}>
+                    <button
+                      type="button"
+                      className="rental-pay__voucher-option"
+                      disabled={!option.usable || preview.isPending}
+                      onClick={() => chooseVoucher(option.code)}
+                      aria-label={
+                        option.usable
+                          ? `Chọn voucher ${option.code}, giảm ${formatVnd(option.discountAmount)}`
+                          : `Voucher ${option.code} chưa dùng được: ${option.reason ?? ''}`
+                      }
+                    >
+                      <TicketPercent aria-hidden className="rental-pay__voucher-option-icon" />
+                      <span className="rental-pay__voucher-option-body">
+                        <span className="rental-pay__voucher-option-head">
+                          <strong>{option.code}</strong>
+                          {option.usable && <span>Giảm {formatVnd(option.discountAmount)}</span>}
+                        </span>
+                        <span className="rental-pay__voucher-option-meta">
+                          {option.usable ? voucherOptionMeta(option) : option.reason}
+                        </span>
+                      </span>
+                      {option.usable && <Check aria-hidden className="rental-pay__voucher-option-pick" />}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {options.length > VISIBLE_VOUCHER_OPTIONS && (
+                <button
+                  type="button"
+                  className="rental-pay__voucher-more"
+                  onClick={() => setShowAllVouchers((value) => !value)}
+                  aria-expanded={showAllVouchers}
+                >
+                  {showAllVouchers ? 'Thu gọn' : `Xem thêm ${options.length - VISIBLE_VOUCHER_OPTIONS} voucher`}
+                </button>
+              )}
+            </div>
+          )}
+        </form>
+      )}
 
       {balance !== undefined && !enough && (
         <div className="rental-pay__topup" role="alert">

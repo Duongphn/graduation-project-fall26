@@ -26,7 +26,7 @@ Every MongoDB collection has one Mongoose model in `src/models/<name>.model.ts`,
 | `toy.model.ts` | `Toy` | toy catalog, toy listings, rental-orders, reviews | `bookingVersion` optimistic lock for concurrent bookings. `rating` {sum, count} of renters' toy ratings. API: `docs/api/toys.md`. |
 | `user.model.ts` | `User` | auth, users, identity verification, toy catalog, rental-orders | API: `docs/api/users.md`. |
 | `violation-report.model.ts` | `ViolationReport` | — | Scaffold. |
-| `voucher.model.ts` | `Voucher` | — | Scaffold. |
+| `voucher.model.ts` | `Voucher` | vouchers, rental-orders | Admin-issued rental vouchers (UC09, UC36), valid on any rental listing: `active` / `used_up` / `disabled`, `usedCount` of `quantity`, `createdBy` = the Admin. API: `docs/api/vouchers.md`. |
 | `wallet.model.ts` | `Wallet` | wallets, rental-orders | Double-entry ledger user and system wallets (`escrow`, `platform`, `external`). API: `docs/api/wallets.md`. |
 | `wallet-transaction.model.ts` | `WalletTransaction` | wallets, rental-orders | Zero-sum double-entry ledger transactions with idempotent `entryKey` and `postingKey`. |
 | `withdrawal-request.model.ts` | `WithdrawalRequest` | — | Scaffold. |

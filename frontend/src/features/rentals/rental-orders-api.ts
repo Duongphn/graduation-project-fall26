@@ -169,6 +169,8 @@ export interface RenterFinancialItems {
   compensation?: number
   /** Tổng tiền đã hoàn vào ví (khi huỷ hoặc theo phán quyết) */
   totalRefunded?: number
+  /** Voucher giảm trên tiền thuê (UC09) — nền tảng chịu, chủ đồ vẫn nhận đủ */
+  voucherDiscount?: number
 }
 
 export interface OwnerFinancialItems {
@@ -214,7 +216,7 @@ export interface AdminFinancialBreakdown {
   currency: string
   isEstimated: boolean
   items: RenterFinancialItems &
-    OwnerFinancialItems & { escrowBalance?: number; platformRevenue?: number }
+    OwnerFinancialItems & { escrowBalance?: number; platformRevenue?: number; voucherSubsidy?: number }
   renter?: RenterFinancialBreakdown
   owner?: OwnerFinancialBreakdown
   platformRevenue?: number
@@ -251,7 +253,7 @@ export interface RentalOrderItem {
   status: RentalStatus
   period: { startDate: string; endDate: string }
   pricing: Pick<RentalPricing, 'days' | 'dailyRate' | 'rentalFee' | 'depositAmount' | 'totalPayable'> &
-    Partial<Pick<RentalPricing, 'platformFee' | 'platformFeeRate'>>
+    Partial<Pick<RentalPricing, 'platformFee' | 'platformFeeRate' | 'voucher'>>
   toy?: RentalToySummary
   counterpart?: RentalParty
   /** Chỉ có khi quản trị viên xem đơn mình không tham gia */
@@ -280,6 +282,7 @@ export const rentalKeys = {
   list: (role: RentalListRole, filters: RentalListFilters) => ['rentals', role, filters] as const,
   detail: (orderId: string) => ['rentals', 'detail', orderId] as const,
   dispute: (orderId: string) => ['rentals', 'dispute', orderId] as const,
+  vouchers: (orderId: string) => ['rentals', 'vouchers', orderId] as const,
 }
 
 /** UC17: lý do người thuê khiếu nại khi nhận đồ (chủ đồ khiếu nại qua quyết toán Hư hỏng) */
@@ -549,19 +552,90 @@ export interface InsufficientBalance {
   shortfall: number
 }
 
-/**
- * Người thuê trả tiền thuê + cọc từ ví vào ký quỹ (POST /rentals/:id/pay). Ví không đủ tiền thì
- * không báo lỗi chung mà trả số tiền còn thiếu để khung thanh toán gợi ý nạp ví.
- */
-export const useRentalPayment = (orderId: string, onInsufficient: (details: InsufficientBalance) => void) =>
+/** Kết quả POST /rentals/:id/voucher-preview: giá sau khi nhập mã, chưa trừ lượt voucher */
+export interface RentalVoucherPreview {
+  code: string
+  rentalFee: number
+  discountAmount: number
+  rentalFeeAfterDiscount: number
+  depositAmount: number
+  totalPayable: number
+}
+
+/** Voucher người thuê chọn được cho đơn (GET /rentals/:id/vouchers); giảm nhiều nhất lên trước */
+export interface RentalVoucherOption {
+  code: string
+  discountType: 'percentage' | 'fixed'
+  discountValue: number
+  maxDiscount?: number
+  minOrderValue: number
+  remaining: number
+  validTo: string
+  /** false khi đơn chưa đạt điều kiện (vd. tiền thuê tối thiểu); `reason` nói vì sao */
+  usable: boolean
+  /** Số tiền giảm trên tiền thuê của chính đơn này */
+  discountAmount: number
+  reason?: string
+}
+
+export const rentalVoucherOptionsQuery = (orderId: string) =>
+  queryOptions({
+    queryKey: rentalKeys.vouchers(orderId),
+    queryFn: () => apiGet<RentalVoucherOption[]>(`/rentals/${orderId}/vouchers`),
+    staleTime: 30_000,
+  })
+
+/** Mã lỗi voucher server trả về: khung thanh toán hiện ngay dưới ô nhập mã thay vì toast */
+export const VOUCHER_ERROR_CODES = [
+  'VOUCHER_NOT_FOUND',
+  'VOUCHER_USED_UP',
+  'VOUCHER_DISABLED',
+  'VOUCHER_NOT_STARTED',
+  'VOUCHER_EXPIRED',
+  'MIN_ORDER_VALUE_NOT_MET',
+  'VALIDATION_ERROR',
+] as const
+
+export const isVoucherError = (error: unknown): error is ApiError =>
+  error instanceof ApiError && (VOUCHER_ERROR_CODES as readonly string[]).includes(error.code)
+
+/** UC09: xem trước số tiền sau khi nhập voucher; lỗi do khung thanh toán tự hiển thị */
+export const useRentalVoucherPreview = (orderId: string, onVoucherError: (error: ApiError) => void) =>
   useApiMutation({
-    mutationFn: () => apiPost<RentalOrder>(`/rentals/${orderId}/pay`),
+    mutationFn: (voucherCode: string) =>
+      apiPost<RentalVoucherPreview>(`/rentals/${orderId}/voucher-preview`, { voucherCode }),
+    onError: (error) => {
+      if (isVoucherError(error)) {
+        onVoucherError(error)
+        return true
+      }
+      return false
+    },
+  })
+
+/**
+ * Người thuê trả tiền thuê + cọc từ ví vào ký quỹ (POST /rentals/:id/pay), có thể kèm mã voucher (UC09).
+ * Ví không đủ tiền thì không báo lỗi chung mà trả số tiền còn thiếu để khung thanh toán gợi ý nạp ví;
+ * voucher vừa hết lượt hay hết hạn thì báo ngay dưới ô nhập mã.
+ */
+export const useRentalPayment = (
+  orderId: string,
+  onInsufficient: (details: InsufficientBalance) => void,
+  onVoucherError: (error: ApiError) => void = () => {},
+) =>
+  useApiMutation({
+    mutationFn: (voucherCode?: string) =>
+      apiPost<RentalOrder>(`/rentals/${orderId}/pay`, voucherCode ? { voucherCode } : {}),
     successMessage: 'Đã thanh toán. Tiền thuê và tiền cọc đang được giữ trong ví ký quỹ ToyFlow.',
     invalidate: [rentalKeys.all, walletKeys.me],
     invalidateOnConflict: true,
     onError: (error) => {
       if (error instanceof ApiError && error.code === 'INSUFFICIENT_BALANCE') {
         onInsufficient(error.details as InsufficientBalance)
+        return true
+      }
+      if (isVoucherError(error)) {
+        onVoucherError(error)
         return true
       }
       return false

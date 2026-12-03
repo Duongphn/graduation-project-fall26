@@ -20,6 +20,8 @@ export const auditTargetTypes = [
   'VIOLATION_REPORT',
   'SYSTEM_SETTING',
   'WITHDRAWAL_REQUEST',
+  'VOUCHER',
+  'DISPUTE',
 ] as const;
 export type AuditTargetType = (typeof auditTargetTypes)[number];
 

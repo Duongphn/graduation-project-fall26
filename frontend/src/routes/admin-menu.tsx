@@ -9,6 +9,7 @@ import {
   IdcardOutlined,
   SafetyCertificateOutlined,
   SettingOutlined,
+  TagsOutlined,
   TeamOutlined,
   WarningOutlined,
 } from '@ant-design/icons'
@@ -34,6 +35,7 @@ export const adminMenuItems: AdminMenuItem[] = [
   { key: 'toys', label: 'Duyệt tin đăng', icon: <AuditOutlined />, path: adminPaths.toys, pendingCounter: 'toys' },
   { key: 'identity-verifications', label: 'Xác minh danh tính', icon: <IdcardOutlined />, path: adminPaths.identityVerifications, pendingCounter: 'identityVerifications' },
   { key: 'categories', label: 'Danh mục đồ chơi', icon: <AppstoreOutlined />, path: adminPaths.categories },
+  { key: 'vouchers', label: 'Voucher đơn thuê', icon: <TagsOutlined />, path: adminPaths.vouchers },
   { key: 'organizations', label: 'Tổ chức từ thiện', icon: <HeartOutlined />, path: adminPaths.organizations },
   { key: 'disputes', label: 'Giải quyết khiếu nại', icon: <SafetyCertificateOutlined />, path: adminPaths.disputes },
   { key: 'donation-requests', label: 'Yêu cầu nhận tặng', icon: <GiftOutlined />, path: adminPaths.donationRequests },

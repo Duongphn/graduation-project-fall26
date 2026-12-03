@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Dispute, RentalOrder, Wallet, WalletTransaction } from '../src/models/index.js';
+import { AuditLog, Dispute, RentalOrder, Wallet, WalletTransaction } from '../src/models/index.js';
 import { rulingSplit } from '../src/services/rental-pricing.js';
 import {
   authHeader,
@@ -356,5 +356,13 @@ describe('UC19: Admin resolves a rental dispute', () => {
     // K = 100k: chủ đồ 135k + 100k, người thuê 500k − 350k + 100k
     expect(await balances()).toEqual({ escrow: 0, owner: 235_000, platform: 15_000, renter: 250_000 });
     expect(await WalletTransaction.countDocuments({ postingKey: `rental:${orderId}:ruling` })).toBe(4);
+    // Nhật ký hệ thống (UC31): đúng một dòng cho phán quyết đã ghi, kèm số tiền mỗi bên
+    const logs = await AuditLog.find({ action: 'dispute.resolve' }).lean();
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({
+      target_type: 'DISPUTE',
+      details: { ruling: 'RENTER_AT_FAULT', ownerAmount: 235_000, renterAmount: 100_000, compensation: 100_000 },
+    });
+    expect(String(logs[0]!.target_id)).toBe(disputeId);
   });
 });

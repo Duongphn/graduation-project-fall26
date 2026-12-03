@@ -1238,6 +1238,223 @@
     margin-top: 2px;
   }
 
+  /* Voucher (UC09): ô nhập mã, dòng giảm giá trong sổ quỹ và mã đã áp */
+  .rental-pay__ledger > .rental-pay__discount dt,
+  .rental-pay__ledger > .rental-pay__discount dd {
+    color: var(--rp-green);
+  }
+
+  .rental-pay__voucher {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .rental-pay__voucher-label {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--rp-ink);
+  }
+
+  .rental-pay__voucher-label span {
+    font-weight: 400;
+    color: var(--rp-muted);
+  }
+
+  .rental-pay__voucher-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .rental-pay__voucher-input {
+    flex: 1;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--rp-rule-strong);
+    border-radius: 8px;
+    background: var(--rp-paper);
+    font: inherit;
+    font-size: 15px;
+    letter-spacing: 0.04em;
+    color: var(--rp-ink);
+  }
+
+  .rental-pay__voucher-input:focus-visible {
+    outline: 2px solid var(--rp-navy);
+    outline-offset: 1px;
+  }
+
+  .rental-pay__voucher-input[aria-invalid='true'] {
+    border-color: var(--rp-red);
+  }
+
+  .rental-pay__voucher-row .rental-btn {
+    min-height: 40px;
+    flex: none;
+  }
+
+  .rental-pay__voucher-error {
+    font-size: 13px;
+    color: var(--rp-red);
+  }
+
+  /* Danh sách voucher chọn sẵn dưới ô nhập mã */
+  .rental-pay__voucher-options {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .rental-pay__voucher-options-title {
+    font-size: 13px;
+    color: var(--rp-muted);
+  }
+
+  .rental-pay__voucher-options ul {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .rental-pay__voucher-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px dashed var(--rp-rule-strong);
+    border-radius: 10px;
+    background: var(--rp-paper);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 150ms var(--rp-ease), background-color 150ms var(--rp-ease);
+  }
+
+  .rental-pay__voucher-option:hover:not(:disabled) {
+    border-color: var(--rp-green);
+    background: var(--rp-green-soft);
+  }
+
+  .rental-pay__voucher-option:focus-visible {
+    outline: 2px solid var(--rp-navy);
+    outline-offset: 1px;
+  }
+
+  .rental-pay__voucher-option:disabled {
+    cursor: not-allowed;
+    background: var(--rp-sunken);
+    opacity: 0.75;
+  }
+
+  .rental-pay__voucher-option-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: var(--rp-green);
+  }
+
+  .rental-pay__voucher-option:disabled .rental-pay__voucher-option-icon {
+    color: var(--rp-muted);
+  }
+
+  .rental-pay__voucher-option-body {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .rental-pay__voucher-option-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    font-size: 14px;
+    color: var(--rp-ink);
+  }
+
+  .rental-pay__voucher-option-head span {
+    font-weight: 600;
+    color: var(--rp-green);
+  }
+
+  .rental-pay__voucher-option-meta {
+    font-size: 12px;
+    color: var(--rp-muted);
+  }
+
+  .rental-pay__voucher-option-pick {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: var(--rp-muted);
+    opacity: 0;
+  }
+
+  .rental-pay__voucher-option:hover:not(:disabled) .rental-pay__voucher-option-pick {
+    opacity: 1;
+    color: var(--rp-green);
+  }
+
+  .rental-pay__voucher-more {
+    align-self: flex-start;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--rp-navy);
+  }
+
+  .rental-pay__voucher-more:hover {
+    text-decoration: underline;
+  }
+
+  .rental-pay__voucher-applied {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px dashed var(--rp-green);
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--rp-ink);
+  }
+
+  .rental-pay__voucher-applied > svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    color: var(--rp-green);
+  }
+
+  .rental-pay__voucher-applied p {
+    flex: 1;
+  }
+
+  .rental-pay__voucher-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    color: var(--rp-muted);
+  }
+
+  .rental-pay__voucher-remove:hover {
+    background: var(--rp-sunken);
+    color: var(--rp-ink);
+  }
+
+  .rental-pay__voucher-remove svg {
+    width: 16px;
+    height: 16px;
+  }
+
   .rental-pay__submit {
     width: 100%;
     min-height: 48px;

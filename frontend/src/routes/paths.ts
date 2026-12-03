@@ -90,6 +90,7 @@ export const adminPaths = {
   identityVerifications: `${ADMIN_ROOT}/identity-verifications`,
   identityVerification: (id: string) => `${ADMIN_ROOT}/identity-verifications/${id}`,
   categories: `${ADMIN_ROOT}/categories`,
+  vouchers: `${ADMIN_ROOT}/vouchers`,
   organizations: `${ADMIN_ROOT}/organizations`,
   donationRequests: `${ADMIN_ROOT}/donation-requests`,
   donationRequest: (id: string) => `${ADMIN_ROOT}/donation-requests/${id}`,

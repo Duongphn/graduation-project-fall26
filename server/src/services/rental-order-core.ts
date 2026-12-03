@@ -22,7 +22,7 @@ import { type IToy, Toy } from '../models/toy.model.js';
 import { type IUser, User } from '../models/user.model.js';
 import { withTransaction } from '../repositories/transaction.js';
 import { type RentalOrderRepository } from '../repositories/rental-order.repository.js';
-import { type SettleWallets, settlementEntries } from './rental-pricing.js';
+import { type SettleWallets, settlementEntries, voucherDiscountOf } from './rental-pricing.js';
 import { AppError } from '../utils/app-error.js';
 
 export interface RentalOrderServiceDeps {
@@ -191,6 +191,7 @@ export class RentalOrderCore {
         depositAmount: order.pricing.depositAmount,
         platformFee: order.pricing.platformFee,
         lateFee: order.returnInfo?.lateFee ?? 0,
+        voucherDiscount: voucherDiscountOf(order.pricing),
       },
       wallets,
     );

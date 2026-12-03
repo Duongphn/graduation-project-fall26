@@ -20,14 +20,24 @@ export interface DateRange {
  * Giá chốt bởi server. `totalPayable` = tiền thuê + cọc: phí nền tảng không thu thêm của người thuê
  * mà trừ vào phần tiền thuê chủ đồ nhận khi quyết toán.
  */
+/** Voucher đã áp khi thanh toán (UC09): chỉ giảm tiền thuê, nền tảng chịu phần giảm */
+export interface RentalVoucherSnapshot {
+  voucherId: string
+  code: string
+  discountAmount: number
+}
+
 export interface RentalPricing {
   days: number
   dailyRate: number
+  /** Giá thuê gốc; có voucher thì người thuê trả rentalFee − voucher.discountAmount */
   rentalFee: number
   depositAmount: number
   platformFeeRate: number
   platformFee: number
+  /** Số người thuê thực trả: tiền thuê sau giảm + tiền cọc */
   totalPayable: number
+  voucher?: RentalVoucherSnapshot
 }
 
 export interface RentalQuote {

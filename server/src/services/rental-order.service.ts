@@ -29,7 +29,14 @@ import {
 } from './rental-order.mapper.js';
 import { computeFinancialBreakdown } from './rental-financial-breakdown.js';
 import { notificationLinks } from './notification.links.js';
-import { computeLateFee, quotePricing } from './rental-pricing.js';
+import { computeLateFee, pricingWithVoucher, quotePricing } from './rental-pricing.js';
+import {
+  findVoucherByCode,
+  redeemVoucher,
+  releaseVoucher,
+  rentalVoucherDiscount,
+  rentalVoucherOptions,
+} from './voucher.service.js';
 import { rentalPolicyOf, withOrderPolicy } from './rental-policy.js';
 import {
   type RentalHistoryEntryDto,
@@ -37,7 +44,10 @@ import {
   type RentalOrderDto,
   type RentalOrderItemDto,
   type RentalPartyProfileDto,
+  type RentalPricing,
   type RentalQuoteDto,
+  type RentalVoucherOptionDto,
+  type RentalVoucherPreviewDto,
   type RentalSettings,
   type RentalTimelineActorDto,
   type RentalTimelineEntryDto,
@@ -404,7 +414,7 @@ export class RentalOrderService extends RentalOrderCore {
       },
       ...(isPaid
         ? {
-            inTransaction: async (_doc: RentalOrderDoc, session: ClientSession) => {
+            inTransaction: async (doc: RentalOrderDoc, session: ClientSession) => {
               await this.ledger.post(
                 `rental:${orderId}:cancel`,
                 { kind: 'rental_order', id: orderId },
@@ -412,6 +422,11 @@ export class RentalOrderService extends RentalOrderCore {
                 session,
                 'Hoàn tiền hủy đơn thuê',
               );
+              // Huỷ đơn đã thanh toán thì người thuê được trả lại lượt voucher (UC09)
+              const voucherId = doc.pricing.voucher?.voucherId;
+              if (voucherId) {
+                await releaseVoucher(voucherId, session);
+              }
             },
           }
         : {}),
@@ -627,8 +642,67 @@ export class RentalOrderService extends RentalOrderCore {
     };
   }
 
-  public async pay(actor: RequestActor, orderId: string): Promise<RentalOrderDto> {
-    await this.loadForParty(actor, orderId, 'renter');
+  /**
+   * Giá của đơn sau khi áp voucher, chưa trừ lượt. Voucher chỉ tồn tại ở luồng đơn thuê
+   * (đơn mua không nhận voucher), chỉ giảm tiền thuê và không giảm tiền cọc.
+   */
+  private async voucherPricing(
+    order: RentalOrderDoc,
+    voucherCode: string,
+    now: Date,
+  ): Promise<RentalPricing> {
+    const voucher = await findVoucherByCode(voucherCode);
+    const pricing = order.toObject().pricing;
+    const discountAmount = rentalVoucherDiscount(voucher, {
+      rentalFee: pricing.rentalFee,
+      now,
+    });
+    return pricingWithVoucher(pricing, {
+      voucherId: voucher._id.toString(),
+      code: voucher.code,
+      discountAmount,
+    });
+  }
+
+  /** Xem trước số tiền sau khi nhập voucher ở màn thanh toán; không trừ lượt dùng. */
+  /** UC09: voucher người thuê chọn được khi thanh toán đơn đang chờ thanh toán. */
+  public async voucherOptions(actor: RequestActor, orderId: string): Promise<RentalVoucherOptionDto[]> {
+    const order = await this.loadForParty(actor, orderId, 'renter');
+    this.assertStatus(order, 'ACCEPTED');
+    return rentalVoucherOptions({ rentalFee: order.pricing.rentalFee, now: this.clock.now() });
+  }
+
+  public async previewVoucher(
+    actor: RequestActor,
+    orderId: string,
+    voucherCode: string,
+  ): Promise<RentalVoucherPreviewDto> {
+    const order = await this.loadForParty(actor, orderId, 'renter');
+    this.assertStatus(order, 'ACCEPTED');
+    const pricing = await this.voucherPricing(order, voucherCode, this.clock.now());
+    const voucher = pricing.voucher!;
+
+    return {
+      code: voucher.code,
+      rentalFee: pricing.rentalFee,
+      discountAmount: voucher.discountAmount,
+      rentalFeeAfterDiscount: pricing.rentalFee - voucher.discountAmount,
+      depositAmount: pricing.depositAmount,
+      totalPayable: pricing.totalPayable,
+    };
+  }
+
+  /**
+   * UC08/UC09: trả tiền thuê + cọc từ ví vào escrow. Có voucher thì giá mới, lượt dùng voucher
+   * và bút toán nằm chung một transaction: ví không đủ tiền hay voucher vừa hết lượt thì không
+   * có gì thay đổi.
+   */
+  public async pay(
+    actor: RequestActor,
+    orderId: string,
+    voucherCode?: string,
+  ): Promise<RentalOrderDto> {
+    const loaded = await this.loadForParty(actor, orderId, 'renter');
 
     // Tạo ví trước khi mở transaction: lỗi trùng khoá khi upsert trong transaction sẽ huỷ cả transaction
     const [renterWallet, escrowWallet] = await Promise.all([
@@ -637,13 +711,22 @@ export class RentalOrderService extends RentalOrderCore {
     ]);
 
     const now = this.clock.now();
+    const discounted = voucherCode ? await this.voucherPricing(loaded, voucherCode, now) : undefined;
+
     const updated = await this.transition({
       orderId,
       from: 'ACCEPTED',
       to: 'PAID',
       changedBy: actor.userId,
       filter: { 'timer.dueAt': { $gt: now } },
+      set: discounted ? { pricing: discounted } : undefined,
+      note: discounted?.voucher
+        ? `Áp voucher ${discounted.voucher.code}: giảm ${discounted.voucher.discountAmount.toLocaleString('vi-VN')}đ tiền thuê`
+        : undefined,
       inTransaction: async (order, session) => {
+        if (discounted?.voucher) {
+          await redeemVoucher(discounted.voucher.voucherId, session);
+        }
         const totalPayable = order.pricing.totalPayable;
         const postingKey = `rental:${order._id.toString()}:pay`;
 

@@ -26,9 +26,8 @@ export class RentalDisputeController {
 
   public resolve = async (request: Request, response: Response): Promise<void> => {
     const { id } = getValidatedParams<IdParams>(response);
-    const admin = getAdminContext(request);
     const result = await this.service.resolve(
-      admin.actor.actorId,
+      getAdminContext(request),
       id,
       getValidatedBody<ResolveDisputeBody>(request),
     );

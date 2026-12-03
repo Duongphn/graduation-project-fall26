@@ -97,6 +97,16 @@ const pricingSchema = new Schema(
     platformFeeRate: { type: Number, required: true },
     platformFee: { type: Number, required: true },
     totalPayable: { type: Number, required: true },
+    voucher: {
+      type: new Schema(
+        {
+          voucherId: { type: String, required: true },
+          code: { type: String, required: true },
+          discountAmount: { type: Number, required: true },
+        },
+        { _id: false },
+      ),
+    },
   },
   { _id: false },
 );

@@ -72,15 +72,16 @@ function checkIsPaid(
  * goes to the owner and the rest to the renter. The fee is taken from the rent first.
  */
 function paidCancelSplit(order: IRentalOrder | RentalOrderDoc) {
-  const rentalFee = order.pricing?.rentalFee ?? 0;
   const depositAmount = order.pricing?.depositAmount ?? 0;
-  const total = order.pricing?.totalPayable ?? rentalFee + depositAmount;
+  // Tiền thuê người thuê thực trả: giá gốc trừ voucher
+  const rentPaid = (order.pricing?.rentalFee ?? 0) - (order.pricing?.voucher?.discountAmount ?? 0);
+  const total = order.pricing?.totalPayable ?? rentPaid + depositAmount;
   const fee = Math.min(Math.max(order.cancellation?.fee ?? 0, 0), total);
   return {
     fee,
     refund: total - fee,
-    rentRefunded: Math.max(0, rentalFee - fee),
-    depositRefunded: Math.max(0, depositAmount - Math.max(0, fee - rentalFee)),
+    rentRefunded: Math.max(0, rentPaid - fee),
+    depositRefunded: Math.max(0, depositAmount - Math.max(0, fee - rentPaid)),
   };
 }
 
@@ -119,6 +120,9 @@ export function computeFinancialBreakdown(
   const platformFee =
     order.pricing?.platformFee ?? Math.round(rentalFee * platformFeeRate);
   const lateFee = order.returnInfo?.lateFee ?? 0;
+  // Voucher (UC09): người thuê trả ít hơn giá gốc, nền tảng bù phần chênh; chủ đồ không bị ảnh hưởng
+  const voucherDiscount = order.pricing?.voucher?.discountAmount ?? 0;
+  const rentPaid = rentalFee - voucherDiscount;
 
   const isPaid = checkIsPaid(order, context);
   const depositPaid = isPaid ? depositAmount : 0;
@@ -138,11 +142,11 @@ export function computeFinancialBreakdown(
   if (order.status === 'PENDING' || order.status === 'ACCEPTED') {
     settlementStatus = 'PENDING_PAYMENT';
     depositRefunded = 0;
-    totalActualCost = rentalFee + lateFee;
+    totalActualCost = rentPaid + lateFee;
   } else if (order.status === 'DISPUTING') {
     settlementStatus = 'DISPUTED';
     depositRefunded = 0; // frozen in escrow
-    totalActualCost = rentalFee + lateFee;
+    totalActualCost = rentPaid + lateFee;
   } else if (isCancelled) {
     if (cancelSplit) {
       settlementStatus = 'REFUNDED';
@@ -160,19 +164,22 @@ export function computeFinancialBreakdown(
     settlementStatus = 'SETTLED';
     // renterAmount = D - L - K + G; the cost is everything paid that did not come back
     depositRefunded = Math.max(0, depositPaid - lateFee - ruling.compensationAmount);
-    totalActualCost = rentalFee + depositPaid - ruling.renterAmount;
+    totalActualCost = rentPaid + depositPaid - ruling.renterAmount;
     renterExtras.rentRefunded = ruling.rentRefundAmount;
     renterExtras.compensation = ruling.compensationAmount;
     renterExtras.totalRefunded = ruling.renterAmount;
   } else if (order.status === 'COMPLETED') {
     settlementStatus = 'SETTLED';
     depositRefunded = Math.max(0, depositPaid - lateFee);
-    totalActualCost = rentalFee + lateFee;
+    totalActualCost = rentPaid + lateFee;
   } else {
     // In-flight paid states: PAID, SHIPPING, IN_USE, RETURNING
     settlementStatus = 'HELD_IN_ESCROW';
     depositRefunded = Math.max(0, depositPaid - lateFee);
-    totalActualCost = rentalFee + lateFee;
+    totalActualCost = rentPaid + lateFee;
+  }
+  if (voucherDiscount > 0) {
+    renterExtras.voucherDiscount = voucherDiscount;
   }
 
   let renterDescription: string;
@@ -262,7 +269,8 @@ export function computeFinancialBreakdown(
     payoutStatus = 'PAID_OUT';
     lateCompensation = lateFee;
     netEarnings = ruling.ownerAmount;
-    ownerPlatformFee = ruling.platformFee;
+    // ruling.platformFee là phần nền tảng giữ sau khi bù voucher; chủ đồ thấy phí gốc
+    ownerPlatformFee = ruling.platformFee + voucherDiscount;
     ownerExtras.compensation = ruling.compensationAmount;
     ownerExtras.rentRefund = ruling.rentRefundAmount;
   } else if (order.status === 'COMPLETED') {
@@ -340,8 +348,9 @@ export function computeFinancialBreakdown(
     }
   }
 
-  // Phí nền tảng chỉ vào ví platform khi quyết toán (postSettleLedger) hoặc theo phán quyết
-  const platformRevenue = order.status === 'COMPLETED' ? ownerPlatformFee : 0;
+  // Phí nền tảng chỉ vào ví platform khi quyết toán (postSettleLedger) hoặc theo phán quyết,
+  // trừ phần nền tảng bù cho voucher (có thể âm)
+  const platformRevenue = order.status === 'COMPLETED' ? ownerPlatformFee - voucherDiscount : 0;
 
   const adminItems: AdminFinancialItemsDto = {
     rentalFee,
@@ -356,6 +365,7 @@ export function computeFinancialBreakdown(
     netEarnings,
     escrowBalance,
     platformRevenue,
+    ...(voucherDiscount > 0 ? { voucherSubsidy: voucherDiscount } : {}),
     renter: renterItems,
     owner: ownerItems,
   };

@@ -15,6 +15,8 @@ import {
   type DisputeResolutionDto,
 } from '../types/rental-dispute.types.js';
 import { type RentalSettings } from '../types/rental-order.types.js';
+import { adminAuditEntry, writeAuditLog } from '../repositories/audit-log.repository.js';
+import type { AdminContext } from '../utils/admin-context.js';
 import { AppError } from '../utils/app-error.js';
 import {
   type DisputeListQuery,
@@ -22,7 +24,7 @@ import {
 } from '../validations/rental-dispute.validation.js';
 import { RentalOrderCore } from './rental-order-core.js';
 import { toRentalOrderDto } from './rental-order.mapper.js';
-import { type RulingSplit, rulingEntries, rulingSplit } from './rental-pricing.js';
+import { type RulingSplit, rulingEntries, rulingSplit, voucherDiscountOf } from './rental-pricing.js';
 
 const HOUR_MS = 3_600_000;
 
@@ -240,7 +242,10 @@ export class RentalDisputeService extends RentalOrderCore {
       claimant === 'owner'
         ? Math.min(Math.round(rate * depositAmount), depositAmount - lateFee)
         : 0;
-    const rentRefund = claimant === 'renter' ? Math.round(rate * rentalFee) : 0;
+    // Chỉ hoàn trên phần tiền thuê người thuê đã thực trả (giá gốc trừ voucher)
+    const voucherDiscount = voucherDiscountOf(order.pricing);
+    const rentRefund =
+      claimant === 'renter' ? Math.round(rate * (rentalFee - voucherDiscount)) : 0;
     const split = rulingSplit({
       rentalFee,
       depositAmount,
@@ -248,15 +253,17 @@ export class RentalDisputeService extends RentalOrderCore {
       lateFee,
       compensation,
       rentRefund,
+      voucherDiscount,
     });
     return { split, compensation, rentRefund };
   }
 
   public async resolve(
-    adminId: string,
+    context: AdminContext,
     disputeId: string,
     input: ResolveDisputeBody,
   ): Promise<DisputeDetailDto> {
+    const adminId = context.actor.actorId;
     const { dispute, order } = await this.loadCase(disputeId);
     if (!(OPEN_DISPUTE_STATUSES as readonly string[]).includes(dispute.status)) {
       throw new AppError(409, 'DISPUTE_ALREADY_RESOLVED', 'Khiếu nại này đã có phán quyết.');
@@ -337,6 +344,24 @@ export class RentalDisputeService extends RentalOrderCore {
           rulingEntries(split, wallets),
           session,
           'Quyết toán theo phán quyết khiếu nại',
+        );
+        // Nhật ký hệ thống (UC31): cùng transaction nên chỉ có dòng log khi phán quyết đã ghi
+        await writeAuditLog(
+          adminAuditEntry(
+            context,
+            'dispute.resolve',
+            { kind: 'DISPUTE', id: dispute._id.toString() },
+            {
+              orderCode: o.code,
+              ruling: input.ruling,
+              ownerAmount: split.owner,
+              renterAmount: split.renter,
+              platformFee: split.platform,
+              compensation,
+              rentRefund,
+            },
+          ),
+          session,
         );
       },
     });
