@@ -361,4 +361,51 @@ describe('NewDonationPage', () => {
     expect(await screen.findByText(/từ 3 đến 10 ảnh/)).toBeInTheDocument()
     expect(screen.queryByText(/từ 1 đến 10 ảnh/)).toBeNull()
   })
+
+  // UC27: an unsafe toy (banned list) is blocked on the page itself, before anything is uploaded.
+  it('blocks a banned toy: the submit button is disabled and nothing is sent', async () => {
+    const { user } = renderPage()
+
+    await user.click(screen.getByPlaceholderText(/^VD: Bộ đồ chơi lắp ráp/))
+    await user.paste('Súng bắn đạn nhựa cho bé')
+    await pickCategory(user, CARS.name)
+    await user.click(screen.getByRole('radio', { name: '3 - 6 tuổi (Mẫu giáo)' }))
+    await user.click(screen.getByRole('radio', { name: /^Như mới/ }))
+    await user.click(screen.getByPlaceholderText(/^Đồ chơi gồm những gì/))
+    await user.paste('Súng nhựa bắn đạn xốp, còn đủ băng đạn, đã lau sạch, vỏ không nứt vỡ hay trầy xước gì.')
+    await user.upload(screen.getByLabelText(/Kéo thả ảnh vào đây/), [
+      new File(['1'], '1.jpg', { type: 'image/jpeg' }),
+      new File(['2'], '2.jpg', { type: 'image/jpeg' }),
+      new File(['3'], '3.jpg', { type: 'image/jpeg' }),
+    ])
+    for (const box of screen.getAllByRole('checkbox')) await user.click(box)
+
+    expect(screen.getByText(/Đồ chơi có "súng bắn đạn" thuộc danh mục bị từ chối tiếp nhận/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Xác nhận & tạo phiếu quyên góp' })).toBeDisabled()
+    expect(post).not.toHaveBeenCalled()
+  }, 30_000)
+
+  // UC27: the 4 safety commitments are mandatory; with one missing nothing is sent.
+  it('does not send the ticket while a safety commitment is unticked', async () => {
+    const { user } = renderPage()
+
+    await user.click(screen.getByPlaceholderText(/^VD: Bộ đồ chơi lắp ráp/))
+    await user.paste('Bộ xếp hình gỗ 30 chi tiết')
+    await pickCategory(user, CARS.name)
+    await user.click(screen.getByRole('radio', { name: '3 - 6 tuổi (Mẫu giáo)' }))
+    await user.click(screen.getByRole('radio', { name: /^Như mới/ }))
+    await user.click(screen.getByPlaceholderText(/^Đồ chơi gồm những gì/))
+    await user.paste('Bộ xếp hình gỗ đủ 30 chi tiết, đã lau khử khuẩn, các góc bo tròn, không có mảnh vỡ.')
+    await user.upload(screen.getByLabelText(/Kéo thả ảnh vào đây/), [
+      new File(['1'], '1.jpg', { type: 'image/jpeg' }),
+      new File(['2'], '2.jpg', { type: 'image/jpeg' }),
+      new File(['3'], '3.jpg', { type: 'image/jpeg' }),
+    ])
+    const boxes = screen.getAllByRole('checkbox')
+    for (const box of boxes.slice(0, 3)) await user.click(box)
+    await submit(user)
+
+    expect(await screen.findByText('Cần xác nhận đủ 4 tiêu chí an toàn trước khi gửi phiếu.')).toBeInTheDocument()
+    expect(post).not.toHaveBeenCalled()
+  }, 30_000)
 })

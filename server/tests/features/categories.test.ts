@@ -230,6 +230,44 @@ describe('delete', () => {
     expect(refused.body.error).toMatchObject({ code: 'CATEGORY_IN_USE', details: { toyCount: 1 } });
     expect(await AuditLogModel.countDocuments({ action: 'category.delete' })).toBe(1);
   });
+  // UC25 "hide-only if in use": a category toys use cannot be deleted, but it can be hidden; the
+  // toys keep their category and it disappears from the public list until it is shown again.
+  it('hides a category that toys use, keeps their category, and still refuses to delete it', async () => {
+    const used = await createCategory('Xe điều khiển');
+    const toy = await createToy({ categoryId: used.id });
+
+    const listed = await get('?q=Xe');
+    expect(listed.body.data[0]).toMatchObject({ id: used.id, toyCount: 1, canDelete: false });
+
+    const hidden = await post(`/${used.id}/hide`);
+    expect(hidden.status).toBe(200);
+    expect(hidden.body.data).toMatchObject({ status: 'hidden' });
+    expect((await ToyModel.findById(toy._id).lean())?.categoryId.toString()).toBe(used.id);
+    expect((await request(app).get('/api/v1/categories')).body).toEqual([]);
+
+    const refused = await del(`/${used.id}`);
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe('CATEGORY_IN_USE');
+    expect(await CategoryModel.countDocuments({ _id: used.id })).toBe(1);
+
+    expect((await post(`/${used.id}/show`)).body.data.status).toBe('active');
+    expect((await request(app).get('/api/v1/categories')).body).toEqual([
+      expect.objectContaining({ id: used.id, name: 'Xe điều khiển' }),
+    ]);
+  });
+
+  it('lets a deleted name be used again, and refuses a duplicate of a hidden category', async () => {
+    const hiddenOne = await createCategory('Búp bê');
+    await post(`/${hiddenOne.id}/hide`);
+    const duplicate = await post('', { name: 'búp bê' });
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body.error.code).toBe('CATEGORY_NAME_TAKEN');
+
+    const unused = await createCategory('Thú bông');
+    await del(`/${unused.id}`);
+    expect((await post('', { name: 'Thú bông' })).status).toBe(201);
+  });
+
   // The race with a real toy save ("Category rules" in docs/api/toys.md) is in
   // toy-categories.test.ts.
 });
