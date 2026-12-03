@@ -2,7 +2,7 @@ import { HeartHandshake, Plus, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { PATHS } from '../../../routes/paths'
 import { DONATION_CONTENT } from '../home-content'
-import { homeButton } from '../home-styles'
+import { HOME_SECTION_GAP, homeButton } from '../home-styles'
 
 const STAR = 'absolute text-tf-tertiary-fixed'
 
@@ -12,7 +12,7 @@ const STAR = 'absolute text-tf-tertiary-fixed'
  */
 export function DonationSection() {
   return (
-    <section className="home-container mt-6 sm:mt-8" aria-labelledby="home-donation-title">
+    <section className={`home-container ${HOME_SECTION_GAP}`} aria-labelledby="home-donation-title">
       <div className="relative isolate grid items-center gap-6 overflow-hidden rounded-3xl bg-site-donate p-6 text-white shadow-[0_24px_48px_-28px_rgb(44_106_82/0.9)] sm:p-10 md:grid-cols-[1.3fr_1fr]">
         <DonationWaves />
 

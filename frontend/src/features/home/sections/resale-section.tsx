@@ -1,17 +1,18 @@
 import { Tag } from 'lucide-react'
 import { browseToysPath, PATHS, RESALE_TOYS_ANCHOR } from '../../../routes/paths'
 import { SectionHeader } from '../components/section-header'
+import { HOME_SECTION_GAP } from '../home-styles'
 import { ToyGrid } from '../components/toy-grid'
 import { resaleToysQuery } from '../home-queries'
 
 export function ResaleSection() {
   return (
-    <section id={RESALE_TOYS_ANCHOR} className="home-container mt-6 scroll-mt-24 sm:mt-8" aria-labelledby="home-resale-title">
+    <section id={RESALE_TOYS_ANCHOR} className={`home-container scroll-mt-24 ${HOME_SECTION_GAP}`} aria-labelledby="home-resale-title">
       <SectionHeader
         id="home-resale-title"
-        title="Đồ cũ bán lại"
+        title="Mua lại đồ cũ"
         highlight="giá tốt"
-        subtitle="Tiền được giữ trung gian, chỉ chuyển cho người bán khi bạn xác nhận đã nhận đồ"
+        subtitle="Đồ chơi còn tốt từ các gia đình, giá chỉ bằng một phần đồ mới"
         action={{ label: 'Xem tất cả', to: browseToysPath({ type: 'sell' }) }}
       />
       <ToyGrid

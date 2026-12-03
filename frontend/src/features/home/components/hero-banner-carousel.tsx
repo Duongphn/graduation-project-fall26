@@ -1,8 +1,9 @@
-import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
 import { useEffect, useRef, useState, type FocusEvent, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { usePrefersReducedMotion } from '../../../hooks/use-prefers-reduced-motion'
 import type { HeroBannerSlide } from '../home-content'
+import { HOME_LINK } from '../home-styles'
 
 const AUTOPLAY_MS = 5_000
 /** Vuốt ngang tối thiểu (px) để tính là chuyển slide */
@@ -28,7 +29,7 @@ const SLIDE_TONES: Record<HeroBannerSlide['tone'], { media: string; eyebrow: str
 }
 
 const ARROW_BUTTON =
-  'grid size-9 cursor-pointer place-items-center rounded-full bg-white/10 text-white ring-1 ring-white/20 transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none [&_svg]:size-4'
+  'grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-white/10 text-white ring-1 ring-white/20 transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none sm:size-9 [&_svg]:size-4'
 
 interface HeroBannerCarouselProps {
   slides: HeroBannerSlide[]
@@ -42,6 +43,8 @@ interface HeroBannerCarouselProps {
 export function HeroBannerCarousel({ slides, label }: HeroBannerCarouselProps) {
   const [activeIndex, setActiveIndex] = useState(0)
   const [isPaused, setIsPaused] = useState(false)
+  // Người dùng bấm "Tạm dừng": dừng hẳn (kể cả trên màn cảm ứng không có hover) cho tới khi bấm "Phát"
+  const [isStopped, setIsStopped] = useState(false)
   const prefersReducedMotion = usePrefersReducedMotion()
   const swipeStartX = useRef<number | null>(null)
   const count = slides.length
@@ -50,10 +53,10 @@ export function HeroBannerCarousel({ slides, label }: HeroBannerCarouselProps) {
 
   // Hẹn giờ lại sau mỗi lần đổi slide → bấm tay xong cũng đủ 5 giây mới tự chạy tiếp
   useEffect(() => {
-    if (isPaused || prefersReducedMotion || count < 2) return
+    if (isPaused || isStopped || prefersReducedMotion || count < 2) return
     const timer = window.setTimeout(() => setActiveIndex((index) => (index + 1) % count), AUTOPLAY_MS)
     return () => window.clearTimeout(timer)
-  }, [activeIndex, isPaused, prefersReducedMotion, count])
+  }, [activeIndex, isPaused, isStopped, prefersReducedMotion, count])
 
   const handlePointerDown = (event: PointerEvent) => {
     swipeStartX.current = event.clientX
@@ -96,7 +99,17 @@ export function HeroBannerCarousel({ slides, label }: HeroBannerCarouselProps) {
       </div>
 
       {count > 1 && (
-        <div className="mt-4 flex items-center justify-center gap-3">
+        <div className="mt-4 flex items-center justify-center gap-2 sm:gap-3">
+          {!prefersReducedMotion && (
+            <button
+              type="button"
+              className={ARROW_BUTTON}
+              aria-label={isStopped ? 'Phát banner tự động' : 'Tạm dừng banner tự động'}
+              onClick={() => setIsStopped((stopped) => !stopped)}
+            >
+              {isStopped ? <Play aria-hidden /> : <Pause aria-hidden />}
+            </button>
+          )}
           <button type="button" className={ARROW_BUTTON} aria-label="Banner trước" onClick={() => goTo(activeIndex - 1)}>
             <ChevronLeft aria-hidden />
           </button>
@@ -106,7 +119,7 @@ export function HeroBannerCarousel({ slides, label }: HeroBannerCarouselProps) {
                 key={slide.id}
                 type="button"
                 // Vùng bấm 24px (đủ lớn cho cảm ứng), chấm hiển thị nhỏ bên trong (::before)
-                className={`relative h-6 w-6 cursor-pointer rounded-full before:absolute before:top-1/2 before:left-1/2 before:h-2 before:w-5 before:-translate-1/2 before:rounded-full before:transition-[clip-path,background-color] before:duration-300 before:ease-out-quint before:content-[''] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none ${
+                className={`relative h-11 w-7 cursor-pointer rounded-full sm:h-6 sm:w-6 before:absolute before:top-1/2 before:left-1/2 before:h-2 before:w-5 before:-translate-1/2 before:rounded-full before:transition-[clip-path,background-color] before:duration-300 before:ease-out-quint before:content-[''] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none ${
                   index === activeIndex
                     ? 'before:bg-white before:[clip-path:inset(0_0_round_4px)]'
                     : 'before:bg-white/40 before:[clip-path:inset(0_6px_round_4px)]'
@@ -170,7 +183,8 @@ function BannerSlide({ slide, position, total, isActive }: BannerSlideProps) {
 
       <div className="flex flex-col gap-2 p-5 sm:p-6">
         <p className={`text-xs font-semibold tracking-[0.1em] uppercase ${SLIDE_TONES[slide.tone].eyebrow}`}>{slide.eyebrow}</p>
-        <h2 className="text-xl leading-7 font-bold tracking-[-0.01em]">{slide.title}</h2>
+        {/* Không dùng heading: banner nằm trong hero, không phải mục riêng của trang */}
+        <p className="text-xl leading-7 font-bold tracking-[-0.01em]">{slide.title}</p>
         <p className="text-sm leading-6 text-site-muted dark:text-slate-400">{slide.description}</p>
         <ul className="mt-1 flex flex-wrap gap-2">
           {slide.highlights.map((highlight) => (
@@ -182,12 +196,12 @@ function BannerSlide({ slide, position, total, isActive }: BannerSlideProps) {
             </li>
           ))}
         </ul>
-        <Link
-          to={slide.to}
-          className="mt-2 inline-flex items-center gap-1 self-start rounded text-sm font-semibold text-site-primary hover:underline focus-ring dark:text-indigo-300 [&_svg]:size-4 [&_svg]:transition-transform [&_svg]:duration-300 [&_svg]:ease-out-quint hover:[&_svg]:translate-x-0.5"
-        >
-          {slide.ctaLabel} <ArrowRight aria-hidden />
-        </Link>
+        {/* Bọc div: HOME_LINK đã dùng margin dọc (-my-3) nên không thêm mt-* trên chính link */}
+        <div className="mt-2">
+          <Link to={slide.to} className={HOME_LINK}>
+            {slide.ctaLabel} <ArrowRight aria-hidden />
+          </Link>
+        </div>
       </div>
     </article>
   )

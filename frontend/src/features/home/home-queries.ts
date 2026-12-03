@@ -16,7 +16,7 @@ import {
 export const HOME_TOYS_PAGE_SIZE = 20
 
 const HOME_STALE_TIME = 60_000
-/** Loader chờ query xong mới render trang: thử lại 1 lần thay vì 3 (mặc định) để lỗi mạng không làm trang treo lâu */
+/** Thử lại 1 lần thay vì 3 (mặc định) để section lỗi mạng sớm hiện nút "Thử lại" thay vì skeleton lâu */
 const HOME_RETRY = 1
 
 /** Trang chủ chỉ hiện danh mục gốc; danh mục con xem ở trang duyệt đồ chơi */
