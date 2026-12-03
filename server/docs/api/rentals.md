@@ -284,7 +284,7 @@ Mounted under `/api/v1/admin/disputes`, Admin only (`403 FORBIDDEN` otherwise).
   - `ruling`: `RENTER_AT_FAULT`, `OWNER_AT_FAULT`, `UNDETERMINED` or `FAIR_WEAR_AND_TEAR`.
   - `compensationRate`: 0, 25, 50, 75 or 100. Above 0 only when the ruling puts the fault on the other side of the claim (`RENTER_AT_FAULT` for an Owner damage report). Owner claim: `K = rate × D`, at most `D − L`; Renter claim: `G = rate × R`.
   - `adminDecision`: 30–500 characters, sent to both parties.
-  - Accepted once the respondent replied (UC18) or the reply deadline passed (`409 DISPUTE_REPLY_PENDING` before). One posting `rental:{id}:ruling` pays out the frozen R + D: `escrow −(R+D)`, `owner +(R−G−F'+L+K)`, `platform +F'` with `F' = p × (R−G)`, `renter +(D−L−K+G)`. The dispute becomes `resolved`, the order `COMPLETED` with `settlement.resolution`, and both parties get a `DISPUTE` notification. A second decision is `409 DISPUTE_ALREADY_RESOLVED` (GB-26).
+  - Accepted once the respondent replied (UC18) or the reply deadline passed (`409 DISPUTE_REPLY_PENDING` before). One posting `rental:{id}:ruling` pays out the frozen R + D: `escrow −(R+D)`, `owner +(R−G−F'+L+K)`, `platform +F'` with `F' = p × (R−G)`, `renter +(D−L−K+G)`. The dispute becomes `resolved`, the order `COMPLETED` with `settlement.resolution`, and both parties get a `DISPUTE` notification. The same transaction writes an audit log entry `dispute.resolve` (target `DISPUTE`, details: order code, ruling, owner and renter amounts, platform fee, compensation, rent refund). A second decision is `409 DISPUTE_ALREADY_RESOLVED` (GB-26).
 
 ---
 

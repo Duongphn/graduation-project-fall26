@@ -14,6 +14,7 @@ export type AuditTargetType =
   | 'MESSAGE'
   | 'SYSTEM_SETTING'
   | 'VOUCHER'
+  | 'DISPUTE'
 
 export interface AuditLogItem {
   id: string
