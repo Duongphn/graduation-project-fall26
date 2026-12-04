@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { useRevealOnScroll } from '../../../hooks/use-reveal-on-scroll'
 import { RatingSummaryText } from '../../reviews/components/star-rating'
+import { FavoriteButton } from '../../favorites/components/favorite-button'
 import { toyDetailPath } from '../../../routes/paths'
 import { formatVnd } from '../../toy-listings/format-vnd'
 import { conditionLevel, formatAgeRange, formatPostedAgo } from '../catalog-search-params'
@@ -127,6 +128,7 @@ export function ToyCard({ toy, index, distanceKm }: ToyCardProps) {
           </p>
         </div>
       </Link>
+      <FavoriteButton toyId={toy.id} toyTitle={toy.title} className="absolute top-2 right-2 z-10" />
     </article>
   )
 }
