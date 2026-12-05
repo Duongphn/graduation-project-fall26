@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { RentalOrder, Review, Toy } from '../src/models/index.js';
+import { RentalOrder, Review, Toy, User } from '../src/models/index.js';
 import {
   authHeader,
   buildRentalApp,
@@ -72,6 +72,20 @@ describe('UC24: submit and view rental reviews', () => {
     const sent = notifier.sent.filter((n: any) => n.userId === ownerId);
     expect(sent).toHaveLength(1);
     expect(sent[0].title).toBe('Bạn có đánh giá mới');
+  });
+
+  it('owner rating recomputes the renter trust score; a renter rating does not touch it', async () => {
+    expect((await post(orderId, renterAuth, { userRating: 1, toyRating: 1 })).status).toBe(201);
+    // createUser() starts both accounts at 80: a rating of the owner changes neither score
+    expect((await User.findById(renterId))?.trust?.score).toBe(80);
+    expect((await User.findById(ownerId))?.trust?.score).toBe(80);
+
+    expect((await post(orderId, ownerAuth, { userRating: 2 })).status).toBe(201);
+    expect((await User.findById(renterId))?.trust?.score).toBe(40);
+
+    const second = await completed();
+    expect((await post(second, ownerAuth, { userRating: 5 })).status).toBe(201);
+    expect((await User.findById(renterId))?.trust?.score).toBe(70);
   });
 
   it('owner reviews renter without toyRating', async () => {
