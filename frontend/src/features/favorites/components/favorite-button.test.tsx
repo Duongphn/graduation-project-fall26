@@ -31,7 +31,18 @@ beforeEach(() => {
   sessionStorage.clear()
 })
 
+const adminToken = `h.${btoa(JSON.stringify({ role: 'ADMIN' }))}.s`
+
 describe('FavoriteButton', () => {
+  it('is hidden for an Admin and never calls /favorites (403 for Admin tokens)', async () => {
+    localStorage.setItem('toyflow-access-token', adminToken)
+    renderButton()
+
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByRole('button', { name: /yêu thích/ })).not.toBeInTheDocument()
+    expect(get).not.toHaveBeenCalled()
+  })
+
   it('redirects guests to login while preserving the current toy URL', async () => {
     const user = userEvent.setup()
     renderButton()

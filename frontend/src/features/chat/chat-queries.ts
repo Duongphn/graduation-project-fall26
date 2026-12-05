@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom'
 
 import { useApiMutation } from '../../hooks/useApiMutation'
 import { useIsSignedIn } from '../../hooks/use-is-signed-in'
+import { useIsAdminAccount } from '../../hooks/use-is-admin-account'
 import { chatRoomPath } from '../../routes/paths'
 import {
   isRealtimeConnected,
@@ -144,7 +145,9 @@ export function useChatInboxRealtime(): boolean {
 /** Số tin chưa đọc trên icon Tin nhắn: đẩy qua socket, hỏi lại 30 giây một lần khi mất kết nối */
 export function useChatUnreadCount(): number {
   const connected = useChatInboxRealtime()
-  const signedIn = useIsSignedIn()
+  const isAdminAccount = useIsAdminAccount()
+  // Admin không có hộp thư (server trả 403): coi như chưa đăng nhập ở đây
+  const signedIn = useIsSignedIn() && !isAdminAccount
   const query = useQuery({
     ...chatUnreadCountQuery,
     enabled: signedIn,
