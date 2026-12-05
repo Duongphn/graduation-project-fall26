@@ -39,7 +39,11 @@ describe('shipDonationSchema', () => {
     expect(shipDonationSchema.safeParse(values({})).success).toBe(true)
   })
 
-  it('still checks a tracking code that is typed', () => {
-    expect(shipDonationSchema.safeParse(values({ trackingCode: 'ab' })).success).toBe(false)
+  // BUG-03: same rule as the server (R03 GB-58: optional free text; server 1–50 after trim)
+  it('takes a typed tracking code of 1 to 50 characters in any form, like the server', () => {
+    for (const trackingCode of ['A', 'ab', 'VTP 123.456/HN', 'Mã-GHN_12', 'X'.repeat(50), `  ${'Y'.repeat(50)}  `]) {
+      expect(shipDonationSchema.safeParse(values({ trackingCode })).success, trackingCode).toBe(true)
+    }
+    expect(shipDonationSchema.safeParse(values({ trackingCode: 'X'.repeat(51) })).success).toBe(false)
   })
 })

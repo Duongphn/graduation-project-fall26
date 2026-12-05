@@ -103,16 +103,76 @@ export const SAFETY_DECLARATION_MESSAGE =
 /**
  * Refuses a rent or sale listing whose Owner did not declare the toy safe (UC05):
  * 400 SAFETY_DECLARATION_REQUIRED with `details.field`. Asked on create and on every edit, since an
- * edit sends the listing back to review. Donation posts have their own safety check.
+ * edit sends the listing back to review. Donation posts are checked by assertDonationPostSafe.
  */
 export function assertSafetyDeclared(
   listingType: 'rent' | 'sell' | 'donate',
   declared: boolean,
 ): void {
   if (listingType === 'donate' || declared) return;
+  throwSafetyDeclarationRequired();
+}
+
+function throwSafetyDeclarationRequired(): never {
   throw new AppError(400, 'SAFETY_DECLARATION_REQUIRED', SAFETY_DECLARATION_MESSAGE, {
     field: 'safetyDeclaration',
   });
+}
+
+/**
+ * Toys a donation post may not offer (the "refused categories" of the donation form): a title or
+ * description holding one of these words, compared without diacritics or case and as whole
+ * words, is refused. Same list as the web form (donation-post-schema.ts BANNED_TOY_TERMS).
+ */
+export const DONATION_BANNED_TERMS = [
+  { term: 'sung ban dan', label: 'súng bắn đạn' },
+  { term: 'sung hoi', label: 'súng hơi' },
+  { term: 'phao hoa', label: 'pháo hoa' },
+  { term: 'phao no', label: 'pháo nổ' },
+  { term: 'slime', label: 'slime' },
+  { term: 'nam cham nho', label: 'nam châm nhỏ' },
+  { term: 'pin cuc ao', label: 'pin cúc áo' },
+  { term: 'hoa chat', label: 'hoá chất' },
+] as const;
+
+export const DONATION_BANNED_TERM_MESSAGE =
+  'Đồ chơi thuộc danh mục bị từ chối tiếp nhận, không thể tạo phiếu.';
+
+/** The banned words found in the texts (labels with diacritics), in list order. */
+export function findDonationBannedTerms(...texts: string[]): string[] {
+  const normalized = texts
+    .join(' ')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ');
+  const haystack = ` ${normalized} `;
+  return DONATION_BANNED_TERMS.filter(({ term }) => haystack.includes(` ${term} `)).map(
+    ({ label }) => label,
+  );
+}
+
+/**
+ * Server side of the donation form's safety section (R03 III.5.2.1 (3), GB-44): the Donor must
+ * tick the four safety checks (sent as `safetyDeclaration`, like a rent or sale listing:
+ * 400 SAFETY_DECLARATION_REQUIRED), and the toy must not be in a refused category
+ * (400 BANNED_TOY_TERM with `details.field` and `details.terms`).
+ */
+export function assertDonationPostSafe(post: {
+  title: string;
+  description: string;
+  safetyDeclaration: boolean;
+}): void {
+  if (!post.safetyDeclaration) throwSafetyDeclarationRequired();
+  const terms = findDonationBannedTerms(post.title, post.description);
+  if (terms.length > 0) {
+    throw new AppError(400, 'BANNED_TOY_TERM', DONATION_BANNED_TERM_MESSAGE, {
+      field: 'title',
+      terms,
+    });
+  }
 }
 
 /** Only `true` (JSON) or `"true"` (multipart) declares the toy safe; anything else does not. */

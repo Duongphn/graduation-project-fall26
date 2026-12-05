@@ -177,6 +177,8 @@ export function NewDonationPage() {
         maxAge: values.maxAge,
         description: values.description,
         images: photos.newFiles,
+        // Schema đã bắt tick đủ 4 cam kết; server kiểm lại (BUG-01)
+        safetyDeclaration: Object.values(values.safety).every(Boolean),
         // UC33 bước 4–5: tổ chức, cách bàn giao và ghi chú lưu cùng tin; Admin duyệt tin thì yêu cầu
         // được tạo
         ...(organizationId

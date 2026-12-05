@@ -11,7 +11,7 @@ import { LoginPage } from '../../pages/login-page'
 import { RegisterPage } from '../../pages/register-page'
 import { PATHS } from '../../routes/paths'
 import { httpClient } from '../../services/http-client'
-import { getAccessToken } from '../../services/token-storage'
+import { getAccessToken, getStoredUser } from '../../services/token-storage'
 import { renderWithProviders } from '../../test/render'
 
 // No network: each test decides what the server answers.
@@ -88,6 +88,52 @@ describe('Đăng ký xong được đăng nhập và mở trang chủ (R03 UC01 
     expect(router.state.location.pathname).toBe(PATHS.home)
     expect(post).toHaveBeenCalledWith('/auth/register/verify-otp', { email: EMAIL, otpCode: '123456' })
     await waitFor(() => expect(getAccessToken()).toBe(SESSION.tokens.accessToken))
+    // DEF-ST-82: lưu cả người dùng để các trang biết ai là người bán/chủ tin
+    expect(getStoredUser()).toEqual({ id: 'u1', fullName: 'Nguyễn Văn Mới' })
+  })
+})
+
+describe('Đăng nhập lưu kèm người dùng (DEF-ST-82)', () => {
+  it('email/mật khẩu: lưu token và id/tên người dùng', async () => {
+    const user = userEvent.setup()
+    post.mockImplementation(async (url: string) => {
+      if (url === '/auth/login') return ok(SESSION)
+      throw new Error(`unexpected ${url}`)
+    })
+    const router = renderAt(<LoginPage />, PATHS.login)
+
+    await user.type(await screen.findByLabelText('Số điện thoại hoặc email'), EMAIL)
+    await user.type(screen.getByLabelText('Mật khẩu'), 'Test@1234')
+    await user.click(screen.getByRole('button', { name: /Đăng nhập/ }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(PATHS.home))
+    expect(getAccessToken()).toBe(SESSION.tokens.accessToken)
+    expect(getStoredUser()).toEqual({ id: 'u1', fullName: 'Nguyễn Văn Mới' })
+  })
+
+  it('Google (Gmail đã đăng ký): đổi googleCode rồi lưu kèm người dùng', async () => {
+    post.mockImplementation(async (url: string) => {
+      if (url === '/auth/google/exchange') return ok(SESSION)
+      throw new Error(`unexpected ${url}`)
+    })
+    const router = renderAt(<LoginPage />, PATHS.login, `${PATHS.login}?googleCode=abc`)
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(PATHS.home))
+    expect(getStoredUser()).toEqual({ id: 'u1', fullName: 'Nguyễn Văn Mới' })
+  })
+
+  it('Google (Gmail mới): nhập OTP xong lưu kèm người dùng', async () => {
+    const user = userEvent.setup()
+    post.mockImplementation(async (url: string) => {
+      if (url === '/auth/google/verify-otp') return ok(SESSION)
+      throw new Error(`unexpected ${url}`)
+    })
+    const router = renderAt(<LoginPage />, PATHS.login, `${PATHS.login}?step=otp&tempToken=t1&email=${EMAIL}`)
+
+    await user.type(await findOtpBox(0), '123456')
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(PATHS.home))
+    expect(getStoredUser()).toEqual({ id: 'u1', fullName: 'Nguyễn Văn Mới' })
   })
 })
 

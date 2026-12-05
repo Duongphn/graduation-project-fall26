@@ -104,6 +104,7 @@ const postDonation = (userId: string) =>
     .field('condition', 'like_new')
     .field('categoryId', categoryId)
     .field('ageRange', JSON.stringify({ minAge: 1, maxAge: 5 }))
+    .field('safetyDeclaration', 'true')
     .attach('images', JPEG, { filename: 'gau-1.jpg', contentType: 'image/jpeg' })
     .attach('images', JPEG, { filename: 'gau-2.jpg', contentType: 'image/jpeg' })
     .attach('images', JPEG, { filename: 'gau-3.jpg', contentType: 'image/jpeg' });
