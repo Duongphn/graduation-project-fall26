@@ -6,7 +6,7 @@ import { useForm, useWatch } from 'react-hook-form'
 
 import { FormField, ImageUploader } from '../../../components/common'
 import { handoverMethodLabels, handoverMethods, shippingCarriers } from '../constants'
-import { shipDonationSchema, toHandoverInput, type ShipDonationValues } from '../schemas'
+import { shipDonationSchema, toHandoverInput, TRACKING_CODE_MAX, type ShipDonationValues } from '../schemas'
 import type { HandoverInput } from '../types'
 
 interface ShipDonationFormProps {
@@ -67,7 +67,7 @@ export function ShipDonationForm({ receiverName, loading, onSubmit }: ShipDonati
             </FormField>
             <FormField control={control} name="trackingCode" label="Mã vận đơn">
               {(field) => (
-                <Input {...field} maxLength={30} placeholder="VD: GHNHCM88492048VN" autoComplete="off" />
+                <Input {...field} maxLength={TRACKING_CODE_MAX} placeholder="VD: GHNHCM88492048VN" autoComplete="off" />
               )}
             </FormField>
           </div>

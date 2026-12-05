@@ -46,28 +46,22 @@ export const donationFiltersSchema = z.object({
 // Donor marks a request as shipped (GB-58): the handover method, and for a carrier the carrier
 // name and the tracking code as optional free text, 1–10 own HANDOVER_PHOTO uploads (required by
 // the backend) and an optional note.
-export const TRACKING_CODE_PATTERN = /^[A-Za-z0-9-]{6,30}$/
+/**
+ * BUG-03: R03 III.5.2.2 (8) (GB-58, LI-05) makes the tracking code optional free text that ToyFlow does
+ * not check, so the form only keeps the server's length limit (handoverBodySchema: 1–50 after trim).
+ */
+export const TRACKING_CODE_MAX = 50
 
 export const shipDonationSchema = z
   .object({
     method: z.enum(handoverMethods),
     carrier: z.string(),
-    trackingCode: z.string().trim(),
+    trackingCode: z.string().trim().max(TRACKING_CODE_MAX, `Mã vận đơn tối đa ${TRACKING_CODE_MAX} ký tự.`),
     photos: z
       .array(z.object({ publicId: z.string(), url: z.string(), format: z.string() }))
       .min(1, 'Cần ít nhất 1 ảnh kiện hàng hoặc biên nhận gửi hàng.')
       .max(10, 'Tối đa 10 ảnh.'),
     note: z.string().trim().max(600, 'Tối đa 600 ký tự.'),
-  })
-  .superRefine((values, ctx) => {
-    if (values.method !== 'CARRIER' || !values.trackingCode) return
-    if (!TRACKING_CODE_PATTERN.test(values.trackingCode)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['trackingCode'],
-        message: 'Mã vận đơn gồm 6–30 ký tự chữ, số hoặc dấu gạch ngang.',
-      })
-    }
   })
 export type ShipDonationValues = z.infer<typeof shipDonationSchema>
 
