@@ -8,6 +8,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { FormField } from '../../../components/common'
 import { useIsSignedIn } from '../../../hooks/use-is-signed-in'
+import { useIsAdminAccount } from '../../../hooks/use-is-admin-account'
 import { myDonationRequestPath, PATHS } from '../../../routes/paths'
 import { profileQuery } from '../../profile/profile-queries'
 import { useCreateDonationRequest } from '../receiver-queries'
@@ -21,7 +22,9 @@ interface RequestDonationCardProps {
 /** "Xin nhận đồ chơi này" trên trang chi tiết tin quyên góp (POST /donation-requests) */
 export function RequestDonationCard({ toyId, ownerId }: RequestDonationCardProps) {
   const isSignedIn = useIsSignedIn()
-  const profile = useQuery({ ...profileQuery, enabled: isSignedIn })
+  // Admin không có hồ sơ người dùng (GET /users/profile trả 403 cho Admin)
+  const isAdminAccount = useIsAdminAccount()
+  const profile = useQuery({ ...profileQuery, enabled: isSignedIn && !isAdminAccount })
   const location = useLocation()
   const navigate = useNavigate()
   const [failure, setFailure] = useState<string | null>(null)

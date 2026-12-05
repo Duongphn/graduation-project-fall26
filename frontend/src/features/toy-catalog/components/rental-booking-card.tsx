@@ -4,6 +4,7 @@ import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, Log
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useIsSignedIn } from '../../../hooks/use-is-signed-in'
+import { useIsAdminAccount } from '../../../hooks/use-is-admin-account'
 import { myRentalPath, PATHS } from '../../../routes/paths'
 import { ApiError, getErrorMessage } from '../../../services/api-error'
 import { getApiErrorMessage } from '../../../services/http-client'
@@ -77,7 +78,9 @@ const formatRange = ({ startDate, endDate }: DateRange) =>
  */
 export function RentalBookingCard({ toy }: { toy: ToyDetail }) {
   const isSignedIn = useIsSignedIn()
-  const profile = useQuery({ ...profileQuery, enabled: isSignedIn })
+  // Admin không có hồ sơ người dùng (GET /users/profile trả 403 cho Admin)
+  const isAdminAccount = useIsAdminAccount()
+  const profile = useQuery({ ...profileQuery, enabled: isSignedIn && !isAdminAccount })
   const isOwner = isSignedIn && profile.data?.id === toy.owner.id
   const location = useLocation()
   const loginPath = `${PATHS.login}?redirect=${encodeURIComponent(location.pathname + location.search)}`
