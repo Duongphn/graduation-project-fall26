@@ -39,3 +39,37 @@ describe('RentalSettlementRecord after a dispute ruling', () => {
     expect(screen.queryByText(/đang khiếu nại/)).not.toBeInTheDocument()
   })
 })
+
+// A GOOD settlement as each side receives it: the server leaves platformFee/platformFeeRate out for the renter.
+const settledGood = (pricing: Partial<RentalOrderDetail['pricing']>) =>
+  ({
+    id: '64b000000000000000000032',
+    status: 'COMPLETED',
+    pricing: { days: 3, dailyRate: 50_000, rentalFee: 150_000, depositAmount: 200_000, totalPayable: 350_000, ...pricing },
+    returnInfo: { lateFee: 20_000 },
+    settlement: { result: 'GOOD', settledAt: '2026-11-07T10:00:00Z' },
+  }) as unknown as RentalOrderDetail
+
+describe('RentalSettlementRecord for a GOOD settlement', () => {
+  it('shows the renter only the deposit part, never NaN, when the fee is not sent', () => {
+    const { container } = renderWithProviders(<RentalSettlementRecord order={settledGood({})} isOwner={false} />)
+    expect(screen.getByText('Đồ chơi còn tốt')).toBeInTheDocument()
+    expect(screen.getByText('Tiền cọc')).toBeInTheDocument()
+    expect(screen.getByText('Cọc hoàn lại cho bạn')).toBeInTheDocument()
+    expect(screen.getByText('180.000 ₫')).toBeInTheDocument()
+    expect(screen.queryByText(/Phí nền tảng/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Chủ đồ nhận')).not.toBeInTheDocument()
+    expect(container.textContent).not.toContain('NaN')
+  })
+
+  it('shows the owner the full split with the platform fee', () => {
+    renderWithProviders(
+      <RentalSettlementRecord order={settledGood({ platformFeeRate: 0.1, platformFee: 15_000 })} isOwner />,
+    )
+    expect(screen.getByText('Phí nền tảng 10%')).toBeInTheDocument()
+    expect(screen.getByText('Bạn nhận')).toBeInTheDocument()
+    // 150.000 − 15.000 + 20.000 phí trễ
+    expect(screen.getByText('155.000 ₫')).toBeInTheDocument()
+    expect(screen.getByText('Hoàn cọc cho người thuê')).toBeInTheDocument()
+  })
+})
