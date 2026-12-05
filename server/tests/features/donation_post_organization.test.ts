@@ -85,7 +85,8 @@ const sendPost = (target: Record<string, string> = {}) => {
     .field('description', 'Bộ tàu hỏa gỗ đủ 20 chi tiết, sơn còn đẹp, bé nhà mình không chơi nữa.')
     .field('condition', 'like_new')
     .field('categoryId', categoryId)
-    .field('ageRange', JSON.stringify({ minAge: 3, maxAge: 6 }));
+    .field('ageRange', JSON.stringify({ minAge: 3, maxAge: 6 }))
+    .field('safetyDeclaration', 'true');
   for (const [name, value] of Object.entries(target)) void req.field(name, value);
   for (let i = 1; i <= 3; i += 1) {
     void req.attach('images', PNG, { filename: `p${i}.png`, contentType: 'image/png' });

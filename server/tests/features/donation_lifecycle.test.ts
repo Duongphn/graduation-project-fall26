@@ -597,7 +597,7 @@ describe('donation posts (POST /donation-posts)', () => {
     who: Who,
     categoryId: string,
     photos = 3,
-    text: { title?: string; description?: string } = {},
+    text: { title?: string; description?: string; safetyDeclaration?: string | null } = {},
   ) => {
     const req = request(app)
       .post('/api/v1/donation-posts')
@@ -607,6 +607,9 @@ describe('donation posts (POST /donation-posts)', () => {
       .field('condition', 'like_new')
       .field('categoryId', categoryId)
       .field('ageRange', JSON.stringify({ minAge: 1, maxAge: 5 }));
+    // The four safety checks of the form, sent as one declaration (null: not sent)
+    const safety = text.safetyDeclaration === undefined ? 'true' : text.safetyDeclaration;
+    if (safety !== null) void req.field('safetyDeclaration', safety);
     for (let i = 1; i <= photos; i += 1) {
       void req.attach('images', PNG, { filename: `p${i}.png`, contentType: 'image/png' });
     }
@@ -638,6 +641,53 @@ describe('donation posts (POST /donation-posts)', () => {
 
     expect((await send('donor', String(newId()))).status).toBe(400);
     expect((await request(app).post('/api/v1/donation-posts')).status).toBe(401);
+  });
+
+  it('BUG-01: refuses a post without the safety declaration, like POST /toys, and uploads nothing', async () => {
+    const category = await Category.create({ name: 'Xe đạp', slug: 'xe-dap-bug01', status: 'active' });
+    await verifyDonor();
+    const before = uploaded.length;
+    const toysBefore = await Toy.countDocuments({});
+
+    for (const safetyDeclaration of [null, 'false', '']) {
+      const res = await send('donor', String(category._id), 3, { safetyDeclaration });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatchObject({
+        code: 'SAFETY_DECLARATION_REQUIRED',
+        message: 'Vui lòng xác nhận cam kết an toàn trước khi đăng tin.',
+        details: { field: 'safetyDeclaration' },
+      });
+    }
+    expect(uploaded.length).toBe(before);
+    expect(await Toy.countDocuments({})).toBe(toysBefore);
+
+    const ok = await send('donor', String(category._id));
+    expect(ok.status, JSON.stringify(ok.body)).toBe(201);
+    expect((await Toy.findById(ok.body.data.id).lean())?.safetyDeclaredAt).toBeInstanceOf(Date);
+  });
+
+  it('BUG-01: refuses a toy of a refused category named in the title or description', async () => {
+    const category = await Category.create({ name: 'Đồ chơi ngoài trời', slug: 'ngoai-troi-bug01', status: 'active' });
+    await verifyDonor();
+
+    const cases: Array<[{ title?: string; description?: string }, string[]]> = [
+      [{ title: 'Súng bắn đạn nhựa' }, ['súng bắn đạn']],
+      [{ title: 'SUNG HOI tre em' }, ['súng hơi']],
+      [{ description: `${DESCRIPTION} Tặng kèm hộp Slime và pin cúc áo.` }, ['slime', 'pin cúc áo']],
+      [{ title: 'Bộ pháo hoa giấy' }, ['pháo hoa']],
+    ];
+    for (const [text, terms] of cases) {
+      const res = await send('donor', String(category._id), 3, text);
+      expect(res.status, JSON.stringify(text)).toBe(400);
+      expect(res.body.error).toMatchObject({
+        code: 'BANNED_TOY_TERM',
+        message: 'Đồ chơi thuộc danh mục bị từ chối tiếp nhận, không thể tạo phiếu.',
+        details: { field: 'title', terms },
+      });
+    }
+    // Whole words only: "slimey" or "phao hoat" are not refused words
+    const ok = await send('donor', String(category._id), 3, { title: 'Gấu bông Slimey' });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(201);
   });
 
   it('refuses a donation post with fewer than 3 photos and uploads nothing (GB-10)', async () => {

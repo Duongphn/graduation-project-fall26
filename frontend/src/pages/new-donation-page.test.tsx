@@ -145,6 +145,8 @@ describe('NewDonationPage', () => {
 
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
     expect((post.mock.calls[0]?.[1] as FormData).get('categoryId')).toBe(CARS.id)
+    // BUG-01: the four ticked safety checks go to the server, which checks them like POST /toys
+    expect((post.mock.calls[0]?.[1] as FormData).get('safetyDeclaration')).toBe('true')
     // "Để ToyFlow ghép": the post stays open, no organization is sent (FE-02).
     expect((post.mock.calls[0]?.[1] as FormData).get('organizationId')).toBeNull()
     // The panel explains the refusal, and the category field asks for another category.

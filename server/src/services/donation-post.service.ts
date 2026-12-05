@@ -12,6 +12,7 @@ import { handoverMethodSchema } from '../validations/donation-request.validation
 import { DONOR_REQUEST_NOTE_MAX } from '../constants/donation-request-transitions.js';
 import { assertOrganizationTakesToys } from './donation-request.service.js';
 import {
+  assertDonationPostSafe,
   assertListingTextRules,
   assertNoContactDetails,
   validateCreateToyListingInput,
@@ -25,9 +26,10 @@ import {
 // JPEG/PNG/WebP images (develop's toyImageUpload middleware). A donation post has 3 to 10 photos
 // (R03 GB-10 and III.5.2.1 (2), R04 toys.images). The title and description follow the rent and
 // sale rules (R03 III.5.2.1 (1)): title at most 100 characters, description 50 to 1000, and no
-// phone number, email address or http/www link (GB-11). Like POST /toys, the toy is saved in the
-// transaction that touches its category, so an Admin hide or delete during the upload cannot
-// leave the post on that category ("Category rules" in docs/api/toys.md).
+// phone number, email address or http/www link (GB-11). The Donor ticks the four safety checks
+// (safetyDeclaration, like POST /toys) and the toy must not be in a refused category (BUG-01).
+// Like POST /toys, the toy is saved in the transaction that touches its category, so an Admin
+// hide or delete during the upload cannot leave the post on that category ("Category rules" in docs/api/toys.md).
 // UC33 step 4: the post can name an organization, a handover method and a note to it, checked
 // like POST /donation-requests/to-organization; the request to it is created as Pending once the
 // Admin approves the post (step 5, donation.subscriptions.ts).
@@ -96,6 +98,8 @@ export const createDonationPost = async (
   const input = validateCreateToyListingInput({ ...body, listingType: 'sell', priceOrRate: 1 });
   assertListingTextRules(input);
   assertNoContactDetails(input);
+  // BUG-01: the safety checks and the refused-category words of the form, also on the server.
+  assertDonationPostSafe(input);
   if (!(await isActiveCategory(input.categoryId))) {
     throw categoryNotAvailable();
   }
@@ -131,6 +135,7 @@ export const createDonationPost = async (
         priceOrRate: 0,
         status: 'pending',
         moderation: { submittedAt: new Date() },
+        safetyDeclaredAt: new Date(),
         ageRange: input.ageRange,
         images: uploaded,
         quantity: 1,
