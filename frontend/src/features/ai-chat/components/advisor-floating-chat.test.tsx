@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { httpClient } from '../../../services/http-client'
+import { clearAuthTokens, saveAuthTokens } from '../../../services/token-storage'
 import { renderWithProviders } from '../../../test/render'
 import type { ToyAdviceDTO } from '../ai-chat-api'
 import { AdvisorFloatingChat } from './advisor-floating-chat'
@@ -32,8 +33,15 @@ const answer: ToyAdviceDTO = {
   source: 'ai',
 }
 
+/** Access token giả chỉ có phần payload chứa vai trò (frontend chỉ đọc claim role). */
+const signInAs = (role: 'USER' | 'ADMIN') => {
+  const payload = btoa(JSON.stringify({ sub: '66b000000000000000000001', role }))
+  saveAuthTokens({ accessToken: `x.${payload}.y`, refreshToken: 'refresh' }, false)
+}
+
 afterEach(() => {
   vi.restoreAllMocks()
+  clearAuthTokens()
 })
 
 describe('AdvisorFloatingChat', () => {
@@ -75,6 +83,21 @@ describe('AdvisorFloatingChat', () => {
       'href',
       '/toys/66a000000000000000000001',
     )
+  })
+
+  // API /ai/toy-advice trả 403 cho Admin (requireActor): không hiện nút Robo cho tài khoản Admin.
+  it('hides the Robo button for an Admin account', () => {
+    signInAs('ADMIN')
+    renderChat()
+
+    expect(screen.queryByRole('button', { name: 'Mở trợ lý AI Robo tư vấn đồ chơi' })).not.toBeInTheDocument()
+  })
+
+  it('shows the Robo button for a signed-in user', () => {
+    signInAs('USER')
+    renderChat()
+
+    expect(screen.getByRole('button', { name: 'Mở trợ lý AI Robo tư vấn đồ chơi' })).toBeInTheDocument()
   })
 
   it('asks a guest to sign in and comes back to the same list', async () => {

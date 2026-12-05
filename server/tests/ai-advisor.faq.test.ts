@@ -91,6 +91,28 @@ describe('advisor FAQ', () => {
     expect(new Set(FAQ_QUESTIONS.map(([, topic]) => topic))).toEqual(new Set(topics));
   });
 
+  // Câu trả lời phải khớp tính năng đang có: nạp ví PayOS (UC17), Mua ngay (UC12), tự huỷ đơn thuê (UC14).
+  it('describes PayOS wallet top-up instead of admin top-up', () => {
+    const answer = matchFaq('Làm sao để nạp tiền vào ví?') ?? '';
+    expect(answer).toContain('PayOS');
+    expect(answer).toContain('Nạp tiền');
+    expect(answer).not.toMatch(/chưa mở nạp ví|quản trị viên ToyFlow nạp/);
+  });
+
+  it('describes the working buy-now flow', () => {
+    const answer = matchFaq('Bấm Mua món này không được là sao?') ?? '';
+    expect(answer).toContain('Mua món này');
+    expect(answer).toContain('ví ToyFlow');
+    expect(answer).not.toMatch(/chưa dùng được|sắp ra mắt/);
+  });
+
+  it('describes the renter self-cancel button', () => {
+    const answer = matchFaq('Đã thanh toán rồi có huỷ được không?') ?? '';
+    expect(answer).toContain('Huỷ đơn thuê');
+    expect(answer).toContain('hoàn về ví');
+    expect(answer).not.toMatch(/chưa có nút/);
+  });
+
   it('writes every keyword in lower case without accents', () => {
     for (const entry of ADVISOR_FAQ) {
       for (const keyword of entry.keywords) expect(normalizeVietnamese(keyword)).toBe(keyword);

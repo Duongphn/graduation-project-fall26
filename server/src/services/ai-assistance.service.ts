@@ -21,6 +21,7 @@ import {
 } from '../types/ai-advisor.types.js';
 import { serviceUnavailable, tooManyRequests } from '../utils/http-errors.js';
 import { matchFaq } from './ai-advisor.faq.js';
+import { extractFiltersByRules } from './ai-advisor.rule-filters.js';
 import {
   ADVISE_JSON_SCHEMA,
   ADVISE_SYSTEM_PROMPT,
@@ -260,6 +261,9 @@ export class AiAssistanceService {
       } catch (error) {
         aiFailed = true;
         this.warn('trích bộ lọc', error);
+        // US-05: Gemini lỗi thì vẫn giữ tuổi, hình thức, ngân sách đọc được từ câu hỏi bằng luật,
+        // để fallback không gợi ý món sai tuổi hoặc vượt ngân sách.
+        filters = mergeExtractedFilters(filters, { ...extractFiltersByRules(message) }, slugs);
       }
     }
 

@@ -2,8 +2,8 @@ import mongoose from 'mongoose';
 
 import type { ToyImageStorage } from '../interfaces/toy-listing.ports.js';
 import { Category } from '../models/category.model.js';
-import { IdentityVerification } from '../models/identity-verification.model.js';
 import { Toy } from '../models/toy.model.js';
+import { isVerifiedUser } from '../repositories/donation-request.repository.js';
 import { saveWithActiveCategory } from '../repositories/toy-listing.repository.js';
 import { AppError } from '../utils/app-error.js';
 import { validateToyImage } from '../utils/image-validation.js';
@@ -20,7 +20,8 @@ import {
 // POST /donation-posts: a free donation post. Develop's toy listing service only takes
 // rent/sell listings, so donation posts are created here with develop's toys model
 // (listingType 'donate', priceOrRate 0) and go through Admin moderation like any listing
-// (status 'pending'). Same checks as develop's listing: verified identity, active category,
+// (status 'pending'). Same checks as develop's listing: verified identity (users.verificationStatus,
+// GB-06, like POST /toys and the rent, buy and donation requests), active category,
 // JPEG/PNG/WebP images (develop's toyImageUpload middleware). A donation post has 3 to 10 photos
 // (R03 GB-10 and III.5.2.1 (2), R04 toys.images). The title and description follow the rent and
 // sale rules (R03 III.5.2.1 (1)): title at most 100 characters, description 50 to 1000, and no
@@ -30,9 +31,6 @@ import {
 // UC33 step 4: the post can name an organization, a handover method and a note to it, checked
 // like POST /donation-requests/to-organization; the request to it is created as Pending once the
 // Admin approves the post (step 5, donation.subscriptions.ts).
-
-const isVerifiedUser = async (userId: string) =>
-  (await IdentityVerification.exists({ userId, status: { $regex: /^verified$/i } })) !== null;
 
 const isActiveCategory = async (categoryId: string) =>
   mongoose.Types.ObjectId.isValid(categoryId) &&

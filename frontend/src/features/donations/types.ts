@@ -150,7 +150,7 @@ export interface PrivatePhoto {
 }
 
 // USER receiver: `reason` is required. Organization (GB-59): confirmedBy, channel, receivedAt
-// (YYYY-MM-DD) and at least one photo are required.
+// (YYYY-MM-DD) are required; photos are optional (PR #58).
 export interface ConfirmReceivedInput {
   reason?: string
   photos?: PrivatePhoto[]

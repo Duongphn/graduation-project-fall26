@@ -192,6 +192,17 @@ describe('Wallet screen API', () => {
     expect(reversed.status).toBe(400);
   });
 
+  it('rejects impossible calendar dates instead of rolling them over', async () => {
+    for (const query of ['startDate=2026-02-30', 'endDate=2026-04-31', 'startDate=2026-02-29T00:00:00Z']) {
+      const res = await request(app).get(`/api/v1/wallets/me/transactions?${query}`).set(authHeader(userId));
+      expect(res.status, query).toBe(400);
+    }
+    const leapDay = await request(app)
+      .get('/api/v1/wallets/me/transactions?startDate=2028-02-29')
+      .set(authHeader(userId));
+    expect(leapDay.status).toBe(200);
+  });
+
   // E2E 26/11 bug 8: the dates are days in Viet Nam (UTC+7) and the end day is included
   it('filters by calendar day in Viet Nam, both days included', async () => {
     const instants = [

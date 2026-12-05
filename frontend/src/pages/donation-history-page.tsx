@@ -114,7 +114,7 @@ export function DonationHistoryPage() {
           <h2 id="history-title" className="text-lg font-bold text-tf-ink">
             Đợt quyên góp đã hoàn tất
           </h2>
-          <p className="text-sm text-tf-ink-muted">Chỉ gồm các lượt bên nhận đã xác nhận kèm ảnh nhận hàng.</p>
+          <p className="text-sm text-tf-ink-muted">Chỉ gồm các lượt đã được xác nhận là bên nhận đã nhận đồ chơi.</p>
         </div>
 
         {completed.isPending &&

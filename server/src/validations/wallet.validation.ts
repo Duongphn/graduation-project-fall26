@@ -1,4 +1,5 @@
 import { walletTransactionListTypes } from '../constants/wallet-transaction.js';
+import { parseDateOnly } from '../services/rental-time.js';
 import { AppError } from '../utils/app-error.js';
 import { MAX_PAGE_LIMIT } from './common.validation.js';
 import { z } from './zod.js';
@@ -78,10 +79,16 @@ export function validateWalletPaginationQuery(query: unknown): WalletPaginationQ
   return { page, limit };
 }
 
+/** Date.parse rolls impossible days over (2027-02-30 -> 02/03), so the YYYY-MM-DD part must be a real calendar date. */
+const DATE_PREFIX_REGEX = /^\d{4}-\d{2}-\d{2}/;
 const isoDate = z
   .string()
   .trim()
-  .refine((value) => !Number.isNaN(Date.parse(value)), 'Ngày không hợp lệ.')
+  .refine((value) => {
+    if (Number.isNaN(Date.parse(value))) return false;
+    const datePart = DATE_PREFIX_REGEX.exec(value)?.[0];
+    return datePart === undefined || parseDateOnly(datePart) !== null;
+  }, 'Ngày không hợp lệ.')
   .transform((value) => new Date(value));
 
 /**

@@ -243,6 +243,58 @@ describe('AiAssistanceService', () => {
     expect(usageLog.entries[0]?.status).toBe('fallback');
   });
 
+  // TC-EVAL-011/013: trích bộ lọc lỗi thì vẫn giữ tuổi, hình thức, ngân sách đọc được từ câu hỏi.
+  it('keeps age, listing type and budget from the message when the filter call fails', async () => {
+    const llm = new FakeAdvisorLlm([new Error('503 UNAVAILABLE')]);
+    const { service, catalog } = setup(llm, [
+      toy(1, { ageRange: { minAge: 10, maxAge: 14 }, priceOrRate: 500_000 }),
+      toy(2, { listingType: 'sell', ageRange: { minAge: 3, maxAge: 6 } }),
+      toy(3, { priceOrRate: 500_000 }),
+      toy(4, { priceOrRate: 120_000 }),
+    ]);
+
+    const result = await service.getToyAdvice(ask());
+
+    expect(result.source).toBe('fallback');
+    expect(result.filters).toMatchObject({ ageYears: 4, listingType: 'rent', maxPrice: 150_000 });
+    expect(catalog.searches[0]).toMatchObject({ ageYears: 4, listingType: 'rent', maxPrice: 150_000 });
+    expect(result.listings.map((item) => item.id)).toEqual([toy(4).id]);
+    expect(llm.calls).toBe(1);
+  });
+
+  it('relaxes only the price, never age or listing type, in the rule-based fallback', async () => {
+    const llm = new FakeAdvisorLlm([new Error('Gemini không phản hồi sau 8000 ms.')]);
+    const { service } = setup(llm, [
+      toy(1, { ageRange: { minAge: 10, maxAge: 14 }, priceOrRate: 50_000 }),
+      toy(2, { listingType: 'sell', priceOrRate: 50_000 }),
+      toy(3, { priceOrRate: 300_000 }),
+    ]);
+
+    const result = await service.getToyAdvice(ask());
+
+    expect(result.listings.map((item) => item.id)).toEqual([toy(3).id]);
+    expect(result.advice).toContain('mức giá khác');
+  });
+
+  it('keeps the previous filters for what the message does not say when the filter call fails', async () => {
+    const llm = new FakeAdvisorLlm([new Error('503 UNAVAILABLE')]);
+    const { service } = setup(llm);
+
+    const result = await service.getToyAdvice(
+      ask({
+        message: 'Có món nào rẻ hơn, dưới 80k không?',
+        filters: { ageYears: 5, listingType: 'rent', category: 'lap-rap-xep-hinh', maxPrice: 150_000 },
+      }),
+    );
+
+    expect(result.filters).toMatchObject({
+      ageYears: 5,
+      listingType: 'rent',
+      category: 'lap-rap-xep-hinh',
+      maxPrice: 80_000,
+    });
+  });
+
   it('sends only the 2 latest messages, each at most 300 characters (case 13)', async () => {
     const llm = new FakeAdvisorLlm([
       EXTRACTED,

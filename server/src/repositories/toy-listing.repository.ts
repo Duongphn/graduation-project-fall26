@@ -3,14 +3,13 @@ import mongoose, { type ClientSession } from 'mongoose';
 import type { ToyListingPorts } from '../interfaces/toy-listing.ports.js';
 import Category from '../models/category.model.js';
 import { DonationRequest } from '../models/donation-request.model.js';
-import IdentityVerification from '../models/identity-verification.model.js';
 import PurchaseOrder from '../models/purchase-order.model.js';
 import RentalOrder from '../models/rental-order.model.js';
 import { closePendingRequestsForToy } from '../services/donation-request.lifecycle.js';
+import { isVerifiedUser } from './donation-request.repository.js';
 import { withTransaction } from '../utils/transaction.js';
 
 const TERMINAL_ORDER_STATUS_REGEX = /^(completed|rejected|cancell?ed|expired)$/i;
-const VERIFIED_STATUS_REGEX = /^verified$/i;
 const ACTIVE_STATUS_REGEX = /^active$/i;
 const COMPLETED_STATUS_REGEX = /^completed$/i;
 
@@ -46,16 +45,9 @@ export async function saveWithActiveCategory<T>(
 /** Truy vấn ngoài collection toys mà ToyListingService cần (xác minh, danh mục, đơn hàng) */
 export function createToyListingPorts(): ToyListingPorts {
   return {
-    async isVerifiedUser(userId: string): Promise<boolean> {
-      if (!mongoose.Types.ObjectId.isValid(userId)) {
-        return false;
-      }
-      const record = await IdentityVerification.exists({
-        userId,
-        status: { $regex: VERIFIED_STATUS_REGEX },
-      });
-      return Boolean(record);
-    },
+    // GB-06: users.verificationStatus (R04 users.ekyc_status) is the one source of "verified",
+    // the field the Admin review of a CCCD request sets; rent, buy and donation requests check it too.
+    isVerifiedUser,
 
     async categoryExists(categoryId: string): Promise<boolean> {
       if (!mongoose.Types.ObjectId.isValid(categoryId)) {

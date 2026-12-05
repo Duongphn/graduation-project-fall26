@@ -276,6 +276,7 @@ describe('Purchase Order Buy Now API', () => {
       ['0933.000.003', '0933000003'],
       ['  0933-000-003  ', '0933000003'],
       ['0933000003', '0933000003'],
+      ['(+84) 933 000 003', '0933000003'],
     ])('SĐT người nhận "%s" được lưu dạng %s', async (typed, stored) => {
       const seller = await createUser();
       const buyer = await createUser();
@@ -293,7 +294,8 @@ describe('Purchase Order Buy Now API', () => {
       expect(order?.deliveryInfo?.recipientPhone).toBe(stored);
     });
 
-    it.each(['0933 000', '+85 933 000 003', '09330000031', '0|33000003'])(
+    // 01234567890 (11 số), 0012345678 (sau 0 là 0): FE cũ nhận, server luôn từ chối (self-test 05/12).
+    it.each(['0933 000', '+85 933 000 003', '09330000031', '0|33000003', '01234567890', '0012345678', '+840912345678'])(
       'SĐT người nhận sai "%s": 400, không tạo đơn',
       async (typed) => {
         const seller = await createUser();

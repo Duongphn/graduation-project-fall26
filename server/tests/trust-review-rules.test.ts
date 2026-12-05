@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import { describe, expect, it } from 'vitest';
 
 import {
+  computeTrustScore,
   hasOpenReview,
   isBelowThreshold,
   isHeldBackByKeep,
@@ -78,5 +79,20 @@ describe('trust block rules (GB-29)', () => {
     ).toBe(false);
     expect(hasOpenReview({ review: { requestedAt: new Date() } })).toBe(true);
     expect(hasOpenReview({ review: {} })).toBe(false);
+  });
+});
+
+describe('trust score from ratings received as a Renter (GB-29, UC24)', () => {
+  it('has no score before the first rating (the account counts as 100)', () => {
+    expect(computeTrustScore([])).toBeNull();
+  });
+
+  it('is the average star rating × 20, rounded', () => {
+    expect(computeTrustScore([5])).toBe(100);
+    expect(computeTrustScore([1])).toBe(20);
+    expect(computeTrustScore([2])).toBe(40);
+    expect(computeTrustScore([5, 4])).toBe(90);
+    expect(computeTrustScore([5, 4, 4])).toBe(87);
+    expect(computeTrustScore([3, 2])).toBe(50);
   });
 });

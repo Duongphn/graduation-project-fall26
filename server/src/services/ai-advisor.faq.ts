@@ -1,7 +1,7 @@
 // Câu hỏi thường gặp trả lời ngay, không gọi Gemini.
-// Nội dung bám theo luồng thật trong code (rental-*.ts, toy-listing.service.ts, donation, auth,
-// trang chi tiết đồ chơi); không ghi con số Admin cấu hình được (tỷ lệ phí, hệ số trễ hạn,
-// số giờ chờ, số ngày thuê tối đa).
+// Nội dung bám theo luồng thật trong code (rental-*.ts, toy-listing.service.ts, purchase-order.service.ts,
+// payos-topup.service.ts, donation, auth, trang chi tiết đồ chơi); không ghi con số Admin cấu hình
+// được (tỷ lệ phí, hệ số trễ hạn, số giờ chờ, số ngày thuê tối đa).
 //
 // Thứ tự quan trọng: chủ đề đứng trước được ưu tiên khi trùng từ khoá. Tránh từ khoá dễ khớp
 // nhầm câu tìm đồ chơi ("cho thuê", "mua đồ", "đang bán", "an toàn", "đồ trẻ"...).
@@ -118,7 +118,7 @@ export const ADVISOR_FAQ: readonly FaqEntry[] = [
       'tu choi yeu cau',
     ],
     answer:
-      'Sau khi bạn gửi yêu cầu thuê, chủ đồ chơi có thời hạn để đồng ý hoặc từ chối; quá hạn không phản hồi thì yêu cầu tự hết hạn và bạn chưa bị trừ tiền. Sau khi chủ đồng ý, nếu bạn không thanh toán trong thời hạn thì đơn cũng tự hết hạn. Hiện ứng dụng chưa có nút để người thuê tự huỷ đơn, kể cả đơn đã thanh toán.',
+      'Sau khi bạn gửi yêu cầu thuê, chủ đồ chơi có thời hạn để đồng ý hoặc từ chối; quá hạn không phản hồi thì yêu cầu tự hết hạn và bạn chưa bị trừ tiền. Sau khi chủ đồng ý, nếu bạn không thanh toán trong thời hạn thì đơn cũng tự hết hạn. Bạn cũng có thể tự huỷ: vào Đơn thuê của tôi, mở đơn và bấm "Huỷ đơn thuê" (nêu lý do). Đơn chưa thanh toán huỷ không mất phí; đơn đã thanh toán thì phí huỷ được tính trên tiền thuê theo mức ToyFlow quy định, phần còn lại (gồm tiền cọc) được hoàn về ví, và nếu tới ngày nhận mà chủ đồ chưa giao thì bạn được hoàn đủ. Khi chủ đồ chơi đã giao đồ thì không huỷ được nữa, nếu có vấn đề bạn mở khiếu nại.',
   },
   {
     topic: 'payment',
@@ -133,7 +133,7 @@ export const ADVISOR_FAQ: readonly FaqEntry[] = [
       'tra tien',
     ],
     answer:
-      'Đơn thuê được thanh toán bằng số dư ví ToyFlow (tiền thuê cộng tiền cọc), trong thời hạn quy định sau khi chủ đồ chơi đồng ý; quá hạn chưa thanh toán thì yêu cầu thuê tự hết hạn. Hiện ToyFlow chưa mở nạp ví trực tuyến: quản trị viên ToyFlow nạp tiền vào ví giúp bạn. Tiền cọc được hoàn cũng trả về ví.',
+      'Đơn thuê được thanh toán bằng số dư ví ToyFlow (tiền thuê cộng tiền cọc), trong thời hạn quy định sau khi chủ đồ chơi đồng ý; quá hạn chưa thanh toán thì yêu cầu thuê tự hết hạn. Để nạp tiền, vào Ví ToyFlow → Nạp tiền, chọn số tiền rồi quét mã VietQR (chuyển khoản qua PayOS) bằng app ngân hàng; tiền vào ví tự động khi chuyển khoản thành công. Đơn mua cũng thanh toán bằng ví. Tiền cọc được hoàn cũng trả về ví.',
   },
   {
     topic: 'donate',
@@ -227,7 +227,7 @@ export const ADVISOR_FAQ: readonly FaqEntry[] = [
       'mua mon nay',
     ],
     answer:
-      'Tin "Mua lại" hiển thị giá bán và tình trạng do chủ đồ chơi đăng. Chức năng đặt mua trực tuyến trên ToyFlow sắp ra mắt, hiện nút "Mua món này" chưa dùng được.',
+      'Mở tin "Mua lại" và bấm "Mua món này": chọn cách nhận hàng, xem phí giao (nếu có) rồi thanh toán bằng ví ToyFlow. Tiền được ToyFlow giữ ký quỹ, chỉ chuyển cho người bán sau khi bạn xác nhận đã nhận hàng; người bán không gửi hàng trong thời hạn thì đơn tự huỷ và tiền hoàn về ví. Theo dõi đơn trong mục Đơn mua bán.',
   },
   {
     topic: 'listing_review',
