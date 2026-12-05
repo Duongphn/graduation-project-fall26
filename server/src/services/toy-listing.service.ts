@@ -18,6 +18,7 @@ import {
   assertListingFieldRules,
   assertListingPhotoCount,
   assertNoContactDetails,
+  assertNoDonationBannedTerms,
   assertSafetyDeclared,
   type CreateToyListingInput,
   type UpdateToyListingInput,
@@ -313,6 +314,14 @@ export class ToyListingService {
     const validatedInput = validateUpdateToyListingInput(input);
     // GB-11 applies to every post, donation posts included.
     assertNoContactDetails(validatedInput);
+    // A donation post keeps the refused-category words out on an edit too (same check as on
+    // POST /donation-posts), on the title and description the post will have after the edit.
+    if (isDonationPost(listing)) {
+      assertNoDonationBannedTerms(
+        validatedInput.title ?? listing.title,
+        validatedInput.description ?? listing.description,
+      );
+    }
 
     // Only a new category must be active: a toy keeps a category an Admin hid later (RQ-02).
     const newCategoryId = validatedInput.categoryId;

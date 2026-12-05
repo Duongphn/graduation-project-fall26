@@ -381,6 +381,37 @@ describe('another edit of the same toy saved during the upload', () => {
   });
 });
 
+describe('an edit of a donation post (BUG-01)', () => {
+  it('refuses refused-category words in the new title or description and keeps the post', async () => {
+    const categoryId = await createCategory('Đồ chơi gỗ');
+    const created = await postDonation(categoryId);
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const id = created.body.data.id as string;
+
+    for (const body of [
+      { title: 'Súng hơi bằng gỗ' },
+      { description: 'Gấu bông còn mới, đã giặt sạch và phơi khô, tặng kèm một hộp pháo nổ nhỏ.' },
+    ]) {
+      const res = await patchToy(id, body);
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      expect(res.body.error).toMatchObject({ code: 'BANNED_TOY_TERM', details: { field: 'title' } });
+    }
+    expect((await ToyModel.findById(id).lean())?.title).toBe('Gấu bông');
+
+    const ok = await patchToy(id, { title: 'Gấu bông gỗ' });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect((await ToyModel.findById(id).lean())?.title).toBe('Gấu bông gỗ');
+  });
+
+  it('does not apply the donation word list to a rent listing', async () => {
+    const categoryId = await createCategory('Đồ chơi thuê');
+    const created = await postToy(categoryId);
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const res = await patchToy(created.body.id, { title: 'Tàu gỗ kèm pin cúc áo' });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+  });
+});
+
 describe('toy listings and admin accounts', () => {
   it('refuses an Admin account creating a listing with 403 FORBIDDEN', async () => {
     const categoryId = await createCategory('Admin không đăng');

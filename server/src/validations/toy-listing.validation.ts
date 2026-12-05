@@ -166,7 +166,12 @@ export function assertDonationPostSafe(post: {
   safetyDeclaration: boolean;
 }): void {
   if (!post.safetyDeclaration) throwSafetyDeclarationRequired();
-  const terms = findDonationBannedTerms(post.title, post.description);
+  assertNoDonationBannedTerms(post.title, post.description);
+}
+
+/** 400 BANNED_TOY_TERM when a donation post's title or description holds a refused word. */
+export function assertNoDonationBannedTerms(title: string, description: string): void {
+  const terms = findDonationBannedTerms(title, description);
   if (terms.length > 0) {
     throw new AppError(400, 'BANNED_TOY_TERM', DONATION_BANNED_TERM_MESSAGE, {
       field: 'title',
