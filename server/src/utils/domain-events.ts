@@ -49,6 +49,8 @@ export interface DonationStatusChangedEvent {
   handoverDueAt?: string;
   // MSG55: the received date of a confirmed request (ISO).
   receivedAt?: string;
+  // MSG55: the receipt has photos (optional since PR #58), so the text may point to them.
+  hasReceiptPhotos?: boolean;
 }
 
 /** Recipients of a notification: user ids, or every active Admin. */
