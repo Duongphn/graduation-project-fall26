@@ -8,8 +8,8 @@ import { env } from '../../src/config/env.js';
 import type { ToyImageStorage } from '../../src/interfaces/toy-listing.ports.js';
 import { AuditLog as AuditLogModel } from '../../src/models/audit-log.model.js';
 import { Category as CategoryModel } from '../../src/models/category.model.js';
-import { IdentityVerification } from '../../src/models/identity-verification.model.js';
 import { Toy as ToyModel } from '../../src/models/toy.model.js';
+import { User } from '../../src/models/user.model.js';
 import { categoriesRepository } from '../../src/repositories/category-admin.repository.js';
 import { newId, useTestDatabase } from '../support/test-database.js';
 
@@ -146,11 +146,15 @@ beforeEach(async () => {
     CategoryModel.deleteMany({}),
     ToyModel.deleteMany({}),
     AuditLogModel.collection.deleteMany({}),
-    IdentityVerification.collection.deleteMany({}),
+    User.collection.deleteMany({}),
   ]);
-  await IdentityVerification.collection.insertOne({
-    userId: new mongoose.Types.ObjectId(OWNER_ID),
-    status: 'verified',
+  // GB-06: the owner is verified on users.verificationStatus (set by the Admin CCCD review).
+  await User.collection.insertOne({
+    _id: new mongoose.Types.ObjectId(OWNER_ID),
+    phone: '+84912345678',
+    email: 'owner@toy-categories.example.com',
+    fullName: 'Chủ đồ chơi',
+    verificationStatus: 'verified',
   });
 });
 

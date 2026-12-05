@@ -2,13 +2,11 @@
 // donation request to that organization is created as Pending when the Admin approves the post
 // (through the real moderation route and the TOY_REVIEWED subscription).
 import express from 'express';
-import { Types } from 'mongoose';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { Category } from '../../src/models/category.model.js';
 import { DonationRequest } from '../../src/models/donation-request.model.js';
-import { IdentityVerification } from '../../src/models/identity-verification.model.js';
 import { Organization } from '../../src/models/organization.model.js';
 import { Toy } from '../../src/models/toy.model.js';
 import { User } from '../../src/models/user.model.js';
@@ -130,11 +128,6 @@ beforeAll(async () => {
   admin = String(newId());
   asDonor['x-test-user'] = donor;
   asAdmin['x-test-user'] = admin;
-  await IdentityVerification.collection.insertOne({
-    userId: new Types.ObjectId(donor),
-    status: 'verified',
-    submittedAt: new Date(),
-  });
   categoryId = String(
     (await Category.create({ name: 'Tàu hỏa', slug: 'tau-hoa', status: 'active' }))._id,
   );
@@ -185,7 +178,9 @@ describe('UC33: a new donation post sent to an organization', () => {
     expect(String(created?.requestedBy)).toBe(donor);
     expect(String(created?.receiver?.organizationId)).toBe(orgId);
     expect((await Toy.findById(id).lean())?.donationTarget).toBeUndefined();
-    // UC33 step 5, GB-61: the Donor is told the request went to the organization.
+    // UC33 step 5, GB-61: the Donor is told the request went to the organization. The notice is
+    // sent after insertPendingRequest returns, a moment after the request is visible: wait for it.
+    for (let i = 0; i < 50 && notices.length === 0; i += 1) await pause(20);
     expect(notices).toEqual([
       expect.objectContaining({
         notificationType: 'DONATION_STATUS_CHANGED',

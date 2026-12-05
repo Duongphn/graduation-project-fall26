@@ -2,7 +2,7 @@
 // develop's authenticate middleware: the locked donor (GB-05), the expiry job driven by
 // donation_requests.timer.dueAt (R03 job 9), contact sharing (D-03) and the donation posts.
 import express from 'express';
-import mongoose, { Types } from 'mongoose';
+import { Types } from 'mongoose';
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -25,7 +25,6 @@ import { toyMoveFor } from '../../src/services/donation-request.policy.js';
 import { createToyListingPorts } from '../../src/repositories/toy-listing.repository.js';
 import { ToyListingService } from '../../src/services/toy-listing.service.js';
 import { domainEvents, type DonationStatusChangedEvent } from '../../src/utils/domain-events.js';
-import { IdentityVerification } from '../../src/models/identity-verification.model.js';
 import { Organization } from '../../src/models/organization.model.js';
 import { Toy } from '../../src/models/toy.model.js';
 import { User } from '../../src/models/user.model.js';
@@ -613,15 +612,13 @@ describe('donation posts (POST /donation-posts)', () => {
     }
     return req;
   };
+  // GB-06: verified on users.verificationStatus, what the Admin CCCD approval sets.
   const verifyDonor = () =>
-    IdentityVerification.collection.insertOne({
-      userId: oid(ids.donor),
-      status: 'verified',
-      submittedAt: new Date(),
-    });
+    User.updateOne({ _id: ids.donor }, { $set: { verificationStatus: 'verified' } });
 
   it('creates a pending free donate toy for a verified user in an active category', async () => {
     const category = await Category.create({ name: 'Gấu', slug: 'gau', status: 'active' });
+    await User.updateOne({ _id: ids.donor }, { $set: { verificationStatus: 'pending' } });
     expect((await send('donor', String(category._id))).status).toBe(403);
 
     await verifyDonor();
@@ -641,7 +638,6 @@ describe('donation posts (POST /donation-posts)', () => {
 
     expect((await send('donor', String(newId()))).status).toBe(400);
     expect((await request(app).post('/api/v1/donation-posts')).status).toBe(401);
-    await mongoose.connection.collection('identityverifications').deleteMany({});
   });
 
   it('refuses a donation post with fewer than 3 photos and uploads nothing (GB-10)', async () => {
@@ -665,7 +661,6 @@ describe('donation posts (POST /donation-posts)', () => {
     const tooMany = await send('donor', String(category._id), 11);
     expect(tooMany.status).toBe(400);
     expect(tooMany.body.error.code).toBe('INVALID_IMAGE_UPLOAD');
-    await mongoose.connection.collection('identityverifications').deleteMany({});
   });
 
   it('checks the title and description like a rent or sale listing (R03 III.5.2.1 (1))', async () => {
@@ -690,7 +685,6 @@ describe('donation posts (POST /donation-posts)', () => {
     ]) {
       expect((await send('donor', String(category._id), 3, text)).status).toBe(201);
     }
-    await mongoose.connection.collection('identityverifications').deleteMany({});
   });
 
   it('refuses a phone number, an email or a link in the title or description (GB-11)', async () => {
@@ -719,6 +713,5 @@ describe('donation posts (POST /donation-posts)', () => {
       description: `${DESCRIPTION}\nMẫu đang hot trên TikTok, mã vạch 8936036022345.`,
     });
     expect(honest.status, JSON.stringify(honest.body)).toBe(201);
-    await mongoose.connection.collection('identityverifications').deleteMany({});
   });
 });
