@@ -22,7 +22,7 @@ import { useIsAdminAccount } from '../hooks/use-is-admin-account'
 import { useIsSignedIn } from '../hooks/use-is-signed-in'
 import { PATHS, toyBuyPath } from '../routes/paths'
 import { getApiErrorCode, getApiErrorMessage } from '../services/http-client'
-import { getStoredUser } from '../services/token-storage'
+import { getCurrentUserId } from '../services/current-role'
 
 const UPCOMING = 'Sắp ra mắt'
 
@@ -181,7 +181,7 @@ export function OwnerCard({ toy }: { toy: ToyDetail }) {
         <>
           <OpenChatButton kind="TOY" id={toy.id} className="tf-btn tf-btn--soft tf-btn--inline owner-card__chat" />
           {/* Cùng cách nhận biết chủ tin với nút báo cáo tin đăng: không chờ hồ sơ tải xong */}
-          {getStoredUser()?.id !== toy.owner.id && (
+          {getCurrentUserId() !== toy.owner.id && (
             <ReportButton
               target={{ kind: 'user', id: toy.owner.id, label: toy.owner.displayName }}
               className="owner-card__report"
@@ -196,7 +196,7 @@ export function OwnerCard({ toy }: { toy: ToyDetail }) {
 
 /** UC12: mua ngay bằng ví (trang /toys/:id/buy chọn cách nhận, xem phí giao rồi thanh toán vào ký quỹ) */
 function BuyCard({ toy }: { toy: ToyDetail }) {
-  const isOwnToy = getStoredUser()?.id === toy.owner.id
+  const isOwnToy = getCurrentUserId() === toy.owner.id
   return (
     <section className="tf-card booking-card" aria-label="Mua lại">
       <p className="booking-card__price">
@@ -292,7 +292,7 @@ export function ToyDetailPage() {
   const isRent = data.listingType === 'rent'
   const isDonate = data.listingType === 'donate'
   const label = LISTING_LABELS[data.listingType]
-  const isOwnToy = getStoredUser()?.id === data.owner.id
+  const isOwnToy = getCurrentUserId() === data.owner.id
   const badge = <span className={`toy-detail__badge toy-detail__badge--${data.listingType}`}>{label}</span>
 
   return (

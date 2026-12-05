@@ -22,7 +22,7 @@ import { myWalletQuery, walletKeys } from '../features/wallet/wallet-queries'
 import { AccountLayout } from '../layouts/account/account-layout'
 import { PATHS, purchaseOrderPath, toyDetailPath } from '../routes/paths'
 import { ApiError, getErrorMessage } from '../services/api-error'
-import { getStoredUser } from '../services/token-storage'
+import { getCurrentUserId } from '../services/current-role'
 
 const METHODS: Array<{ value: DeliveryMethod; hint: string; icon: LucideIcon }> = [
   { value: 'DELIVERY', hint: 'Người bán gửi qua đơn vị vận chuyển, phí 30.000 ₫', icon: Truck },
@@ -129,7 +129,7 @@ export function PurchaseCheckoutPage() {
   }
 
   const data = quote.data
-  const isOwnToy = data !== undefined && data.sellerId === getStoredUser()?.id
+  const isOwnToy = data !== undefined && data.sellerId === getCurrentUserId()
   const shortfall = data && balance !== undefined ? Math.max(0, data.totalPayable - balance) : 0
   const quoteCode = quote.error instanceof ApiError ? quote.error.code : undefined
   const buyCode = buy.error instanceof ApiError ? buy.error.code : undefined

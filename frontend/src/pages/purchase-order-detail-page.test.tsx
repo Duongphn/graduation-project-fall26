@@ -31,8 +31,13 @@ const order = (overrides: Partial<PurchaseOrder> = {}): PurchaseOrder => ({
   ...overrides,
 })
 
-const renderAs = (userId: string, data: PurchaseOrder) => {
-  localStorage.setItem('toyflow-user', JSON.stringify({ id: userId, fullName: 'X' }))
+const renderAs = (userId: string, data: PurchaseOrder, { tokenOnly = false } = {}) => {
+  if (tokenOnly) {
+    // Phiên chỉ có token (đăng nhập trước bản sửa DEF-ST-82): id lấy từ claim userId của access token
+    localStorage.setItem('toyflow-access-token', `h.${btoa(JSON.stringify({ userId, role: 'USER' }))}.s`)
+  } else {
+    localStorage.setItem('toyflow-user', JSON.stringify({ id: userId, fullName: 'X' }))
+  }
   vi.spyOn(purchaseApi, 'detail').mockResolvedValue(data)
   render(
     // AccountLayout có nút đổi giao diện (cần ThemeProvider như ở main.tsx)
@@ -57,6 +62,13 @@ describe('PurchaseOrderDetailPage', () => {
     vi.restoreAllMocks()
     uploadImage.mockReset()
     localStorage.clear()
+  })
+
+  it('DEF-ST-82: seller whose session only has the access token still sees the ship form', async () => {
+    renderAs('seller-1', order(), { tokenOnly: true })
+
+    expect(await screen.findByRole('heading', { name: /Đơn bán PO261121-AB12C/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Xác nhận đã gửi hàng' })).toBeInTheDocument()
   })
 
   it('seller of a paid order: uploads the packing photo and ships with the tracking code', async () => {

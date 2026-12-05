@@ -19,7 +19,7 @@ import { formatVnd } from '../features/toy-listings/format-vnd'
 import { AccountLayout } from '../layouts/account/account-layout'
 import { PATHS, toyDetailPath } from '../routes/paths'
 import { ApiError, getErrorMessage } from '../services/api-error'
-import { getStoredUser } from '../services/token-storage'
+import { getCurrentUserId } from '../services/current-role'
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -135,7 +135,7 @@ export function PurchaseOrderDetailPage() {
   const { orderId = '' } = useParams()
   const detail = useQuery(purchaseDetailQuery(orderId))
   const order = detail.data
-  const userId = getStoredUser()?.id
+  const userId = getCurrentUserId()
   const role: PurchaseRole | undefined = order ? (order.sellerId === userId ? 'seller' : 'buyer') : undefined
 
   useEffect(() => {
