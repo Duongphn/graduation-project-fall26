@@ -22,6 +22,25 @@ describe('checkout form', () => {
     expect(Object.keys(errors).sort()).toEqual(['province', 'recipientName', 'recipientPhone', 'street', 'ward'])
   })
 
+  // Same rule as the server's createBuyNowSchema (normalizeVietnamPhone): self-test 05/12 found
+  // 01234567890 and 0012345678 passing here and refused by the server, 84912345678 the other way round.
+  it.each(['0912345678', '0912 345 678', ' 0912.345.678 ', '0912-345-678', '+84912345678', '+84 912 345 678', '84912345678', '(+84) 912 345 678'])(
+    'accepts the recipient phone %j like the server',
+    (recipientPhone) => {
+      expect(validateCheckout({ ...delivery, recipientPhone })).toEqual({})
+      expect(toBuyNowInput('t1', { ...delivery, recipientPhone }).recipientPhone).toBe('0912345678')
+    },
+  )
+
+  it.each(['01234567890', '0012345678', '+840912345678', '840012345678', '091234567', '09123456789', '+85912345678', '0912a45678', ''])(
+    'refuses the recipient phone %j like the server',
+    (recipientPhone) => {
+      expect(validateCheckout({ ...delivery, recipientPhone })).toEqual({
+        recipientPhone: 'Số điện thoại người nhận không hợp lệ.',
+      })
+    },
+  )
+
   it('needs nothing but the method for local pickup', () => {
     expect(validateCheckout({ ...delivery, deliveryMethod: 'LOCAL_PICKUP', recipientName: '', street: '' })).toEqual({})
   })
