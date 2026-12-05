@@ -236,6 +236,21 @@ describe('UC05 Toy Catalog API', () => {
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
     });
 
+    // G-09 / UT-TC-09: impossible calendar dates must not roll over into the next month
+    it('returns 400 when from or to is not a real calendar date', async () => {
+      const year = new Date().getUTCFullYear() + 1;
+      for (const query of [
+        `from=${year}-02-30&to=${year}-03-02`,
+        `from=${year}-04-31&to=${year}-05-02`,
+        `from=${year}-03-01&to=${year}-02-30`,
+        `from=${year}-13-01&to=${year}-12-31`,
+      ]) {
+        const res = await request(app).get(`/api/v1/toys/${sampleDetail.id}/availability?${query}`);
+        expect(res.status, query).toBe(400);
+        expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      }
+    });
+
     it('returns 404 when toy does not exist', async () => {
       const res = await request(app).get(
         `/api/v1/toys/64b000000000000000000000/availability?from=${validFrom}&to=${validTo}`,
