@@ -3,6 +3,7 @@ import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 're
 import { Link, useLocation } from 'react-router-dom'
 import { useIsSignedIn } from '../../../hooks/use-is-signed-in'
 import { PATHS } from '../../../routes/paths'
+import { getCurrentRole } from '../../../services/current-role'
 import { EMPTY_ADVISOR_FILTERS } from '../advisor-filters'
 import { AI_CHAT_CONTENT, AI_CHAT_MAX_LENGTH } from '../ai-chat-content'
 import type { AdvisorFilters } from '../ai-chat-api'
@@ -79,6 +80,10 @@ export function AdvisorFloatingChat() {
     chat.applyFilters(filters, label)
     setShowFilters(false)
   }
+
+  // API chỉ cho tài khoản người dùng (requireActor trả 403 với Admin): Admin không thấy nút Robo.
+  // useIsSignedIn ở trên làm component vẽ lại khi đăng nhập/đăng xuất nên vai trò luôn mới.
+  if (getCurrentRole() === 'ADMIN') return null
 
   const loginPath = `${PATHS.login}?redirect=${encodeURIComponent(location.pathname + location.search)}`
 
