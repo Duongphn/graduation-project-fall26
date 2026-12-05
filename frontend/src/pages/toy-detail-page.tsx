@@ -18,6 +18,7 @@ import { formatDate } from '../features/toy-listings/listing-display'
 import { ReportButton } from '../features/violation-reports/components/ReportButton'
 import { SiteLayout } from '../layouts/site/site-layout'
 import { profileQuery } from '../features/profile/profile-queries'
+import { useIsAdminAccount } from '../hooks/use-is-admin-account'
 import { useIsSignedIn } from '../hooks/use-is-signed-in'
 import { PATHS, toyBuyPath } from '../routes/paths'
 import { getApiErrorCode, getApiErrorMessage } from '../services/http-client'
@@ -162,7 +163,9 @@ function DetailTabs({ toy }: { toy: ToyDetail }) {
 
 export function OwnerCard({ toy }: { toy: ToyDetail }) {
   const isSignedIn = useIsSignedIn()
-  const profile = useQuery({ ...profileQuery, enabled: isSignedIn })
+  // Admin không có hồ sơ người dùng (GET /users/profile trả 403 cho Admin)
+  const isAdminAccount = useIsAdminAccount()
+  const profile = useQuery({ ...profileQuery, enabled: isSignedIn && !isAdminAccount })
   // Chủ tin không nhắn tin với chính mình (server cũng chặn: CHAT_WITH_SELF)
   const isOwner = isSignedIn && profile.data?.id === toy.owner.id
   return (
