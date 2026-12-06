@@ -117,3 +117,10 @@ describe('parseTopupInput (DEF-ST-16)', () => {
     expect(topupAmountError(parseTopupInput('100.000.001').amount)).toMatch(/tối đa/)
   })
 })
+
+describe('bộ đọc số tiền dùng chung', () => {
+  it('ô nạp và ô rút cùng dùng parseVndAmountInput', async () => {
+    const { parseVndAmountInput } = await import('../toy-listings/format-vnd')
+    expect(parseTopupInput).toBe(parseVndAmountInput)
+  })
+})

@@ -1,4 +1,4 @@
-import { formatVnd } from '../toy-listings/format-vnd'
+import { formatVnd, parseVndAmountInput, type VndAmountInput } from '../toy-listings/format-vnd'
 import { TOPUP_MAX_AMOUNT, TOPUP_MIN_AMOUNT } from './wallet-api'
 
 // Nạp qua trang mã VietQR rồi sang /wallet/topup/payos-result: nhớ trang cần quay lại (vd. đơn thuê
@@ -36,35 +36,9 @@ export function clearTopupReturn() {
   }
 }
 
-export interface TopupInputParse {
-  /** Số tiền đọc được; undefined khi ô trống hoặc nhập sai dạng */
-  amount: number | undefined
-  /** Lỗi dạng nhập (âm, số mũ, chữ cái…): báo ngay, không tự sửa thành số khác */
-  formatError?: string
-}
-
-/** Khoảng trắng (\s gồm cả khoảng trắng không ngắt dòng) và đơn vị tiền ở cuối: "50.000 ₫", "50000 VND", "50 000đ" */
-const SPACES = /\s+/g
-const CURRENCY_SUFFIX = /(₫|đ|vnđ|vnd)$/i
-
-/**
- * DEF-ST-16: đọc ô số tiền nạp. Chỉ nhận chữ số 0–9; dấu chấm là phân cách hàng nghìn (cách ô hiển thị số tiền)
- * và được bỏ qua. Không tự sửa dạng sai thành số khác: "1e5" trước đây thành 15, "-50000" thành 50.000.
- */
-export function parseTopupInput(raw: string): TopupInputParse {
-  const text = raw.replace(SPACES, '').replace(CURRENCY_SUFFIX, '')
-  if (text === '') return { amount: undefined }
-  if (/[-−–]/.test(text)) return { amount: undefined, formatError: 'Số tiền không được âm. Chỉ nhập chữ số 0–9.' }
-  if (/\d[eE]|[eE]\d/.test(text)) {
-    return { amount: undefined, formatError: 'Không nhập dạng số mũ (như 1e5). Hãy gõ đủ chữ số, ví dụ 100000.' }
-  }
-  if (text.includes(',')) {
-    return { amount: undefined, formatError: 'Số tiền là số nguyên, không có dấu phẩy. Ví dụ: 100000 hoặc 100.000.' }
-  }
-  const digits = text.replace(/\./g, '')
-  if (!/^\d+$/.test(digits)) return { amount: undefined, formatError: 'Chỉ nhập chữ số 0–9.' }
-  return { amount: Number(digits) }
-}
+/** Ô số tiền nạp dùng bộ đọc chung với ô số tiền rút (DEF-ST-16) */
+export type TopupInputParse = VndAmountInput
+export const parseTopupInput = parseVndAmountInput
 
 /** Lỗi của số tiền đang nhập, undefined nếu hợp lệ */
 export function topupAmountError(amount: number | undefined): string | undefined {
