@@ -557,13 +557,16 @@ describe('UC36: Admin quản lý voucher đơn thuê', () => {
     adminAuth = authHeader(admin._id.toString(), 'ADMIN');
   });
 
+  // Ngày tính theo giờ thật: Admin không tạo được voucher đã hết hạn (VOUCHER_PERIOD_ENDED)
+  const DAY = 24 * 60 * 60 * 1000;
+  const fromNow = (days: number) => new Date(Date.now() + days * DAY).toISOString();
   const newVoucher = {
     code: 'summer-10',
     discountType: 'percentage',
     discountValue: 10,
     quantity: 3,
-    validFrom: '2026-11-01T00:00:00Z',
-    validTo: '2026-12-01T00:00:00Z',
+    validFrom: fromNow(-1),
+    validTo: fromNow(30),
   };
 
   const seed = (overrides: Record<string, unknown> = {}) =>
@@ -642,6 +645,75 @@ describe('UC36: Admin quản lý voucher đơn thuê', () => {
 
     const reopened = await request(app).patch(url).set(adminAuth).send({ quantity: 4 });
     expect(unwrap(reopened)).toMatchObject({ status: 'active', remaining: 2 });
+  });
+
+  it('voucher đã hết hạn (như HETHAN10) bị từ chối 400 VOUCHER_PERIOD_ENDED, không lưu, không ghi nhật ký', async () => {
+    for (const validTo of [fromNow(-1), new Date(Date.now() - 1000).toISOString(), '2026-12-05T16:59:59.999Z']) {
+      const res = await request(app)
+        .post('/api/v1/admin/vouchers')
+        .set(adminAuth)
+        .send({ ...newVoucher, code: 'HETHAN10', validFrom: '2026-11-26T00:00:00Z', validTo });
+      expect(res.status).toBe(400);
+      expect(errorOf(res).code).toBe('VOUCHER_PERIOD_ENDED');
+      expect(errorOf(res).details).toEqual([expect.objectContaining({ field: 'validTo' })]);
+    }
+    expect(await Voucher.countDocuments()).toBe(0);
+    expect(await AuditLog.countDocuments({ action: 'voucher.create' })).toBe(0);
+  });
+
+  it('ngày kết thúc còn trong tương lai (kể cả chỉ vài phút, bắt đầu trong quá khứ) vẫn tạo được', async () => {
+    const res = await request(app)
+      .post('/api/v1/admin/vouchers')
+      .set(adminAuth)
+      .send({ ...newVoucher, validFrom: fromNow(-10), validTo: new Date(Date.now() + 5 * 60 * 1000).toISOString() });
+    expect(res.status).toBe(201);
+  });
+
+  it('ngày bắt đầu sau (hoặc bằng) ngày kết thúc bị từ chối 400 khi tạo và khi sửa', async () => {
+    for (const [validFrom, validTo] of [
+      [fromNow(20), fromNow(10)],
+      [fromNow(10), fromNow(10)],
+    ]) {
+      const res = await request(app).post('/api/v1/admin/vouchers').set(adminAuth).send({ ...newVoucher, validFrom, validTo });
+      expect(res.status).toBe(400);
+      expect(errorOf(res).code).toBe('VALIDATION_ERROR');
+    }
+
+    const voucher = await seed({ validFrom: new Date(fromNow(-1)), validTo: new Date(fromNow(10)) });
+    const res = await request(app)
+      .patch(`/api/v1/admin/vouchers/${voucher.id}`)
+      .set(adminAuth)
+      .send({ validFrom: fromNow(15) });
+    expect(res.status).toBe(400);
+    expect(errorOf(res).code).toBe('VALIDATION_ERROR');
+    expect(await Voucher.countDocuments()).toBe(1);
+  });
+
+  it('sửa: voucher đang chạy không lùi được ngày kết thúc về quá khứ; voucher đã hết hạn vẫn sửa được ô khác', async () => {
+    const running = await seed({ code: 'RUNNING', validFrom: new Date(fromNow(-5)), validTo: new Date(fromNow(5)) });
+    const back = await request(app)
+      .patch(`/api/v1/admin/vouchers/${running.id}`)
+      .set(adminAuth)
+      .send({ validTo: fromNow(-1) });
+    expect(back.status).toBe(400);
+    expect(errorOf(back).code).toBe('VOUCHER_PERIOD_ENDED');
+    expect((await Voucher.findById(running.id))?.validTo.toISOString()).toBe(new Date(running.validTo).toISOString());
+
+    // Form Admin gửi lại ngày kết thúc cũ (cuối ngày) khi chỉ đổi số lượt của voucher đã hết hạn
+    const expired = await seed({ code: 'HETHAN10', validFrom: new Date('2026-11-26T00:00:00Z'), validTo: new Date('2026-12-05T10:00:00Z') });
+    const edit = await request(app)
+      .patch(`/api/v1/admin/vouchers/${expired.id}`)
+      .set(adminAuth)
+      .send({ quantity: 8, validFrom: '2026-11-25T17:00:00.000Z', validTo: '2026-12-05T16:59:59.999Z' });
+    expect(edit.status).toBe(200);
+    expect(unwrap(edit).quantity).toBe(8);
+
+    // Gia hạn voucher đã hết hạn sang tương lai: được
+    const extend = await request(app)
+      .patch(`/api/v1/admin/vouchers/${expired.id}`)
+      .set(adminAuth)
+      .send({ validTo: fromNow(7) });
+    expect(extend.status).toBe(200);
   });
 
   it('tắt rồi bật lại voucher', async () => {

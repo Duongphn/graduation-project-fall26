@@ -207,8 +207,22 @@ export async function releaseVoucher(voucherId: string, session: ClientSession):
 
 const notFound = () => new AppError(404, 'VOUCHER_NOT_FOUND', 'Không tìm thấy voucher.');
 
+/**
+ * Voucher có thời điểm kết thúc đã qua thì không ai dùng được (HETHAN10 từng tạo được, 201).
+ * Muốn ngừng một voucher đang chạy thì tắt nó (POST /:id/disable), không lùi ngày kết thúc về quá khứ.
+ */
+const periodEnded = () =>
+  new AppError(
+    400,
+    'VOUCHER_PERIOD_ENDED',
+    'Thời điểm kết thúc đã qua nên voucher sẽ không dùng được. Hãy chọn ngày kết thúc từ hôm nay trở đi.',
+    [{ field: 'validTo', message: 'Thời điểm kết thúc phải sau thời điểm hiện tại.' }],
+  );
+
 /** Admin phát hành và quản lý voucher cho đơn thuê (UC36); mọi thay đổi ghi nhật ký hệ thống. */
 export class VoucherService {
+  public constructor(private readonly now: () => Date = () => new Date()) {}
+
   public async list(query: AdminVoucherListQuery): Promise<{ items: VoucherDto[]; total: number }> {
     const filter: Record<string, unknown> = {};
     if (query.status) filter.status = query.status;
@@ -222,6 +236,7 @@ export class VoucherService {
   }
 
   public async create(context: AdminContext, input: CreateVoucherInput): Promise<VoucherDto> {
+    if (input.validTo <= this.now()) throw periodEnded();
     try {
       const voucher = await Voucher.create({
         code: input.code,
@@ -269,6 +284,12 @@ export class VoucherService {
     const validTo = input.validTo ?? voucher.validTo;
     if (validTo <= validFrom) {
       throw new AppError(400, 'VALIDATION_ERROR', 'Thời điểm kết thúc phải sau thời điểm bắt đầu.');
+    }
+    // Voucher đang còn hạn không được sửa ngày kết thúc về quá khứ. Voucher đã hết hạn thì vẫn sửa được
+    // các ô khác (form gửi lại ngày kết thúc cũ); muốn dùng lại thì phải đặt ngày kết thúc mới trong tương lai.
+    const now = this.now();
+    if (input.validTo !== undefined && input.validTo <= now && voucher.validTo > now) {
+      throw periodEnded();
     }
 
     voucher.discountType = discountType;

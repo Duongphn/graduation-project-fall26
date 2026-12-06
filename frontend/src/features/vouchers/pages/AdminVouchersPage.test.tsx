@@ -126,4 +126,25 @@ describe('Admin quản lý voucher đơn thuê (UC36)', () => {
       ),
     )
   }, 15_000)
+
+  it('tạo voucher đã hết hạn (HETHAN10, 26/11 – 05/12/2020): báo lỗi ở ô thời gian, không gửi', async () => {
+    const user = renderPage()
+
+    await screen.findByText('GIAM20')
+    await user.click(screen.getByRole('button', { name: /Tạo voucher/ }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(/Mã voucher/), 'hethan10')
+    const from = within(dialog).getByPlaceholderText('Từ ngày')
+    const to = within(dialog).getByPlaceholderText('Đến ngày')
+    fireEvent.mouseDown(from)
+    fireEvent.focus(from)
+    fireEvent.change(from, { target: { value: '26/11/2020' } })
+    fireEvent.keyDown(from, { key: 'Enter' })
+    fireEvent.change(to, { target: { value: '05/12/2020' } })
+    fireEvent.keyDown(to, { key: 'Enter' })
+    await user.click(within(dialog).getByRole('button', { name: 'Tạo voucher' }))
+
+    expect(await within(dialog).findByText(/Ngày kết thúc đã qua nên voucher sẽ không dùng được/)).toBeInTheDocument()
+    expect(post).not.toHaveBeenCalled()
+  }, 15_000)
 })
