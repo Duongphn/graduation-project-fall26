@@ -65,6 +65,7 @@ describe('UC05 Toy Catalog API', () => {
     owner: { id: '64b000000000000000000088', displayName: 'Nguyen Van A' },
     createdAt: '2026-10-14T00:00:00.000Z',
     updatedAt: '2026-10-14T00:00:00.000Z',
+    sold: false,
   };
 
   beforeEach(() => {
@@ -191,6 +192,28 @@ describe('UC05 Toy Catalog API', () => {
       expect(res.status).toBe(404);
       expect(res.body.error.code).toBe('NOT_FOUND');
     });
+
+    it('DEF-ST-87: a sold resale toy still returns 200 with sold true', async () => {
+      const soldId = '64b000000000000000000002';
+      mockPort.findActiveDetail = async (toyId: string) =>
+        toyId === soldId ? { ...sampleDetail, id: soldId, listingType: 'sell', depositPrice: null, sold: true } : null;
+
+      const res = await request(app).get(`/api/v1/toys/${soldId}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ id: soldId, listingType: 'sell', sold: true });
+    });
+
+    it('DEF-ST-87: a sold toy has no rental calendar (404)', async () => {
+      mockPort.findActiveDetail = async () => ({ ...sampleDetail, sold: true });
+
+      const res = await request(app).get(
+        `/api/v1/toys/${sampleDetail.id}/availability?from=${utcDay(0)}&to=${utcDay(5)}`,
+      );
+
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('NOT_FOUND');
+    });
   });
 
   describe('GET /api/v1/toys/:toyId/availability (calendar)', () => {
@@ -289,6 +312,7 @@ const fakeReadPort: ToyCatalogReadPort = {
           owner: { id: '64b000000000000000000088', displayName: 'A' },
           createdAt: '2026-10-14T00:00:00.000Z',
           updatedAt: '2026-10-14T00:00:00.000Z',
+          sold: false,
         }
       : null,
   findAvailability: async () => [],

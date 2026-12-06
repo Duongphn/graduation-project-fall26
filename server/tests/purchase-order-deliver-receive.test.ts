@@ -88,6 +88,55 @@ describe('Purchase Order Deliver & Receive API', () => {
     };
   }
 
+  describe('GET /api/v1/toys/:toyId với tin bán lại (DEF-ST-87)', () => {
+    it('tin đang bán: 200, sold false', async () => {
+      const seller = await createUser();
+      const onSale = await createSellToy(seller.id);
+      const fresh = await request(app).get(`/api/v1/toys/${onSale._id.toString()}`);
+      expect(fresh.status).toBe(200);
+      expect(fresh.body.sold).toBe(false);
+    });
+
+    it('tin bị ẩn mà không có đơn hoàn tất vẫn 404; đơn bị huỷ không làm tin thành đã bán', async () => {
+      const seller = await createUser();
+      const hidden = await createSellToy(seller.id);
+      await Toy.updateOne({ _id: hidden._id }, { status: 'hidden' });
+      await PurchaseOrder.create({
+        code: 'PO-CANCELLED-1',
+        buyerId: new mongoose.Types.ObjectId(),
+        sellerId: hidden.ownerId,
+        toyId: hidden._id,
+        itemDetails: hidden.title,
+        price: 200_000,
+        deliveryMethod: 'LOCAL_PICKUP',
+        status: 'CANCELLED',
+      });
+
+      const res = await request(app).get(`/api/v1/toys/${hidden._id.toString()}`);
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('NOT_FOUND');
+    });
+
+    it('tin cho thuê bị ẩn không bao giờ hiện là đã bán', async () => {
+      const seller = await createUser();
+      const toy = await createSellToy(seller.id);
+      await Toy.updateOne({ _id: toy._id }, { listingType: 'rent', depositPrice: 100_000, status: 'hidden' });
+      await PurchaseOrder.create({
+        code: 'PO-ODD-1',
+        buyerId: new mongoose.Types.ObjectId(),
+        sellerId: toy.ownerId,
+        toyId: toy._id,
+        itemDetails: toy.title,
+        price: 200_000,
+        deliveryMethod: 'LOCAL_PICKUP',
+        status: 'COMPLETED',
+      });
+
+      const res = await request(app).get(`/api/v1/toys/${toy._id.toString()}`);
+      expect(res.status).toBe(404);
+    });
+  });
+
   describe('POST /api/v1/purchase-orders/:orderId/ship (Seller gửi hàng)', () => {
     it('từ chối nếu không phải người bán', async () => {
       const seller = await createUser();
@@ -241,6 +290,14 @@ describe('Purchase Order Deliver & Receive API', () => {
       const toyInDb = await Toy.findById(order.toyId);
       expect(toyInDb?.status).toBe('hidden');
       expect(toyInDb?.quantity).toBe(0);
+
+      // DEF-ST-87: trang chi tiết vẫn mở được, đánh dấu đã bán (không còn trả 404 "không còn trên ToyFlow")
+      const detailRes = await request(app).get(`/api/v1/toys/${order.toyId}`);
+      expect(detailRes.status).toBe(200);
+      expect(detailRes.body).toMatchObject({ id: order.toyId, listingType: 'sell', sold: true });
+      // Món đã bán không còn trong danh sách bán lại của trang chủ
+      const showcase = await request(app).get('/api/v1/toys/showcase?listingType=sell');
+      expect(showcase.body.items.map((toy: { id: string }) => toy.id)).not.toContain(order.toyId);
 
       // 5. Kiểm tra Escrow ví không còn giữ khoản này
       const buyerWalletRes = await request(app)

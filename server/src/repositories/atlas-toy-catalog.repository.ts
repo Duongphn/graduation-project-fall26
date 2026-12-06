@@ -322,17 +322,20 @@ export class AtlasToyCatalogRepository implements ToyCatalogReadPort {
       return null;
     }
 
-    const toy = await this.toyModel.findOne({ _id: toyId, status: 'active' }).lean();
+    // Khi đơn mua hoàn tất, tin bán lại chuyển sang hidden (quantity 0) nên phải đọc cả tin đã ẩn
+    const toy = await this.toyModel.findOne({ _id: toyId, status: { $in: ['active', 'hidden'] } }).lean();
     if (!toy) {
       return null;
     }
 
-    // Exclude if sold through completed purchase
-    const isSold = await this.purchaseOrderModel.exists({
-      toyId: toy._id,
-      status: { $regex: /^completed$/i },
-    });
-    if (isSold) {
+    // DEF-ST-87: món đã bán (có đơn mua hoàn tất) vẫn xem được, đánh dấu sold; tin ẩn vì lý do khác thì không
+    const isSold =
+      toy.listingType === 'sell' &&
+      (await this.purchaseOrderModel.exists({
+        toyId: toy._id,
+        status: { $regex: /^completed$/i },
+      })) !== null;
+    if (toy.status !== 'active' && !isSold) {
       return null;
     }
 
@@ -380,6 +383,7 @@ export class AtlasToyCatalogRepository implements ToyCatalogReadPort {
         toy.updatedAt instanceof Date
           ? toy.updatedAt.toISOString()
           : new Date(toy.updatedAt).toISOString(),
+      sold: isSold,
     };
   }
 
