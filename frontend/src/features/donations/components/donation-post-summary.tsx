@@ -1,6 +1,7 @@
 import { ImageOff, Send, ShieldCheck } from 'lucide-react'
 
 import { handoverMethodLabels, type HandoverMethod } from '../constants'
+import { responsiveImage } from '../../../utils/cloudinary-image'
 
 interface DonationPostSummaryProps {
   title: string
@@ -40,7 +41,7 @@ export function DonationPostSummary({
         <h2 className="text-xs font-bold tracking-[0.06em] text-tf-ink-muted uppercase">Phiếu quyên góp dự kiến</h2>
         <div className="mt-3 flex gap-3">
           {coverUrl ? (
-            <img src={coverUrl} alt="" className="size-16 shrink-0 rounded-lg object-cover" />
+            <img {...responsiveImage(coverUrl, 80)} alt="" className="size-16 shrink-0 rounded-lg object-cover" />
           ) : (
             <span className="grid size-16 shrink-0 place-items-center rounded-lg bg-tf-page text-tf-ink-muted">
               <ImageOff className="size-5" aria-hidden />

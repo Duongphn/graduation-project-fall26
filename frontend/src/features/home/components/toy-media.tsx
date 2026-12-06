@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { responsiveImage } from '../../../utils/cloudinary-image'
 import { getCategoryVisual } from '../home-content'
 import type { HomeCategory } from '../home-api'
 import { TONE_CLASSES } from '../home-styles'
@@ -10,13 +11,26 @@ interface ToyMediaProps {
   /** Ảnh ở hero hiển thị ngay (eager); ảnh trong lưới tải lười */
   priority?: boolean
   className?: string
+  /** Chiều rộng hiển thị lớn nhất (px) và `sizes` của ảnh: mặc định là thẻ trong lưới trang chủ */
+  width?: number
+  sizes?: string
 }
+
+const CARD_SIZES = '(min-width: 1024px) 240px, (min-width: 640px) 33vw, 50vw'
 
 /**
  * Ảnh sản phẩm có khung tỉ lệ cố định (không giật layout khi ảnh tải xong).
  * Chưa có ảnh hoặc ảnh lỗi → ô màu theo danh mục, kèm ảnh minh hoạ (hoặc icon) và tên danh mục.
  */
-export function ToyMedia({ imageUrl, alt, category, priority = false, className = '' }: ToyMediaProps) {
+export function ToyMedia({
+  imageUrl,
+  alt,
+  category,
+  priority = false,
+  className = '',
+  width = 320,
+  sizes = CARD_SIZES,
+}: ToyMediaProps) {
   const [failedUrl, setFailedUrl] = useState<string>()
   const { icon: Icon, tone, image: categoryImage } = getCategoryVisual(category?.slug)
   const showImage = imageUrl !== undefined && failedUrl !== imageUrl
@@ -25,10 +39,11 @@ export function ToyMedia({ imageUrl, alt, category, priority = false, className 
     <div className={`relative size-full overflow-hidden ${TONE_CLASSES[tone]} ${className}`}>
       {showImage ? (
         <img
-          src={imageUrl}
+          {...responsiveImage(imageUrl, width, sizes)}
           alt={alt}
           className="size-full object-cover"
           loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : 'auto'}
           decoding="async"
           onError={() => setFailedUrl(imageUrl)}
         />

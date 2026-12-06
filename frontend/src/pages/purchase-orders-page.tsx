@@ -11,6 +11,7 @@ import { formatVnd } from '../features/toy-listings/format-vnd'
 import { AccountLayout } from '../layouts/account/account-layout'
 import { PATHS, purchaseOrderPath } from '../routes/paths'
 import { getErrorMessage } from '../services/api-error'
+import { responsiveImage } from '../utils/cloudinary-image'
 
 const TABS: Array<{ role: PurchaseRole; label: string; to: string }> = [
   { role: 'buyer', label: 'Đơn mua', to: PATHS.purchases },
@@ -105,7 +106,7 @@ export function PurchaseOrdersPage({ role }: { role: PurchaseRole }) {
                     className="flex items-center gap-3 rounded-xl border border-tf-surface bg-white p-3 transition-colors hover:border-tf-primary sm:p-4"
                   >
                     <span className="size-16 shrink-0 overflow-hidden rounded-lg bg-tf-surface">
-                      {order.itemDetails.image && <img src={order.itemDetails.image} alt="" className="size-full object-cover" />}
+                      {order.itemDetails.image && <img {...responsiveImage(order.itemDetails.image, 160)} alt="" className="size-full object-cover" />}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold text-tf-ink">{order.itemDetails.title}</span>

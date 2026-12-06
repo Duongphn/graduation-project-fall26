@@ -1,6 +1,10 @@
 import { ChevronLeft, ChevronRight, ToyBrick } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import type { ToyImage } from '../../toy-listings/toy-listing-api'
+import { responsiveImage } from '../../../utils/cloudinary-image'
+
+/** Cột ảnh của trang chi tiết: khoảng 760 px trên máy tính, cả chiều ngang trên điện thoại */
+const GALLERY_SIZES = '(min-width: 1024px) 760px, 100vw'
 
 interface ToyGalleryProps {
   images: ToyImage[]
@@ -57,9 +61,11 @@ export function ToyGallery({ images, title, badge }: ToyGalleryProps) {
           {images.map((image, index) => (
             <img
               key={image.publicId || image.url}
-              src={image.url}
+              {...responsiveImage(image.url, 800, GALLERY_SIZES)}
               alt={`${title}, ảnh ${index + 1} trên ${images.length}`}
+              // Ảnh đầu là phần tử lớn nhất khi trang chi tiết mở (LCP): tải ngay, ưu tiên cao
               loading={index === 0 ? 'eager' : 'lazy'}
+              fetchPriority={index === 0 ? 'high' : 'auto'}
               decoding="async"
             />
           ))}
@@ -103,7 +109,7 @@ export function ToyGallery({ images, title, badge }: ToyGalleryProps) {
                 aria-current={index === current}
                 onClick={() => goTo(index)}
               >
-                <img src={image.url} alt="" loading="lazy" decoding="async" />
+                <img {...responsiveImage(image.url, 80)} alt="" loading="lazy" decoding="async" />
               </button>
             </li>
           ))}
