@@ -111,6 +111,69 @@ describe('WithdrawDialog', () => {
     expect(createWithdrawal).not.toHaveBeenCalled()
   })
 
+  // Cùng bộ đọc với ô nạp tiền (DEF-ST-16): trước đây "1e5" thành 15, "-50000" thành 50.000
+  it.each([
+    ['1e5', /số mũ/],
+    ['1E5', /số mũ/],
+    ['-50000', /không được âm/],
+    ['−50000', /không được âm/],
+    ['100,000', /dấu phẩy/],
+    ['50k', /Chỉ nhập chữ số/],
+    ['+50000', /Chỉ nhập chữ số/],
+  ])('keeps "%s" as typed, flags it at once and never reaches the confirm step', async (typed, message) => {
+    const createWithdrawal = vi.spyOn(walletApi, 'createWithdrawal')
+    renderDialog()
+
+    await fillForm(typed)
+    const input = screen.getByLabelText('Số tiền rút')
+    expect(input).toHaveValue(typed)
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText(message)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    expect(screen.getByText(message)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Rút tiền về ngân hàng' })).toBeInTheDocument()
+    expect(createWithdrawal).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [' 500 000 ₫', '500.000'],
+    ['500.000', '500.000'],
+    ['500000 VND', '500.000'],
+  ])('reads "%s" as %s and goes to the confirm step', async (typed, shown) => {
+    renderDialog()
+    await fillForm(typed)
+    expect(screen.getByLabelText('Số tiền rút')).toHaveValue(shown)
+    await userEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    expect(screen.getByRole('heading', { name: 'Xác nhận rút tiền' })).toBeInTheDocument()
+  })
+
+  it('keeps the withdrawal limits for typed digits: 49999 and 20000001 are refused', async () => {
+    renderDialog(50_000_000)
+    expect(await screen.findByText('Từ 50.000 ₫ đến 20.000.000 ₫ mỗi lần.')).toBeInTheDocument()
+    await fillForm('49999')
+    await userEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    expect(screen.getByText('Số tiền rút tối thiểu là 50.000 ₫.')).toBeInTheDocument()
+
+    const input = screen.getByLabelText('Số tiền rút')
+    await userEvent.clear(input)
+    await userEvent.type(input, '20000001')
+    await userEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    expect(screen.getByText('Số tiền rút tối đa mỗi lần là 20.000.000 ₫.')).toBeInTheDocument()
+  })
+
+  it('a wrong form is fixed by typing digits again', async () => {
+    renderDialog()
+    await fillForm('1e5')
+    const input = screen.getByLabelText('Số tiền rút')
+    await userEvent.clear(input)
+    await userEvent.type(input, '100000')
+    expect(input).toHaveValue('100.000')
+    expect(input).toHaveAttribute('aria-invalid', 'false')
+    await userEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }))
+    expect(screen.getByRole('heading', { name: 'Xác nhận rút tiền' })).toBeInTheDocument()
+  })
+
   it('fills the whole available balance with "Rút tối đa"', async () => {
     renderDialog(650_000)
     await userEvent.click(screen.getByRole('button', { name: 'Rút tối đa' }))

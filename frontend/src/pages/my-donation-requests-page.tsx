@@ -15,6 +15,7 @@ import { myRequestsQuery } from '../features/donations/receiver-queries'
 import type { DonationRequest } from '../features/donations/types'
 import { AccountLayout } from '../layouts/account/account-layout'
 import { DONATE_TOYS_ANCHOR, myDonationRequestPath, PATHS } from '../routes/paths'
+import { responsiveImage } from '../utils/cloudinary-image'
 
 const donateToysLink = `${PATHS.home}#${DONATE_TOYS_ANCHOR}`
 
@@ -26,7 +27,7 @@ function RequestRow({ request }: { request: DonationRequest }) {
         className="flex gap-4 rounded-xl border border-tf-surface bg-white p-4 transition-colors hover:border-tf-primary"
       >
         {request.toy?.imageUrl ? (
-          <img src={request.toy.imageUrl} alt="" loading="lazy" className="size-20 shrink-0 rounded-lg object-cover" />
+          <img {...responsiveImage(request.toy.imageUrl, 80)} alt="" loading="lazy" className="size-20 shrink-0 rounded-lg object-cover" />
         ) : (
           <span className="grid size-20 shrink-0 place-items-center rounded-lg bg-tf-page text-tf-ink-muted">
             <ImageOff className="size-5" aria-hidden />

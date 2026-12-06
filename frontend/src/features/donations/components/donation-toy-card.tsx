@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { formatAgeRange } from '../../../utils/format'
 import { toyDetailPath } from '../../../routes/paths'
 import type { DonationToy } from '../types'
+import { responsiveImage } from '../../../utils/cloudinary-image'
 
 /** Đồ chơi được quyên góp: ảnh, tình trạng, độ tuổi (dữ liệu tóm tắt của phiếu) */
 export function DonationToyCard({ toy }: { toy: DonationToy | null }) {
@@ -16,7 +17,7 @@ export function DonationToyCard({ toy }: { toy: DonationToy | null }) {
         <div className="mt-4 flex flex-col gap-4 sm:flex-row">
           {toy.imageUrl ? (
             <img
-              src={toy.imageUrl}
+              {...responsiveImage(toy.imageUrl, 320, '(min-width: 640px) 176px, 100vw')}
               alt={toy.title}
               loading="lazy"
               className="aspect-[4/3] w-full rounded-lg border border-tf-surface object-cover sm:w-44"

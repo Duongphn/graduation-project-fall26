@@ -8,6 +8,7 @@ import { toyDetailPath } from '../../../routes/paths'
 import { formatVnd } from '../../toy-listings/format-vnd'
 import { conditionLevel, formatAgeRange, formatPostedAgo } from '../catalog-search-params'
 import type { ToyCard as ToyCardData } from '../toy-catalog-api'
+import { responsiveImage } from '../../../utils/cloudinary-image'
 
 /** Số tông nền pastel (--tint-0 … --tint-5 trong public-layout.css) */
 const TINT_COUNT = 6
@@ -24,6 +25,9 @@ const LISTING_LABELS: Record<ToyCardData['listingType'], string> = {
   sell: 'Bán lại',
   donate: 'Quyên góp',
 }
+
+/** Lưới tìm kiếm: 3–4 cột trên máy tính, 2 cột trên điện thoại */
+const CATALOG_CARD_SIZES = '(min-width: 1024px) 300px, (min-width: 640px) 45vw, 50vw'
 
 const distanceText = (km: number) => (km < 10 ? `${km.toFixed(1).replace('.', ',')} km` : `${Math.round(km)} km`)
 
@@ -91,7 +95,12 @@ export function ToyCard({ toy, index, distanceKm }: ToyCardProps) {
       <Link to={toyDetailPath(toy.id)} className="catalog-card__link">
         <div className="catalog-card__media">
           {toy.primaryImage ? (
-            <img src={toy.primaryImage.url} alt="" loading="lazy" decoding="async" />
+            <img
+              {...responsiveImage(toy.primaryImage.url, 320, CATALOG_CARD_SIZES)}
+              alt=""
+              loading="lazy"
+              decoding="async"
+            />
           ) : (
             <ToyBrick className="catalog-card__placeholder" aria-hidden="true" />
           )}

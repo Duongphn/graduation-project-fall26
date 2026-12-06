@@ -1,4 +1,4 @@
-import { formatVnd } from '../toy-listings/format-vnd'
+import { formatVnd, parseVndAmountInput, type VndAmountInput } from '../toy-listings/format-vnd'
 import { TOPUP_MAX_AMOUNT, TOPUP_MIN_AMOUNT } from './wallet-api'
 
 // Nạp qua trang mã VietQR rồi sang /wallet/topup/payos-result: nhớ trang cần quay lại (vd. đơn thuê
@@ -35,6 +35,10 @@ export function clearTopupReturn() {
     // bỏ qua
   }
 }
+
+/** Ô số tiền nạp dùng bộ đọc chung với ô số tiền rút (DEF-ST-16) */
+export type TopupInputParse = VndAmountInput
+export const parseTopupInput = parseVndAmountInput
 
 /** Lỗi của số tiền đang nhập, undefined nếu hợp lệ */
 export function topupAmountError(amount: number | undefined): string | undefined {

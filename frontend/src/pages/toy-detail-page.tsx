@@ -197,6 +197,7 @@ export function OwnerCard({ toy }: { toy: ToyDetail }) {
 /** UC12: mua ngay bằng ví (trang /toys/:id/buy chọn cách nhận, xem phí giao rồi thanh toán vào ký quỹ) */
 function BuyCard({ toy }: { toy: ToyDetail }) {
   const isOwnToy = getCurrentUserId() === toy.owner.id
+  if (toy.sold) return <SoldCard toy={toy} />
   return (
     <section className="tf-card booking-card" aria-label="Mua lại">
       <p className="booking-card__price">
@@ -222,6 +223,25 @@ function BuyCard({ toy }: { toy: ToyDetail }) {
           ? 'Đây là tin của bạn.'
           : 'Thanh toán bằng ví ToyFlow, tiền được giữ ký quỹ tới khi bạn xác nhận đã nhận hàng.'}
       </p>
+    </section>
+  )
+}
+
+/** DEF-ST-87: món đã bán vẫn xem được (ảnh, mô tả, người bán) nhưng không còn nút mua */
+function SoldCard({ toy }: { toy: ToyDetail }) {
+  return (
+    <section className="tf-card booking-card" aria-label="Đã bán">
+      <p className="booking-card__price">
+        <strong>{formatVnd(toy.priceOrRate)}</strong>
+      </p>
+      <p className="booking-card__row">
+        <span>Trạng thái</span>
+        <strong>Đã bán</strong>
+      </p>
+      <p className="booking-card__note">Món đồ chơi này đã được bán qua ToyFlow nên không thể mua nữa.</p>
+      <Link to={`${PATHS.toys}?${toCatalogSearch({ type: 'sell', page: 1 })}`} className="tf-btn tf-btn--soft">
+        Xem đồ chơi bán lại khác
+      </Link>
     </section>
   )
 }
@@ -307,6 +327,7 @@ export function ToyDetailPage() {
         <aside className="toy-detail__side" aria-label="Thông tin chính">
           <header className="toy-detail__head">
             <span className={`tf-pill ${isRent ? 'tf-pill--primary' : 'tf-pill--secondary'}`}>{label}</span>
+            {data.sold && <span className="tf-pill toy-detail__sold">Đã bán</span>}
             <h1 className="toy-detail__title">{data.title}</h1>
             {data.listingType === 'rent' && <RatingSummaryText rating={data.rating} />}
             <div className="toy-detail__actions">

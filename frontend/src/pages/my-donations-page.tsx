@@ -16,6 +16,7 @@ import {
 import type { DonationRequest } from '../features/donations/types'
 import { AccountLayout } from '../layouts/account/account-layout'
 import { myDonationPath, PATHS } from '../routes/paths'
+import { responsiveImage } from '../utils/cloudinary-image'
 
 // 'received' không dùng trong luồng này (bên nhận xác nhận là hoàn tất luôn) nên không có tab riêng
 const DONOR_TAB_STATUSES = donationStatuses.filter((status) => status !== 'received')
@@ -29,7 +30,7 @@ function DonationRow({ request }: { request: DonationRequest }) {
         className="flex gap-4 rounded-xl border border-tf-surface bg-white p-4 transition-colors hover:border-tf-primary"
       >
         {request.toy?.imageUrl ? (
-          <img src={request.toy.imageUrl} alt="" loading="lazy" className="size-20 shrink-0 rounded-lg object-cover" />
+          <img {...responsiveImage(request.toy.imageUrl, 80)} alt="" loading="lazy" className="size-20 shrink-0 rounded-lg object-cover" />
         ) : (
           <span className="grid size-20 shrink-0 place-items-center rounded-lg bg-tf-page text-tf-ink-muted">
             <ImageOff className="size-5" aria-hidden />

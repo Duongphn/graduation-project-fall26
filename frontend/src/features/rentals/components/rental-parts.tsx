@@ -1,6 +1,7 @@
 import { ImageOff } from 'lucide-react'
 import type { RentalStatus } from '../rental-orders-api'
 import { RENTAL_STATUS_META, formatDayMonth, formatWeekday, rentalDays } from '../rental-display'
+import { responsiveImage } from '../../../utils/cloudinary-image'
 
 export function RentalStatusBadge({ status }: { status: RentalStatus }) {
   const meta = RENTAL_STATUS_META[status]
@@ -9,7 +10,7 @@ export function RentalStatusBadge({ status }: { status: RentalStatus }) {
 
 /** Ảnh đồ chơi server gửi kèm đơn (danh sách, chi tiết); tin đã ẩn/xoá hoặc không có ảnh thì hiện ô trống */
 export function RentalThumb({ src, className }: { src: string | undefined; className: string }) {
-  if (src) return <img src={src} alt="" loading="lazy" className={className} />
+  if (src) return <img {...responsiveImage(src, 160)} alt="" loading="lazy" className={className} />
   return (
     <span className={`${className} rental-thumb--empty`} aria-hidden="true">
       <ImageOff />
