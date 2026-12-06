@@ -138,10 +138,36 @@ describe('PurchaseOrderDetailPage', () => {
     vi.mocked(purchaseApi.detail).mockResolvedValue(completed)
     await userEvent.click(screen.getByLabelText(/Tôi đã nhận và kiểm tra/))
     await userEvent.click(confirmButton)
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Xác nhận' }))
+    // DEF-ST-123: hộp thoại nêu tổng đơn (350.000 + phí giao 30.000), không phải giá món
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText(/Chuyển 380\.000\s₫ đang giữ ký quỹ cho người bán/)).toBeInTheDocument()
+    expect(within(dialog).queryByText(/Chuyển 350\.000/)).not.toBeInTheDocument()
+    const amounts = within(dialog).getByLabelText('Số tiền của đơn')
+    expect(amounts).toHaveTextContent(/Giá món350\.000\s₫/)
+    expect(amounts).toHaveTextContent(/Phí giao hàng30\.000\s₫/)
+    expect(amounts).toHaveTextContent(/Tổng đơn đã thanh toán380\.000\s₫/)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận' }))
 
     expect(receive).toHaveBeenCalledWith('o1')
     expect(await screen.findByText(/Đơn đã hoàn tất. Cảm ơn bạn/)).toBeInTheDocument()
+  })
+
+  it('DEF-ST-123: pick-up order (no delivery fee): the dialog shows the total paid and "Miễn phí"', async () => {
+    renderAs(
+      'buyer-1',
+      order({
+        status: 'SHIPPING',
+        deliveryMethod: 'LOCAL_PICKUP',
+        pricing: { itemPrice: 300_000, shippingFee: 0, platformFee: 15_000, totalPayable: 300_000, sellerNet: 285_000 },
+        shippedAt: '2026-11-21T05:00:00.000Z',
+        shippingInfo: { carrierName: 'Tự giao', trackingCode: '' },
+      }),
+    )
+    await userEvent.click(await screen.findByLabelText(/Tôi đã nhận và kiểm tra/))
+    await userEvent.click(screen.getByRole('button', { name: 'Đã nhận & hài lòng' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText(/Chuyển 300\.000\s₫ đang giữ ký quỹ cho người bán/)).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Số tiền của đơn')).toHaveTextContent(/Phí giao hàngMiễn phí/)
   })
 
   it('buyer of an order the seller did not ship in time sees the refund', async () => {
