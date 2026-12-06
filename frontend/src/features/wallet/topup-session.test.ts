@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   clearTopupReturn,
   isSafeReturnPath,
+  parseTopupInput,
   parseTopupRequest,
   readTopupReturn,
   rememberTopupReturn,
@@ -56,5 +57,63 @@ describe('top-up helpers', () => {
     expect(topupAmountError(9_999)).toMatch(/tối thiểu/)
     expect(topupAmountError(100_000_001)).toMatch(/tối đa/)
     expect(topupAmountError(200_000)).toBeUndefined()
+  })
+})
+
+// DEF-ST-16: mọi cách người dùng có thể gõ vào ô số tiền nạp
+describe('parseTopupInput (DEF-ST-16)', () => {
+  it.each([
+    ['50000', 50_000],
+    ['50.000', 50_000],
+    ['5.0000', 50_000],
+    [' 50 000 ', 50_000],
+    ['50\u00a0000', 50_000],
+    ['50000₫', 50_000],
+    ['50.000 ₫', 50_000],
+    ['50000đ', 50_000],
+    ['50000 VND', 50_000],
+    ['50000vnđ', 50_000],
+    ['000010000', 10_000],
+    ['10000', 10_000],
+    ['100000000', 100_000_000],
+    ['100.000.000', 100_000_000],
+    ['9999', 9_999],
+    ['100000001', 100_000_001],
+  ])('nhận "%s" là %i', (typed, amount) => {
+    expect(parseTopupInput(typed)).toEqual({ amount })
+  })
+
+  it.each(['', '   ', '₫'])('ô trống "%s": chưa có số, không báo lỗi dạng', (typed) => {
+    expect(parseTopupInput(typed)).toEqual({ amount: undefined })
+  })
+
+  it.each([
+    ['1e5', /số mũ/],
+    ['1E5', /số mũ/],
+    ['1e+5', /số mũ/],
+    ['2.5e4', /số mũ/],
+    ['-50000', /không được âm/],
+    ['-1', /không được âm/],
+    ['−50000', /không được âm/],
+    ['50000-', /không được âm/],
+    ['100,000', /dấu phẩy/],
+    ['10000,5', /dấu phẩy/],
+    ['+50000', /Chỉ nhập chữ số/],
+    ['abc', /Chỉ nhập chữ số/],
+    ['5O000', /Chỉ nhập chữ số/],
+    ['50k', /Chỉ nhập chữ số/],
+    ['１００００', /Chỉ nhập chữ số/],
+    ['...', /Chỉ nhập chữ số/],
+  ])('từ chối "%s" (không tự đổi thành số khác)', (typed, message) => {
+    const parsed = parseTopupInput(typed)
+    expect(parsed.amount).toBeUndefined()
+    expect(parsed.formatError).toMatch(message)
+  })
+
+  it('giới hạn 10.000 – 100.000.000 vẫn do topupAmountError kiểm', () => {
+    expect(topupAmountError(parseTopupInput('9.999').amount)).toMatch(/tối thiểu là 10\.000/)
+    expect(topupAmountError(parseTopupInput('10.000').amount)).toBeUndefined()
+    expect(topupAmountError(parseTopupInput('100.000.000').amount)).toBeUndefined()
+    expect(topupAmountError(parseTopupInput('100.000.001').amount)).toMatch(/tối đa/)
   })
 })
