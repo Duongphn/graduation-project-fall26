@@ -76,7 +76,10 @@ export function createApiRouter(container: Container): Router {
   // UC17 PayOS top-up: /payments/topup/payos, /payos/:code, /payos/:code/cancel, /payos-return, /payos-webhook
   router.use('/payments', createPaymentRouter(container.payosTopupService));
   router.use('/rentals', createRentalReviewRouter(container.reviewService));
-  router.use('/rentals', createRentalOrderRouter(container.rentalOrderService));
+  router.use(
+    '/rentals',
+    createRentalOrderRouter(container.rentalOrderService, container.rentalDamageAssessmentService),
+  );
   router.use('/purchase-orders', createPurchaseOrderRouter(container.purchaseOrderService));
 
   // Admin back office and charity donations (each router checks requireActor / requireAdmin).

@@ -1,7 +1,10 @@
-import { type AiAdvisorSettings, aiConfig, GEMINI_QUEUE_MAX_WAIT_MS } from './config/ai.config.js';
+import { type AiAdvisorSettings, type AiDamageAssessmentSettings, aiConfig, GEMINI_QUEUE_MAX_WAIT_MS } from './config/ai.config.js';
 import { GeminiAdvisorClient } from './integrations/ai/gemini.client.js';
+import { GeminiDamageAssessmentClient } from './integrations/ai/gemini-damage-assessment.client.js';
+import { CloudinaryDamageImageLoader } from './integrations/ai/cloudinary-damage-image-loader.js';
 import { RequestLimiter } from './integrations/ai/request-limiter.js';
 import type { AdvisorLlm } from './interfaces/ai-advisor.ports.js';
+import type { DamageAssessmentAi, DamageImageLoader } from './interfaces/damage-assessment.ports.js';
 import { MongoAiAdvisorRepository } from './repositories/ai-advisor.repository.js';
 import { AiAssistanceService } from './services/ai-assistance.service.js';
 import { sendOtpEmail, sendResetPasswordEmail } from './integrations/email/mailer.js';
@@ -52,6 +55,7 @@ import { setNotificationMailer } from './services/notification.service.js';
 import { RentalDisputeService } from './services/rental-dispute.service.js';
 import { ReviewService } from './services/review.service.js';
 import { RentalOrderService } from './services/rental-order.service.js';
+import { RentalDamageAssessmentService } from './services/rental-damage-assessment.service.js';
 import { RentalSystemService } from './services/rental-system.service.js';
 import { RentalTimerService } from './services/rental-timer.service.js';
 import { PurchaseOrderService } from './services/purchase-order.service.js';
@@ -114,6 +118,10 @@ export interface ContainerOverrides {
   advisorLlm?: AdvisorLlm;
   aiAdvisorSettings?: Partial<AiAdvisorSettings>;
   aiAssistanceService?: AiAssistanceService;
+  damageAssessmentAi?: DamageAssessmentAi;
+  damageImageLoader?: DamageImageLoader;
+  damageAssessmentSettings?: Partial<AiDamageAssessmentSettings>;
+  rentalDamageAssessmentService?: RentalDamageAssessmentService;
   chatService?: ChatService;
 }
 
@@ -131,6 +139,7 @@ export interface Container {
   payosTopupService: PayosTopupService;
   withdrawalService: WithdrawalService;
   rentalOrderService: RentalOrderService;
+  rentalDamageAssessmentService: RentalDamageAssessmentService;
   rentalDisputeService: RentalDisputeService;
   reviewService: ReviewService;
   rentalSystemService: RentalSystemService;
@@ -228,6 +237,38 @@ export function createContainer(overrides: ContainerOverrides = {}): Container {
     repository: rentalOrderRepository,
   };
   const rentalOrderService = overrides.rentalOrderService ?? new RentalOrderService(rentalDeps);
+  const advisorSettings = { ...aiConfig.advisor, ...overrides.aiAdvisorSettings };
+  const geminiLimiter =
+    advisorSettings.requestsPerMinute === null
+      ? null
+      : new RequestLimiter({
+          maxRequests: advisorSettings.requestsPerMinute,
+          windowMs: 60_000,
+          maxWaitMs: GEMINI_QUEUE_MAX_WAIT_MS,
+        });
+  const damageSettings = { ...aiConfig.damageAssessment, ...overrides.damageAssessmentSettings };
+  const damageAssessmentAi =
+    overrides.damageAssessmentAi ??
+    new GeminiDamageAssessmentClient({
+      apiKey: aiConfig.geminiApiKey,
+      modelName: damageSettings.modelName,
+      timeoutMs: damageSettings.timeoutMs,
+      limiter: geminiLimiter,
+    });
+  const damageImageLoader =
+    overrides.damageImageLoader ??
+    new CloudinaryDamageImageLoader({
+      cloudName: env.cloudinaryCloudName,
+      maxImageBytes: damageSettings.maxImageBytes,
+    });
+  const rentalDamageAssessmentService =
+    overrides.rentalDamageAssessmentService ??
+    new RentalDamageAssessmentService({
+      ai: damageAssessmentAi,
+      imageLoader: damageImageLoader,
+      settings: damageSettings,
+      now: () => clock.now(),
+    });
   const favoriteService = overrides.favoriteService ?? new FavoriteService(toyCatalogService);
   const voucherService = overrides.voucherService ?? new VoucherService();
 
@@ -252,7 +293,8 @@ export function createContainer(overrides: ContainerOverrides = {}): Container {
 
   // Trợ lý AI: chỉ tạo client Gemini thật khi test không truyền bản giả.
   const aiAssistanceService =
-    overrides.aiAssistanceService ?? createAiAssistanceService(overrides, clock);
+    overrides.aiAssistanceService ??
+    createAiAssistanceService(overrides, clock, advisorSettings, geminiLimiter);
   const chatRealtime = new SocketChatRealtime();
   const chatService = overrides.chatService ?? new ChatService({ realtime: chatRealtime, clock });
 
@@ -269,6 +311,7 @@ export function createContainer(overrides: ContainerOverrides = {}): Container {
     payosTopupService,
     withdrawalService,
     rentalOrderService,
+    rentalDamageAssessmentService,
     rentalDisputeService,
     reviewService,
     rentalSystemService,
@@ -284,8 +327,9 @@ export function createContainer(overrides: ContainerOverrides = {}): Container {
 function createAiAssistanceService(
   overrides: ContainerOverrides,
   clock: Clock,
+  settings: AiAdvisorSettings,
+  limiter: RequestLimiter | null,
 ): AiAssistanceService {
-  const settings = { ...aiConfig.advisor, ...overrides.aiAdvisorSettings };
   const repository = new MongoAiAdvisorRepository(
     overrides.toyCatalogPorts ?? createToyCatalogPorts(),
   );
@@ -297,14 +341,7 @@ function createAiAssistanceService(
         modelName: settings.modelName,
         timeoutMs: settings.timeoutMs,
         // Một hàng chờ chung cho cả server: giới hạn của Google tính trên cả key, không theo người dùng.
-        limiter:
-          settings.requestsPerMinute === null
-            ? null
-            : new RequestLimiter({
-                maxRequests: settings.requestsPerMinute,
-                windowMs: 60_000,
-                maxWaitMs: GEMINI_QUEUE_MAX_WAIT_MS,
-              }),
+        limiter,
       }),
     catalog: repository,
     usageLog: repository,
