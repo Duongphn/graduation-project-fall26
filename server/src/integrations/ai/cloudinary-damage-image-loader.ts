@@ -1,0 +1,55 @@
+﻿import { validateToyImage } from '../../utils/image-validation.js';
+import type { DamageImageLoader } from '../../interfaces/damage-assessment.ports.js';
+
+const MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+export interface CloudinaryDamageImageLoaderOptions {
+  cloudName: string;
+  maxImageBytes: number;
+  timeoutMs?: number;
+}
+
+/** Tải lại đúng ảnh Cloudinary của hệ thống rồi gửi bytes tới Gemini; không cho URL tùy ý để tránh SSRF. */
+export class CloudinaryDamageImageLoader implements DamageImageLoader {
+  public constructor(private readonly options: CloudinaryDamageImageLoaderOptions) {}
+
+  public async load(url: string) {
+    const parsed = new URL(url);
+    const pathSegments = parsed.pathname.split('/').filter(Boolean);
+    const [cloudName, resourceType, deliveryType] = pathSegments;
+    if (
+      parsed.protocol !== 'https:' ||
+      parsed.hostname !== 'res.cloudinary.com' ||
+      !this.options.cloudName ||
+      cloudName !== this.options.cloudName ||
+      resourceType !== 'image' ||
+      deliveryType !== 'upload'
+    ) {
+      throw new Error('Ảnh đối soát không thuộc Cloudinary đã cấu hình.');
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.options.timeoutMs ?? 5_000);
+    try {
+      const response = await fetch(parsed, { signal: controller.signal, redirect: 'error' });
+      if (!response.ok) throw new Error(`Không tải được ảnh đối soát (${response.status}).`);
+      const rawMime = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+      const mimeType = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+      if (!mimeType || !MIME_TYPES.has(mimeType)) throw new Error('MIME ảnh đối soát không hợp lệ.');
+      const declaredLength = Number(response.headers.get('content-length') ?? 0);
+      if (declaredLength > this.options.maxImageBytes) throw new Error('Ảnh đối soát vượt giới hạn dung lượng.');
+      const buffer = Buffer.from(await response.arrayBuffer());
+      if (buffer.length === 0 || buffer.length > this.options.maxImageBytes) {
+        throw new Error('Ảnh đối soát rỗng hoặc vượt giới hạn dung lượng.');
+      }
+      validateToyImage(buffer, mimeType);
+      return {
+        data: buffer.toString('base64'),
+        mimeType: mimeType as 'image/jpeg' | 'image/png' | 'image/webp',
+        byteLength: buffer.length,
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}

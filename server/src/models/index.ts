@@ -1,5 +1,6 @@
 export { Address, type IAddress } from './address.model.js';
 export { AiRequest } from './ai-request.model.js';
+export { AiDamageAssessment, type IAiDamageAssessment } from './ai-damage-assessment.model.js';
 export { AuditLog } from './audit-log.model.js';
 export { Category, type ICategory } from './category.model.js';
 export { Conversation } from './conversation.model.js';
