@@ -15,6 +15,7 @@ import {
 } from '../rental-orders-api'
 import { formatDateTime } from '../rental-display'
 import { RentalPhotoPicker } from './rental-photo-picker'
+import { AiDamageAssessmentCard } from './ai-damage-assessment-card'
 
 const NO_PHOTOS: ToyImage[] = []
 
@@ -129,6 +130,8 @@ export function RentalSettlePanel({ order, remaining }: { order: RentalOrderDeta
       <p className="rental-decision__text">
         Đối chiếu đồ chơi với ảnh lúc giao và ảnh người thuê chụp lúc trả, kiểm tra cả phụ kiện kèm theo.
       </p>
+
+      <AiDamageAssessmentCard orderId={order.id} />
 
       {canReportDamage && (
         <fieldset className="rental-settle__choices" disabled={settle.isPending}>

@@ -2506,3 +2506,40 @@
     margin-top: 2px;
   }
 }
+
+
+/* UC12 — AI đối chiếu ảnh giao/trả, chỉ là gợi ý trước khi chủ đồ quyết toán. */
+.ai-damage-card {
+  margin: 1rem 0 1.25rem;
+  padding: 1rem;
+  border: 1px solid #dbe4f0;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #f8fbff, #fff);
+}
+
+.ai-damage-card__heading,
+.ai-damage-card__verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.ai-damage-card__heading > svg { flex: 0 0 auto; color: #3157a4; }
+.ai-damage-card__heading h3 { margin: 0; font-size: 1rem; }
+.ai-damage-card__heading p,
+.ai-damage-card__result > p { margin: 0.3rem 0 0; color: #526173; }
+.ai-damage-card__button { margin-top: 0.9rem; border: 1px solid #3157a4; color: #24488e; background: #fff; }
+.ai-damage-card__manual { margin: 1rem 0 0; padding: 0.75rem; border-radius: 10px; color: #8a4b08; background: #fff7e6; font-weight: 700; text-align: center; }
+.ai-damage-card__result { margin-top: 1rem; padding: 0.85rem; border-radius: 10px; }
+.ai-damage-card__result.is-clear { background: #effaf3; }
+.ai-damage-card__result.is-warning { background: #fff7e6; }
+.ai-damage-card__result.is-clear .ai-damage-card__verdict > svg { color: #237a43; }
+.ai-damage-card__result.is-warning .ai-damage-card__verdict > svg { color: #b46000; }
+.ai-damage-card__verdict > svg { flex: 0 0 auto; }
+.ai-damage-card__verdict div { display: grid; gap: 0.15rem; }
+.ai-damage-card__verdict span { color: #526173; font-size: 0.875rem; }
+.ai-damage-card__findings { display: grid; gap: 0.65rem; margin: 0.8rem 0; padding: 0; list-style: none; }
+.ai-damage-card__findings li { display: grid; gap: 0.2rem; padding: 0.65rem; border: 1px solid rgb(180 96 0 / 25%); border-radius: 8px; background: rgb(255 255 255 / 65%); }
+.ai-damage-card__findings small,
+.ai-damage-card__disclaimer { color: #657386; }
+.ai-damage-card__disclaimer { display: block; margin-top: 0.8rem; }
