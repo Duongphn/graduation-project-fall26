@@ -455,6 +455,46 @@ export const useRentalReturn = (orderId: string) => {
 export const DAMAGE_DESCRIPTION_MIN = 10
 export const DAMAGE_DESCRIPTION_MAX = 1000
 
+export type DamageAssessmentCategory =
+  | 'CRACK'
+  | 'BROKEN'
+  | 'SCRATCH'
+  | 'DENT'
+  | 'STAIN'
+  | 'MISSING_PART'
+  | 'DEFORMATION'
+  | 'OTHER'
+
+export interface DamageAssessmentFinding {
+  category: DamageAssessmentCategory
+  severity: 'LOW' | 'MEDIUM' | 'HIGH'
+  description: string
+  deliveryPhotoIndexes: number[]
+  returnPhotoIndexes: number[]
+}
+
+export type RentalDamageAssessment =
+  | {
+      status: 'COMPLETED'
+      assessment: 'NO_VISIBLE_DAMAGE' | 'POSSIBLE_DAMAGE'
+      confidence: number
+      summary: string
+      findings: DamageAssessmentFinding[]
+      disclaimer: string
+      cached: boolean
+    }
+  | {
+      status: 'NEEDS_MANUAL_REVIEW'
+      message: 'cần kiểm tra bằng mắt'
+      cached: boolean
+    }
+
+/** UC12: AI chỉ gợi ý từ ảnh giao/nhận/trả; không tự thay đổi lựa chọn quyết toán. */
+export const useRentalDamageAssessment = (orderId: string) =>
+  useApiMutation({
+    mutationFn: () => apiPost<RentalDamageAssessment>(`/rentals/${orderId}/damage-assessment`),
+  })
+
 export type SettleInput = { result: 'GOOD' } | { result: 'DAMAGED'; photos: File[]; description: string }
 
 const SETTLE_SUCCESS: Record<SettlementResult, string> = {

@@ -1,4 +1,4 @@
-import { env } from './env.js';
+﻿import { env } from './env.js';
 
 // Trợ lý AI tư vấn đồ chơi (POST /api/v1/ai/toy-advice).
 // API key chỉ đọc từ biến môi trường ở server, không bao giờ gửi xuống frontend.
@@ -21,6 +21,16 @@ const optionalTimeout = (name: string): number | null => {
 };
 
 /** 0: không giới hạn (null); để trống: mặc định 15 request/phút như gói miễn phí của Gemini. */
+const fraction = (name: string, fallback: number): number => {
+  const raw = process.env[name]?.trim();
+  if (!raw) return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0 || value > 1) {
+    throw new Error(`${name} must be a number between 0 and 1.`);
+  }
+  return value;
+};
+
 const requestsPerMinute = (): number | null => {
   const raw = process.env.GEMINI_RPM?.trim();
   if (raw === '0') return null;
@@ -43,6 +53,16 @@ export interface AiAdvisorSettings {
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
 
+export interface AiDamageAssessmentSettings {
+  enabled: boolean;
+  modelName: string;
+  timeoutMs: number;
+  confidenceThreshold: number;
+  maxImageBytes: number;
+  maxTotalBytes: number;
+  promptVersion: string;
+}
+
 const advisor: AiAdvisorSettings = Object.freeze({
   // Chỉ bật khi AI_ADVISOR_ENABLED=true, và không bao giờ khi chạy test (test bật qua override).
   enabled: env.nodeEnv !== 'test' && process.env.AI_ADVISOR_ENABLED === 'true',
@@ -52,7 +72,18 @@ const advisor: AiAdvisorSettings = Object.freeze({
   dailyLimit: positiveInteger('AI_ADVISOR_DAILY_LIMIT', 20),
 });
 
+const damageAssessment: AiDamageAssessmentSettings = Object.freeze({
+  enabled: env.nodeEnv !== 'test' && process.env.AI_DAMAGE_ASSESSMENT_ENABLED === 'true',
+  modelName: process.env.GEMINI_DAMAGE_MODEL?.trim() || process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL,
+  timeoutMs: positiveInteger('GEMINI_DAMAGE_TIMEOUT_MS', 20_000),
+  confidenceThreshold: fraction('AI_DAMAGE_CONFIDENCE_THRESHOLD', 0.8),
+  maxImageBytes: positiveInteger('AI_DAMAGE_MAX_IMAGE_BYTES', 5 * 1024 * 1024),
+  maxTotalBytes: positiveInteger('AI_DAMAGE_MAX_TOTAL_BYTES', 20 * 1024 * 1024),
+  promptVersion: process.env.AI_DAMAGE_PROMPT_VERSION?.trim() || 'v1',
+});
+
 export const aiConfig = Object.freeze({
   geminiApiKey: process.env.GEMINI_API_KEY?.trim() ?? '',
   advisor,
+  damageAssessment,
 });

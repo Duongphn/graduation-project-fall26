@@ -1,13 +1,19 @@
 import { Router } from 'express';
 import { RentalOrderController } from '../controllers/rental-order.controller.js';
+import { RentalDamageAssessmentController } from '../controllers/rental-damage-assessment.controller.js';
 import { authenticate } from '../middlewares/authenticate.js';
 import { requireActor } from '../middlewares/require-actor.js';
 import { rentalPhotoUpload } from '../middlewares/upload.middleware.js';
 import { type RentalOrderService } from '../services/rental-order.service.js';
+import { type RentalDamageAssessmentService } from '../services/rental-damage-assessment.service.js';
 
-export function createRentalOrderRouter(service: RentalOrderService): Router {
+export function createRentalOrderRouter(
+  service: RentalOrderService,
+  damageAssessmentService: RentalDamageAssessmentService,
+): Router {
   const router = Router();
   const controller = new RentalOrderController(service);
+  const damageController = new RentalDamageAssessmentController(damageAssessmentService);
 
   router.post('/quote', authenticate, requireActor, controller.quote);
   router.post('/', authenticate, requireActor, controller.create);
@@ -24,6 +30,7 @@ export function createRentalOrderRouter(service: RentalOrderService): Router {
   router.post('/:id/ship', authenticate, requireActor, rentalPhotoUpload, controller.ship);
   router.post('/:id/receive', authenticate, requireActor, rentalPhotoUpload, controller.receive);
   router.post('/:id/return', authenticate, requireActor, rentalPhotoUpload, controller.returnToy);
+  router.post('/:id/damage-assessment', authenticate, damageController.assess);
   router.post('/:id/settle', authenticate, requireActor, rentalPhotoUpload, controller.settle);
   // Khiếu nại (UC17–UC18): người thuê mở, hai bên xem, bên bị khiếu nại phản hồi một lần
   router.post('/:id/complaints', authenticate, requireActor, rentalPhotoUpload, controller.openComplaint);

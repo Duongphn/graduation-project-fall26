@@ -24,6 +24,7 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
 | `POST` | `/:id/ship` | UC09 | Owner | Uploads handover photos and ships toy (`SHIPPING`), starts 48h receipt timer |
 | `POST` | `/:id/receive` | UC09 | Renter | Uploads receipt photos and starts rental period (`IN_USE`) |
 | `POST` | `/:id/return` | UC10 | Renter | Uploads return photos, computes late fee (`RETURNING`), starts 72h settlement timer |
+| `POST` | `/:id/damage-assessment` | UC12 | Owner/Admin | Uses Gemini to compare delivery and return photos; low confidence or any AI failure returns only manual-review guidance |
 | `POST` | `/:id/settle` | UC11 | Owner | Settles as `GOOD` (distributes escrow) or `DAMAGED` (opens Dispute, holds escrow) |
 | `POST` | `/:id/complaints` | UC17 | Renter | Reports a problem within 24h of receipt (`IN_USE` → `DISPUTING`), opens a Dispute, holds escrow |
 | `GET` | `/:id/dispute` | UC17–19 | Party | The order's dispute as the parties see it: claim, evidence, deadline, reply |
@@ -255,6 +256,17 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
   - `photos`: 1–10 image files.
   - `note` (string, optional): Notes up to 500 characters.
 - **Response (`200 OK`)**: Computes `lateDays` and `lateFee` (capped at deposit), updates status to `RETURNING`, sets `timer { kind: 'SETTLEMENT', dueAt: now + 72h }`.
+
+### 12a. AI Damage Assessment (UC12)
+- **Method / Path**: `POST /api/v1/rentals/:id/damage-assessment`
+- **Auth**: Owner or Admin; the order must be `RETURNING`.
+- **Input**: No request body. The server loads the stored handover and return photos from the configured Cloudinary account and sends them to Gemini as multimodal input.
+- **Safe fallback**: If confidence is below `0.80`, the images are not comparable, the toy cannot be matched, evidence is insufficient, the feature is disabled, or any download/Gemini/validation error occurs, the response data is exactly:
+  ```json
+  { "status": "NEEDS_MANUAL_REVIEW", "message": "cần kiểm tra bằng mắt", "cached": false }
+  ```
+- **Completed suggestion**: At confidence `>= 0.80`, returns `assessment` (`NO_VISIBLE_DAMAGE` or `POSSIBLE_DAMAGE`), `confidence`, a neutral Vietnamese `summary`, structured `findings`, and a disclaimer. This endpoint never settles the order, changes the Owner's choice, attributes fault, or calculates compensation.
+- Results are cached/audited by order, image public IDs, model, and prompt version. Gemini credentials remain server-side.
 
 ### 13. Settle Rental (UC11)
 - **Method / Path**: `POST /api/v1/rentals/:id/settle`
