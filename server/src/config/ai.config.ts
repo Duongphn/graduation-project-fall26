@@ -1,4 +1,4 @@
-﻿import { env } from './env.js';
+import { env } from './env.js';
 
 // Trợ lý AI tư vấn đồ chơi (POST /api/v1/ai/toy-advice).
 // API key chỉ đọc từ biến môi trường ở server, không bao giờ gửi xuống frontend.
@@ -74,7 +74,7 @@ const advisor: AiAdvisorSettings = Object.freeze({
 
 const damageAssessment: AiDamageAssessmentSettings = Object.freeze({
   enabled: env.nodeEnv !== 'test' && process.env.AI_DAMAGE_ASSESSMENT_ENABLED === 'true',
-  modelName: process.env.GEMINI_DAMAGE_MODEL?.trim() || process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL,
+  modelName: advisor.modelName,
   timeoutMs: positiveInteger('GEMINI_DAMAGE_TIMEOUT_MS', 20_000),
   confidenceThreshold: fraction('AI_DAMAGE_CONFIDENCE_THRESHOLD', 0.8),
   maxImageBytes: positiveInteger('AI_DAMAGE_MAX_IMAGE_BYTES', 5 * 1024 * 1024),
