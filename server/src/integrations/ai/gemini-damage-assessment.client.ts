@@ -1,4 +1,4 @@
-﻿import { type GenerateContentParameters, GoogleGenAI, ThinkingLevel, type Part } from '@google/genai';
+import { type GenerateContentParameters, GoogleGenAI, ThinkingLevel, type Part } from '@google/genai';
 import type { DamageAssessmentAi } from '../../interfaces/damage-assessment.ports.js';
 import {
   DAMAGE_ASSESSMENTS,
@@ -14,6 +14,13 @@ import {
   DAMAGE_ASSESSMENT_SYSTEM_INSTRUCTION,
 } from '../../services/damage-assessment.prompts.js';
 import type { RequestLimiter } from './request-limiter.js';
+
+export class InvalidDamageAssessmentResponseError extends Error {
+  public constructor(message: string) {
+    super(message);
+    this.name = 'InvalidDamageAssessmentResponseError';
+  }
+}
 
 interface GeminiResponseLike {
   text?: string | undefined;
@@ -42,19 +49,19 @@ const isIntegerArray = (value: unknown): value is number[] =>
   Array.isArray(value) && value.every((item) => Number.isInteger(item) && item >= 1);
 
 function parseFinding(value: unknown): DamageFinding {
-  if (!isRecord(value)) throw new Error('Damage finding không phải object.');
+  if (!isRecord(value)) throw new InvalidDamageAssessmentResponseError('Damage finding không phải object.');
   const { category, severity, description, deliveryPhotoIndexes, returnPhotoIndexes } = value;
   if (typeof category !== 'string' || !(DAMAGE_CATEGORIES as readonly string[]).includes(category)) {
-    throw new Error('Damage finding category không hợp lệ.');
+    throw new InvalidDamageAssessmentResponseError('Damage finding category không hợp lệ.');
   }
   if (typeof severity !== 'string' || !(DAMAGE_SEVERITIES as readonly string[]).includes(severity)) {
-    throw new Error('Damage finding severity không hợp lệ.');
+    throw new InvalidDamageAssessmentResponseError('Damage finding severity không hợp lệ.');
   }
   if (typeof description !== 'string' || !description.trim() || description.length > 300) {
-    throw new Error('Damage finding description không hợp lệ.');
+    throw new InvalidDamageAssessmentResponseError('Damage finding description không hợp lệ.');
   }
   if (!isIntegerArray(deliveryPhotoIndexes) || !isIntegerArray(returnPhotoIndexes)) {
-    throw new Error('Damage finding photo indexes không hợp lệ.');
+    throw new InvalidDamageAssessmentResponseError('Damage finding photo indexes không hợp lệ.');
   }
   return {
     category: category as DamageFinding['category'],
@@ -66,20 +73,25 @@ function parseFinding(value: unknown): DamageFinding {
 }
 
 function parseResult(text: string): Omit<DamageAssessmentAiResult, 'usage'> {
-  const parsed: unknown = JSON.parse(text);
-  if (!isRecord(parsed)) throw new Error('Gemini trả về JSON không phải object.');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new InvalidDamageAssessmentResponseError('Gemini trả về JSON không hợp lệ.');
+  }
+  if (!isRecord(parsed)) throw new InvalidDamageAssessmentResponseError('Gemini trả về JSON không phải object.');
   const { analysisPossible, sameToy, comparableViews, confidence, assessment, summary, findings } = parsed;
   if (typeof analysisPossible !== 'boolean' || typeof sameToy !== 'boolean' || typeof comparableViews !== 'boolean') {
-    throw new Error('Gemini trả về cờ đánh giá không hợp lệ.');
+    throw new InvalidDamageAssessmentResponseError('Gemini trả về cờ đánh giá không hợp lệ.');
   }
   if (typeof confidence !== 'number' || !Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
-    throw new Error('Gemini trả về confidence không hợp lệ.');
+    throw new InvalidDamageAssessmentResponseError('Gemini trả về confidence không hợp lệ.');
   }
   if (typeof assessment !== 'string' || !(DAMAGE_ASSESSMENTS as readonly string[]).includes(assessment)) {
-    throw new Error('Gemini trả về assessment không hợp lệ.');
+    throw new InvalidDamageAssessmentResponseError('Gemini trả về assessment không hợp lệ.');
   }
   if (typeof summary !== 'string' || summary.length > 500 || !Array.isArray(findings) || findings.length > 10) {
-    throw new Error('Gemini trả về summary/findings không hợp lệ.');
+    throw new InvalidDamageAssessmentResponseError('Gemini trả về summary/findings không hợp lệ.');
   }
   const result = {
     analysisPossible,
@@ -91,10 +103,10 @@ function parseResult(text: string): Omit<DamageAssessmentAiResult, 'usage'> {
     findings: findings.map(parseFinding),
   };
   if (result.assessment === 'NO_VISIBLE_DAMAGE' && result.findings.length > 0) {
-    throw new Error('NO_VISIBLE_DAMAGE không được có findings.');
+    throw new InvalidDamageAssessmentResponseError('NO_VISIBLE_DAMAGE không được có findings.');
   }
   if (result.assessment === 'POSSIBLE_DAMAGE' && result.findings.length === 0) {
-    throw new Error('POSSIBLE_DAMAGE phải có ít nhất một finding.');
+    throw new InvalidDamageAssessmentResponseError('POSSIBLE_DAMAGE phải có ít nhất một finding.');
   }
   return result;
 }

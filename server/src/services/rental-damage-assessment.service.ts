@@ -1,5 +1,6 @@
-﻿import { createHash } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import mongoose, { type Model } from 'mongoose';
+import { InvalidDamageAssessmentResponseError } from '../integrations/ai/gemini-damage-assessment.client.js';
 import type { DamageAssessmentAi, DamageImageLoader } from '../interfaces/damage-assessment.ports.js';
 import {
   AiDamageAssessment,
@@ -16,6 +17,12 @@ import { DAMAGE_ASSESSMENT_PROMPT_VERSION } from './damage-assessment.prompts.js
 
 const MANUAL_MESSAGE = 'cần kiểm tra bằng mắt' as const;
 const DISCLAIMER = 'Kết quả AI chỉ mang tính gợi ý. Hãy kiểm tra đồ chơi trực tiếp trước khi quyết toán.';
+const TRANSIENT_MANUAL_REASONS = new Set<DamageAssessmentManualReason>([
+  'FEATURE_DISABLED',
+  'IMAGE_DOWNLOAD_FAILED',
+  'GEMINI_ERROR',
+  'INVALID_RESPONSE',
+]);
 
 export interface DamageAssessmentSettings {
   enabled: boolean;
@@ -49,7 +56,8 @@ export class RentalDamageAssessmentService {
     const isOwner = order.ownerId.toString() === actor.userId;
     const isAdmin = actor.actorType === 'ADMIN';
     if (!isOwner && !isAdmin) throw this.notFound();
-    if (order.status !== 'RETURNING') {
+    const allowedStatuses = isAdmin ? ['RETURNING', 'DISPUTING'] : ['RETURNING'];
+    if (!allowedStatuses.includes(order.status)) {
       throw new AppError(409, 'INVALID_RENTAL_TRANSITION', 'Chỉ đối chiếu AI khi đơn đang chờ chủ đồ kiểm tra.');
     }
 
@@ -58,75 +66,124 @@ export class RentalDamageAssessmentService {
     const returned = order.returnInfo?.photos ?? [];
     const inputHash = this.inputHash(orderId, delivery, receipt, returned);
     const cached = await this.assessmentModel.findOne({ orderId: order._id, inputHash }).lean();
-    if (cached) return this.toDto(cached, true);
+    if (cached && !this.isTransientManual(cached)) return this.toDto(cached, true);
+    const replaceExisting = Boolean(cached);
 
     if (!this.deps.settings.enabled) {
-      return this.persistManual(order, actor, inputHash, 'FEATURE_DISABLED', 0, { input: 0, output: 0, thoughts: 0 });
+      return this.persistManual(order, actor, inputHash, 'FEATURE_DISABLED', 0, { input: 0, output: 0, thoughts: 0 }, replaceExisting);
     }
     if (delivery.length === 0 || returned.length === 0) {
-      return this.persistManual(order, actor, inputHash, 'MISSING_PHOTOS', 0, { input: 0, output: 0, thoughts: 0 });
+      return this.persistManual(order, actor, inputHash, 'MISSING_PHOTOS', 0, { input: 0, output: 0, thoughts: 0 }, replaceExisting);
     }
 
     const started = Date.now();
+    let loadedImages: Awaited<ReturnType<typeof this.loadAllImages>>;
     try {
-      const total = { bytes: 0 };
-      const loadGroup = async (photos: typeof delivery, label: string) =>
-        Promise.all(
-          photos.map(async (photo, index) => {
-            const loaded = await this.deps.imageLoader.load(photo.url);
-            total.bytes += loaded.byteLength;
-            if (total.bytes > this.deps.settings.maxTotalBytes) throw new Error('Tổng dung lượng ảnh vượt giới hạn.');
-            return { ...loaded, label: `${label} ${index + 1}` };
-          }),
-        );
-      const [deliveryPhotos, receiptPhotos, returnPhotos] = await Promise.all([
-        loadGroup(delivery, 'Ảnh giao'),
-        loadGroup(receipt, 'Ảnh người thuê nhận'),
-        loadGroup(returned, 'Ảnh trả'),
-      ]);
-      const result = await this.deps.ai.compareImages({ deliveryPhotos, receiptPhotos, returnPhotos });
-      const latencyMs = Date.now() - started;
-      const reason = this.manualReason(result);
-      if (reason) return this.persistManual(order, actor, inputHash, reason, latencyMs, result.usage);
-
-      const document = await this.saveOnce({
-        orderId: order._id,
-        requestedBy: new mongoose.Types.ObjectId(actor.userId),
-        status: 'COMPLETED',
-        assessment: result.assessment,
-        confidence: result.confidence,
-        summary: result.summary,
-        findings: result.findings,
-        modelName: this.deps.ai.modelName,
-        promptVersion: this.deps.settings.promptVersion,
-        threshold: this.deps.settings.confidenceThreshold,
+      loadedImages = await this.loadAllImages(delivery, receipt, returned);
+    } catch (error) {
+      console.warn('[ai-damage-assessment] tải ảnh thất bại:', error instanceof Error ? error.message : String(error));
+      return this.persistManual(
+        order,
+        actor,
         inputHash,
-        deliveryPhotoCount: delivery.length,
-        receiptPhotoCount: receipt.length,
-        returnPhotoCount: returned.length,
-        tokenUsage: result.usage,
-        latencyMs,
-        createdAt: this.deps.now?.() ?? new Date(),
-      });
+        'IMAGE_DOWNLOAD_FAILED',
+        Date.now() - started,
+        { input: 0, output: 0, thoughts: 0 },
+        replaceExisting,
+      );
+    }
+
+    try {
+      const result = await this.deps.ai.compareImages(loadedImages);
+      const latencyMs = Date.now() - started;
+      const reason = this.manualReason(result, delivery.length, returned.length);
+      if (reason) return this.persistManual(order, actor, inputHash, reason, latencyMs, result.usage, replaceExisting);
+
+      const document = await this.saveOnce(
+        {
+          orderId: order._id,
+          requestedBy: new mongoose.Types.ObjectId(actor.userId),
+          status: 'COMPLETED',
+          assessment: result.assessment,
+          confidence: result.confidence,
+          summary: result.summary,
+          findings: result.findings,
+          modelName: this.deps.ai.modelName,
+          promptVersion: this.deps.settings.promptVersion,
+          threshold: this.deps.settings.confidenceThreshold,
+          inputHash,
+          deliveryPhotoCount: delivery.length,
+          receiptPhotoCount: receipt.length,
+          returnPhotoCount: returned.length,
+          tokenUsage: result.usage,
+          latencyMs,
+          createdAt: this.deps.now?.() ?? new Date(),
+        },
+        replaceExisting,
+      );
       return this.toDto(document, false);
     } catch (error) {
+      const reason: DamageAssessmentManualReason =
+        error instanceof InvalidDamageAssessmentResponseError ? 'INVALID_RESPONSE' : 'GEMINI_ERROR';
       console.warn('[ai-damage-assessment] chuyển sang kiểm tra bằng mắt:', error instanceof Error ? error.message : String(error));
       return this.persistManual(
         order,
         actor,
         inputHash,
-        'GEMINI_ERROR',
+        reason,
         Date.now() - started,
         { input: 0, output: 0, thoughts: 0 },
+        replaceExisting,
       );
     }
   }
 
-  private manualReason(result: Awaited<ReturnType<DamageAssessmentAi['compareImages']>>): DamageAssessmentManualReason | null {
+  private async loadAllImages(
+    delivery: Array<{ url: string }>,
+    receipt: Array<{ url: string }>,
+    returned: Array<{ url: string }>,
+  ) {
+    const total = { bytes: 0 };
+    const loadGroup = async (photos: Array<{ url: string }>, label: string) =>
+      Promise.all(
+        photos.map(async (photo, index) => {
+          const loaded = await this.deps.imageLoader.load(photo.url);
+          total.bytes += loaded.byteLength;
+          if (total.bytes > this.deps.settings.maxTotalBytes) throw new Error('Tổng dung lượng ảnh vượt giới hạn.');
+          return { ...loaded, label: `${label} ${index + 1}` };
+        }),
+      );
+    const [deliveryPhotos, receiptPhotos, returnPhotos] = await Promise.all([
+      loadGroup(delivery, 'Ảnh giao'),
+      loadGroup(receipt, 'Ảnh người thuê nhận'),
+      loadGroup(returned, 'Ảnh trả'),
+    ]);
+    return { deliveryPhotos, receiptPhotos, returnPhotos };
+  }
+
+  private isTransientManual(document: IAiDamageAssessment): boolean {
+    return (
+      document.status === 'NEEDS_MANUAL_REVIEW' &&
+      document.manualReviewReason != null &&
+      TRANSIENT_MANUAL_REASONS.has(document.manualReviewReason)
+    );
+  }
+
+  private manualReason(
+    result: Awaited<ReturnType<DamageAssessmentAi['compareImages']>>,
+    deliveryCount: number,
+    returnCount: number,
+  ): DamageAssessmentManualReason | null {
     if (!result.analysisPossible || result.assessment === 'INSUFFICIENT_EVIDENCE') return 'POOR_IMAGE_QUALITY';
     if (!result.sameToy) return 'NOT_SAME_TOY';
     if (!result.comparableViews) return 'NOT_COMPARABLE';
     if (result.confidence < this.deps.settings.confidenceThreshold) return 'LOW_CONFIDENCE';
+    const hasInvalidIndex = result.findings.some(
+      (finding) =>
+        finding.deliveryPhotoIndexes.some((idx) => idx < 1 || idx > deliveryCount) ||
+        finding.returnPhotoIndexes.some((idx) => idx < 1 || idx > returnCount),
+    );
+    if (hasInvalidIndex) return 'INVALID_RESPONSE';
     return null;
   }
 
@@ -137,28 +194,46 @@ export class RentalDamageAssessmentService {
     reason: DamageAssessmentManualReason,
     latencyMs: number,
     tokenUsage: { input: number; output: number; thoughts: number },
+    replaceExisting: boolean,
   ): Promise<DamageAssessmentDto> {
-    const document = await this.saveOnce({
-      orderId: order._id,
-      requestedBy: new mongoose.Types.ObjectId(actor.userId),
-      status: 'NEEDS_MANUAL_REVIEW',
-      findings: [],
-      manualReviewReason: reason,
-      modelName: this.deps.ai.modelName,
-      promptVersion: this.deps.settings.promptVersion,
-      threshold: this.deps.settings.confidenceThreshold,
-      inputHash,
-      deliveryPhotoCount: order.handover?.ownerPhotos.length ?? 0,
-      receiptPhotoCount: order.handover?.renterPhotos.length ?? 0,
-      returnPhotoCount: order.returnInfo?.photos.length ?? 0,
-      tokenUsage,
-      latencyMs,
-      createdAt: this.deps.now?.() ?? new Date(),
-    });
+    const document = await this.saveOnce(
+      {
+        orderId: order._id,
+        requestedBy: new mongoose.Types.ObjectId(actor.userId),
+        status: 'NEEDS_MANUAL_REVIEW',
+        findings: [],
+        manualReviewReason: reason,
+        modelName: this.deps.ai.modelName,
+        promptVersion: this.deps.settings.promptVersion,
+        threshold: this.deps.settings.confidenceThreshold,
+        inputHash,
+        deliveryPhotoCount: order.handover?.ownerPhotos.length ?? 0,
+        receiptPhotoCount: order.handover?.renterPhotos.length ?? 0,
+        returnPhotoCount: order.returnInfo?.photos.length ?? 0,
+        tokenUsage,
+        latencyMs,
+        createdAt: this.deps.now?.() ?? new Date(),
+      },
+      replaceExisting,
+    );
     return this.toDto(document, false);
   }
 
-  private async saveOnce(data: IAiDamageAssessment): Promise<IAiDamageAssessment> {
+  private async saveOnce(data: IAiDamageAssessment, replaceExisting: boolean): Promise<IAiDamageAssessment> {
+    if (replaceExisting && typeof this.assessmentModel.findOneAndUpdate === 'function') {
+      const unsetFields =
+        data.status === 'COMPLETED'
+          ? { manualReviewReason: 1 }
+          : { assessment: 1, confidence: 1, summary: 1 };
+      const updated = await this.assessmentModel
+        .findOneAndUpdate(
+          { orderId: data.orderId, inputHash: data.inputHash },
+          { $set: data, $unset: unsetFields },
+          { upsert: true, new: true },
+        )
+        .lean();
+      if (updated) return updated;
+    }
     try {
       return (await this.assessmentModel.create(data)).toObject();
     } catch (error) {

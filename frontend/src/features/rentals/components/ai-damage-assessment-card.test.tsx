@@ -21,11 +21,14 @@ describe('AiDamageAssessmentCard', () => {
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
   })
 
-  it('khi request lỗi cũng chỉ hiện yêu cầu kiểm tra bằng mắt', () => {
-    useRentalDamageAssessment.mockReturnValue({ ...mutationBase, isError: true, data: undefined })
+  it('khi request lỗi cũng chỉ hiện yêu cầu kiểm tra bằng mắt và có nút Thử lại', () => {
+    const mutate = vi.fn()
+    useRentalDamageAssessment.mockReturnValue({ ...mutationBase, isError: true, data: undefined, mutate })
     render(<AiDamageAssessmentCard orderId="order-1" />)
     expect(screen.getByRole('status')).toHaveTextContent(/^cần kiểm tra bằng mắt$/)
     expect(screen.queryByRole('button', { name: /Phân tích ảnh/ })).not.toBeInTheDocument()
+    screen.getByRole('button', { name: 'Thử lại' }).click()
+    expect(mutate).toHaveBeenCalledTimes(1)
   })
 
   it('hiển thị gợi ý và confidence khi backend xác nhận đủ 80%', () => {

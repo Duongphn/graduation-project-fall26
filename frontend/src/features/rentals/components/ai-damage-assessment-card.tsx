@@ -1,4 +1,4 @@
-import { Bot, CheckCircle2, Search, TriangleAlert } from 'lucide-react'
+import { Bot, CheckCircle2, RotateCcw, Search, TriangleAlert } from 'lucide-react'
 import { useRentalDamageAssessment, type DamageAssessmentFinding } from '../rental-orders-api'
 
 const CATEGORY_LABELS: Record<DamageAssessmentFinding['category'], string> = {
@@ -46,7 +46,18 @@ export function AiDamageAssessmentCard({ orderId }: { orderId: string }) {
       )}
 
       {needsManualReview && (
-        <p className="ai-damage-card__manual" role="status">cần kiểm tra bằng mắt</p>
+        <div className="ai-damage-card__manual-wrap">
+          <p className="ai-damage-card__manual" role="status">cần kiểm tra bằng mắt</p>
+          <button
+            type="button"
+            className="rental-btn ai-damage-card__retry"
+            disabled={assessment.isPending}
+            onClick={() => assessment.mutate()}
+          >
+            <RotateCcw aria-hidden />
+            {assessment.isPending ? 'Đang thử lại…' : 'Thử lại'}
+          </button>
+        </div>
       )}
 
       {result?.status === 'COMPLETED' && (

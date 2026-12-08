@@ -1,4 +1,4 @@
-﻿import { Router } from 'express';
+import { Router } from 'express';
 import { RentalOrderController } from '../controllers/rental-order.controller.js';
 import { RentalDamageAssessmentController } from '../controllers/rental-damage-assessment.controller.js';
 import { authenticate } from '../middlewares/authenticate.js';
@@ -30,7 +30,7 @@ export function createRentalOrderRouter(
   router.post('/:id/ship', authenticate, requireActor, rentalPhotoUpload, controller.ship);
   router.post('/:id/receive', authenticate, requireActor, rentalPhotoUpload, controller.receive);
   router.post('/:id/return', authenticate, requireActor, rentalPhotoUpload, controller.returnToy);
-  router.post('/:id/damage-assessment', authenticate, requireActor, damageController.assess);
+  router.post('/:id/damage-assessment', authenticate, damageController.assess);
   router.post('/:id/settle', authenticate, requireActor, rentalPhotoUpload, controller.settle);
   // Khiếu nại (UC17–UC18): người thuê mở, hai bên xem, bên bị khiếu nại phản hồi một lần
   router.post('/:id/complaints', authenticate, requireActor, rentalPhotoUpload, controller.openComplaint);
