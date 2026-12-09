@@ -241,8 +241,9 @@
     @apply font-medium text-tf-primary;
   }
 
+  /* Tiêu đề trang không đóng khung, giống các trang tài khoản khác (Tin đăng, Ví, Đơn mua bán) */
   .editor-header {
-    @apply mb-6 justify-between gap-4 border-l-2 border-l-tf-accent md:flex-row md:items-center;
+    @apply mb-6 flex flex-col justify-between gap-4 border-b border-tf-surface pb-6 md:flex-row md:items-end;
   }
 
   .editor-header__text {
@@ -280,7 +281,7 @@
 
   /* Cột phải dính khi cuộn để nút Đăng tin luôn trong tầm mắt */
   .listing-form__side {
-    @apply flex min-w-0 flex-col gap-5 lg:sticky lg:top-6 lg:col-span-5 lg:self-start lg:gap-6 xl:col-span-4;
+    @apply flex min-w-0 flex-col gap-5 lg:sticky lg:top-20 lg:col-span-5 lg:self-start lg:gap-6 xl:col-span-4;
   }
 
   /* ---------- Thẻ lựa chọn (mục đích, tình trạng) ---------- */

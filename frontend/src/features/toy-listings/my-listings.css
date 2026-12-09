@@ -269,8 +269,9 @@
   }
 
   /* ---------- Nút thao tác trong dòng ---------- */
+  /* Cao 44px: đủ lớn để bấm bằng ngón tay */
   .row-btn {
-    @apply inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-tf-surface bg-white px-3 py-1.5 text-[13px] font-medium whitespace-nowrap text-tf-ink-muted transition-[background-color,border-color,color,transform] duration-200 ease-out-quint hover:border-tf-surface-high hover:text-tf-ink focus-ring active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-tf-surface bg-white px-3 py-1.5 text-[13px] font-medium whitespace-nowrap text-tf-ink-muted transition-[background-color,border-color,color,transform] duration-200 ease-out-quint hover:border-tf-surface-high hover:text-tf-ink focus-ring active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .row-btn svg {

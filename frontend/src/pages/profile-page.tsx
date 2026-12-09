@@ -46,8 +46,11 @@ export function ProfilePage() {
         </span>
       </nav>
 
-      <header className="tf-card editor-header">
-        <h1 className="editor-header__title">Hồ sơ của tôi</h1>
+      <header className="editor-header">
+        <div className="editor-header__text">
+          <h1 className="editor-header__title">Hồ sơ của tôi</h1>
+          <p className="editor-header__lead">Ảnh đại diện, thông tin cá nhân và địa chỉ nhận đồ chơi của bạn.</p>
+        </div>
       </header>
 
       {profileResult.error ? (

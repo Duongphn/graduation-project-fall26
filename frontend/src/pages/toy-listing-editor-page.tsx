@@ -88,17 +88,13 @@ export function ToyListingEditorPage() {
         </span>
       </nav>
 
-      <div className="tf-card editor-header">
+      <div className="editor-header">
         <div className="editor-header__text">
           <div className="editor-header__title-row">
             <h1 className="editor-header__title">Đăng tin đồ chơi</h1>
-            <span className="tf-pill tf-pill--secondary">
-              <span className="tf-pill__pulse" aria-hidden />
-              Chế độ: {isEdit ? `Chỉnh sửa tin ${code}` : 'Tạo tin mới'}
-            </span>
           </div>
           <p className="editor-header__lead">
-            Điền thông tin chi tiết về món đồ chơi. Tin đăng sẽ được Quản trị viên kiểm duyệt để bảo đảm an toàn cho các bé.
+            Điền thông tin chi tiết về món đồ chơi. Tin đăng sẽ hiện lên sàn sau khi ToyFlow xem qua, để bảo đảm an toàn cho các bé.
           </p>
         </div>
       </div>

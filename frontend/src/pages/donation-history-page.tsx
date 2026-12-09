@@ -87,7 +87,7 @@ export function DonationHistoryPage() {
               to={PATHS.myDonations}
               className="inline-flex h-10 items-center rounded-full border border-tf-surface bg-white px-4 text-sm font-semibold text-tf-primary hover:border-tf-primary"
             >
-              Quản lý phiếu
+              Xem phiếu quyên góp
             </Link>
           </div>
         </div>

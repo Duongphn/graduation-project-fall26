@@ -97,8 +97,12 @@
     scrollbar-width: none;
   }
 
+  /* Tab và bộ lọc cao tối thiểu 44px để bấm bằng ngón tay */
   .rental-roles__item {
     flex: none;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
     padding: 7px 16px;
     border-radius: 6px;
     font-size: 14px;
@@ -137,6 +141,7 @@
   .rental-filter__item {
     flex: none;
     position: relative;
+    min-height: 44px;
     padding: 10px 12px 12px;
     font-size: 14px;
     font-weight: 500;

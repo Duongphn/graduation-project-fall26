@@ -46,7 +46,7 @@ interface RoleView {
 const ROLE_VIEW: Record<RentalListRole, RoleView> = {
   owner: {
     title: 'Yêu cầu thuê nhận được',
-    lead: 'Duyệt yêu cầu dựa trên điểm tin cậy của người thuê. Khi người thuê đã thanh toán, chụp ảnh tình trạng rồi xác nhận giao đồ; khi nhận lại, đối chiếu ảnh trước khi quyết toán cọc.',
+    lead: 'Có người muốn thuê đồ chơi của bạn? Xem và trả lời yêu cầu ở đây, rồi giao đồ khi người thuê đã thanh toán.',
     emptyText: 'Khi có người đặt thuê đồ chơi của bạn, yêu cầu sẽ hiện ở đây để bạn duyệt.',
     emptyAction: { to: PATHS.myListings, label: 'Xem tin đăng của tôi' },
     actions: { PENDING: 'Cần phản hồi', PAID: 'Cần giao đồ', RETURNING: 'Cần kiểm tra đồ trả' },
@@ -55,7 +55,7 @@ const ROLE_VIEW: Record<RentalListRole, RoleView> = {
   },
   renter: {
     title: 'Đơn thuê của tôi',
-    lead: 'Thanh toán bằng ví ToyFlow khi chủ đồ chấp nhận, chụp ảnh tình trạng lúc nhận và lúc trả. Trả trễ hạn bị tính phí theo ngày, trừ vào tiền cọc.',
+    lead: 'Theo dõi những món đồ chơi bạn đang thuê. Nhớ trả đúng hạn để được hoàn đủ tiền cọc nhé.',
     emptyText: 'Chọn một món đồ chơi cho thuê, chọn ngày rồi gửi yêu cầu: đơn sẽ hiện ở đây.',
     emptyAction: { to: PATHS.toys, label: 'Tìm đồ chơi để thuê' },
     actions: { ACCEPTED: 'Cần thanh toán', SHIPPING: 'Cần xác nhận nhận đồ' },
