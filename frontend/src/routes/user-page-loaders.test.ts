@@ -14,7 +14,8 @@ const get = vi.mocked(httpClient.get)
 const tokenWithRole = (role: string) => `h.${btoa(JSON.stringify({ role }))}.s`
 
 const runLoader = async (path: string) => {
-  const route = router.routes.find((r) => r.path === path)
+  // Các trang là con của route gốc (RootRoute: đặt lại vị trí cuộn)
+  const route = router.routes[0]?.children?.find((r) => r.path === path)
   const loader = route?.loader as LoaderFunction
   return loader({
     request: new Request(`http://localhost${path}`),

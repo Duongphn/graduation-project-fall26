@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate, Outlet, type LoaderFunctionArgs } from 'react-router-dom'
+import { createBrowserRouter, Navigate, Outlet, type LoaderFunctionArgs, type RouteObject } from 'react-router-dom'
 import { PageLoadingFallback } from '../components/ui/page-loading-fallback'
 import { parseCatalogSearch } from '../features/toy-catalog/catalog-search-params'
 import { toyDetailQuery, toySearchQuery } from '../features/toy-catalog/toy-catalog-queries'
@@ -39,6 +39,7 @@ import { PATHS } from './paths'
 import { GuestOnly } from './guest-only'
 import { RequireAuth } from './require-auth'
 import { lazyPage } from './lazy-page'
+import { RootRoute } from './root-route'
 import {
   completedDonationsQuery,
   myDonationQuery,
@@ -227,7 +228,7 @@ async function myRequestLoader({ params }: LoaderFunctionArgs) {
   return null
 }
 
-export const router = createBrowserRouter([
+const appRoutes: RouteObject[] = [
   { path: PATHS.home, loader: homeLoader, element: <HomePage />, HydrateFallback: PageLoadingFallback },
   {
     path: PATHS.login,
@@ -519,4 +520,7 @@ export const router = createBrowserRouter([
   adminRoute,
   // Trang chưa xây (danh sách đồ, chi tiết, quyên góp…) và đường dẫn sai: đưa về trang chủ
   { path: '*', element: <Navigate to={PATHS.home} replace /> },
-])
+]
+
+// Mọi trang nằm dưới RootRoute để vị trí cuộn được đặt lại khi chuyển trang
+export const router = createBrowserRouter([{ element: <RootRoute />, children: appRoutes }])
