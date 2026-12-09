@@ -241,8 +241,9 @@
     @apply font-medium text-tf-primary;
   }
 
+  /* Tiêu đề trang không đóng khung, giống các trang tài khoản khác (Tin đăng, Ví, Đơn mua bán) */
   .editor-header {
-    @apply mb-6 justify-between gap-4 border-l-2 border-l-tf-accent md:flex-row md:items-center;
+    @apply mb-6 flex flex-col justify-between gap-4 border-b border-tf-surface pb-6 md:flex-row md:items-end;
   }
 
   .editor-header__text {
