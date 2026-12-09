@@ -235,7 +235,11 @@ describe('ToyListingEditorPage', () => {
     )
 
     expect(await screen.findByText('Vui lòng xác minh danh tính trước khi tiếp tục.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Xác minh danh tính' })).toHaveAttribute('href', PATHS.identityVerification)
+    // Footer của site cũng có link "Xác minh danh tính" (trang trợ giúp): chỉ xét nội dung trang
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Xác minh danh tính' })).toHaveAttribute(
+      'href',
+      PATHS.identityVerification,
+    )
     expect(screen.queryByRole('button', { name: 'Đăng tin' })).not.toBeInTheDocument()
   })
 

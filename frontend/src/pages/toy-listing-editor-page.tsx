@@ -92,10 +92,6 @@ export function ToyListingEditorPage() {
         <div className="editor-header__text">
           <div className="editor-header__title-row">
             <h1 className="editor-header__title">Đăng tin đồ chơi</h1>
-            <span className="tf-pill tf-pill--secondary">
-              <span className="tf-pill__pulse" aria-hidden />
-              Chế độ: {isEdit ? `Chỉnh sửa tin ${code}` : 'Tạo tin mới'}
-            </span>
           </div>
           <p className="editor-header__lead">
             Điền thông tin chi tiết về món đồ chơi. Tin đăng sẽ được Quản trị viên kiểm duyệt để bảo đảm an toàn cho các bé.

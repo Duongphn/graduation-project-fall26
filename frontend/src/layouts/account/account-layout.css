@@ -1,24 +1,34 @@
 @layer components {
   /* Trang tài khoản dùng bảng màu sáng của thiết kế ToyFlow Replay; dark mode đổi biến màu bên dưới */
+  /* Nằm trong <main> của SiteLayout (header/footer của site) */
   .account-layout {
-    @apply min-h-screen bg-tf-page text-tf-ink;
+    @apply bg-tf-page text-tf-ink;
   }
 
-  .account-main {
-    @apply lg:pl-72;
+  /* Hàng chip chuyển trang tài khoản: cuộn ngang trên màn hẹp, không hiện thanh cuộn */
+  .account-nav {
+    @apply relative -mx-4 overflow-x-auto px-4 pt-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:px-6 [&::-webkit-scrollbar]:hidden;
   }
 
-  /* Chỉ hiện trên mobile/tablet, khi sidebar bị ẩn */
-  .account-topbar {
-    @apply sticky top-0 z-40 flex h-16 items-center justify-between border-b border-tf-surface bg-white/90 px-2 backdrop-blur-md sm:px-6 lg:hidden;
+  .account-nav__list {
+    @apply flex w-max gap-2;
   }
 
-  .account-topbar__actions {
-    @apply flex items-center gap-1;
+  /* Cao 44px: đủ lớn để bấm bằng ngón tay */
+  .account-nav__item {
+    @apply inline-flex min-h-11 items-center gap-2 rounded-full border border-tf-surface bg-white px-4 text-sm font-semibold whitespace-nowrap text-tf-ink-muted transition-[background-color,border-color,color] duration-200 ease-out-quint hover:border-tf-primary hover:text-tf-primary focus-ring;
+  }
+
+  .account-nav__item svg {
+    @apply size-4 shrink-0;
+  }
+
+  .account-nav__item.is-active {
+    @apply border-tf-primary bg-tf-primary text-white hover:text-white;
   }
 
   .account-content {
-    @apply w-full px-4 pb-16 sm:px-8;
+    @apply w-full pt-4 pb-16;
   }
 }
 

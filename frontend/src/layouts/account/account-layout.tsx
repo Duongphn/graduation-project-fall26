@@ -1,28 +1,25 @@
 import type { ReactNode } from 'react'
-import { AppSidebar, SessionButton, SidebarBrand, type SidebarItemKey } from '../../components/ui/app-sidebar'
-import { ThemeToggle } from '../../components/ui/theme-toggle'
+import { SiteLayout } from '../site/site-layout'
+import { AccountNav, type AccountNavKey } from './account-nav'
 
 interface AccountLayoutProps {
-  activeItem: SidebarItemKey
+  activeItem: AccountNavKey
   children: ReactNode
 }
 
-/** Khung trang tài khoản: sidebar cố định (desktop), thanh trên cùng thay sidebar (mobile/tablet) */
+/**
+ * Khung trang tài khoản: dùng chung header/footer với cả site (tìm kiếm, thông báo, tin nhắn, đăng đồ
+ * luôn ở trên cùng), thêm hàng chip để chuyển giữa các trang tài khoản.
+ */
 export function AccountLayout({ activeItem, children }: AccountLayoutProps) {
   return (
-    <div className="account-layout">
-      <AppSidebar activeKey={activeItem} />
-
-      <div className="account-main">
-        <header className="account-topbar">
-          <SidebarBrand />
-          <div className="account-topbar__actions">
-            <ThemeToggle />
-            <SessionButton />
-          </div>
-        </header>
-        <main className="account-content">{children}</main>
+    <SiteLayout>
+      <div className="account-layout">
+        <div className="home-container">
+          <AccountNav activeKey={activeItem} />
+          <div className="account-content">{children}</div>
+        </div>
       </div>
-    </div>
+    </SiteLayout>
   )
 }

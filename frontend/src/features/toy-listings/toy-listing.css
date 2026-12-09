@@ -280,7 +280,7 @@
 
   /* Cột phải dính khi cuộn để nút Đăng tin luôn trong tầm mắt */
   .listing-form__side {
-    @apply flex min-w-0 flex-col gap-5 lg:sticky lg:top-6 lg:col-span-5 lg:self-start lg:gap-6 xl:col-span-4;
+    @apply flex min-w-0 flex-col gap-5 lg:sticky lg:top-20 lg:col-span-5 lg:self-start lg:gap-6 xl:col-span-4;
   }
 
   /* ---------- Thẻ lựa chọn (mục đích, tình trạng) ---------- */

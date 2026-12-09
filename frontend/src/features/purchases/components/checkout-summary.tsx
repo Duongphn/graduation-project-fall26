@@ -33,7 +33,7 @@ export function CheckoutSummary({ quote, balance, topupHref, children }: Checkou
   return (
     <section
       aria-labelledby="checkout-summary-title"
-      className="flex flex-col gap-4 rounded-2xl border border-tf-surface bg-white p-5 lg:sticky lg:top-6"
+      className="flex flex-col gap-4 rounded-2xl border border-tf-surface bg-white p-5 lg:sticky lg:top-20"
     >
       <h2 id="checkout-summary-title" className="text-base font-bold text-tf-ink">
         Đơn hàng

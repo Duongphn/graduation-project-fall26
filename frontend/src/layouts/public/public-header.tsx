@@ -8,7 +8,7 @@ import { PATHS } from '../../routes/paths'
 import { getAccessToken, getStoredUser } from '../../services/token-storage'
 
 /**
- * Mục chưa có backend vẫn hiện (giống AppSidebar) nhưng không điều hướng, kèm tooltip "Sắp ra mắt".
+ * Mục chưa có backend vẫn hiện nhưng không điều hướng, kèm tooltip "Sắp ra mắt".
  * Khi backend có API: điền `to` cho mục điều hướng; truyền `count` / `walletBalance` từ query tương ứng.
  */
 const UPCOMING_TITLE = 'Sắp ra mắt'
