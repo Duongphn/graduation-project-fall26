@@ -213,6 +213,11 @@
 }
 
 @layer base {
+  /* Luôn chừa chỗ cho thanh cuộn dọc: chuyển giữa trang ngắn và trang dài, nội dung không nhảy ngang */
+  html {
+    scrollbar-gutter: stable;
+  }
+
   body {
     @apply bg-tf-page font-sans text-slate-900 antialiased dark:bg-night-950 dark:text-slate-100;
   }

@@ -30,6 +30,12 @@
   .account-content {
     @apply w-full pt-4 pb-16;
   }
+
+  /* Trang đơn thuê tự có khoảng đệm trên 24px: bỏ đi để breadcrumb và tiêu đề nằm cùng vị trí
+     với các trang tài khoản khác, chuyển chip không làm nội dung nhảy dọc */
+  .account-content > .rental-page {
+    padding-top: 0;
+  }
 }
 
 /*
