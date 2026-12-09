@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 import { OpenChatButton } from '../features/chat/components/open-chat-button'
 import { RatingSummaryText } from '../features/reviews/components/star-rating'
 import { ToyReviews } from '../features/reviews/components/toy-reviews'
+import { RentalPolicy } from '../features/toy-catalog/components/rental-policy'
 import { RequestDonationCard } from '../features/donations/components/request-donation-card'
 import { FavoriteButton } from '../features/favorites/components/favorite-button'
 import { RentalBookingCard } from '../features/toy-catalog/components/rental-booking-card'
@@ -23,8 +24,6 @@ import { useIsSignedIn } from '../hooks/use-is-signed-in'
 import { PATHS, toyBuyPath } from '../routes/paths'
 import { getApiErrorCode, getApiErrorMessage } from '../services/http-client'
 import { getCurrentUserId } from '../services/current-role'
-
-const UPCOMING = 'Sắp ra mắt'
 
 const LISTING_LABELS: Record<ToyDetail['listingType'], string> = {
   rent: 'Cho thuê',
@@ -110,16 +109,21 @@ function SpecsCard({ toy }: { toy: ToyDetail }) {
   )
 }
 
-type DetailTab = 'description' | 'reviews'
+type DetailTab = 'description' | 'reviews' | 'policy'
 
-/** Mô tả và Đánh giá có dữ liệu; chính sách thuê chưa có API nên hiện để biết sắp có */
+/** Mô tả cho mọi tin; tin cho thuê có thêm Đánh giá và Chính sách thuê & cọc */
 function DetailTabs({ toy }: { toy: ToyDetail }) {
   const [tab, setTab] = useState<DetailTab>('description')
   const reviewCount = toy.rating?.count ?? 0
   // Đánh giá đến từ đơn thuê đã hoàn tất, nên tin bán lại / quyên góp không có tab này
   const tabs: { key: DetailTab; label: string; count?: number }[] = [
     { key: 'description', label: 'Mô tả' },
-    ...(toy.listingType === 'rent' ? [{ key: 'reviews' as const, label: 'Đánh giá', count: reviewCount }] : []),
+    ...(toy.listingType === 'rent'
+      ? [
+          { key: 'reviews' as const, label: 'Đánh giá', count: reviewCount },
+          { key: 'policy' as const, label: 'Chính sách thuê & cọc' },
+        ]
+      : []),
   ]
 
   return (
@@ -140,10 +144,6 @@ function DetailTabs({ toy }: { toy: ToyDetail }) {
             {item.count !== undefined && item.count > 0 && <span className="status-tab__count">{item.count}</span>}
           </button>
         ))}
-        <span className="status-tab is-unavailable" aria-disabled="true" title={UPCOMING}>
-          Chính sách thuê & cọc
-          <span className="status-tab__count">Sắp có</span>
-        </span>
       </div>
       <div
         id={`tab-${tab}`}
@@ -153,8 +153,10 @@ function DetailTabs({ toy }: { toy: ToyDetail }) {
       >
         {tab === 'description' ? (
           <p className="toy-description">{toy.description}</p>
-        ) : (
+        ) : tab === 'reviews' ? (
           <ToyReviews toyId={toy.id} rating={toy.rating} />
+        ) : (
+          <RentalPolicy dailyRate={toy.priceOrRate} deposit={toy.depositPrice} />
         )}
       </div>
     </section>

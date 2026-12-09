@@ -257,13 +257,30 @@ describe('Admin system settings (UC30)', () => {
     });
   });
 
-  it('serves the withdrawal limits publicly, without sign-in', async () => {
+  it('serves the withdrawal limits and the rental policy publicly, without sign-in', async () => {
     await patch('withdrawal.minAmount', { value: 100_000 });
+    await patch('rental.ownerResponseHours', { value: 12 });
     const response = await request(app).get('/api/v1/settings/public');
     expect(response.status).toBe(200);
     expect(response.body.data).toEqual({
       withdrawal: { minAmount: 100_000, maxAmount: 20_000_000 },
+      rental: {
+        ownerResponseHours: 12,
+        paymentHours: 12,
+        maxDays: 30,
+        receiptAutoConfirmHours: 48,
+        renterComplaintHours: 24,
+        settlementHours: 48,
+        lateFeeMultiplier: 1,
+        cancelFeeRate: 0.2,
+      },
     });
+  });
+
+  it('keeps the Admin-only trust thresholds out of the public settings', async () => {
+    const response = await request(app).get('/api/v1/settings/public');
+    expect(response.body.data.rental).not.toHaveProperty('minTrustScore');
+    expect(response.body.data.rental).not.toHaveProperty('trustDepositLimit');
   });
 
   it('is documented in the OpenAPI document', () => {

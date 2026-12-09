@@ -38,7 +38,22 @@ export interface ResetSettingInput {
   note?: string
 }
 
+/** Rental time limits (hours, may be below 1 on staging) and fees now in force */
+export interface PublicRentalPolicy {
+  ownerResponseHours: number
+  paymentHours: number
+  maxDays: number
+  receiptAutoConfirmHours: number
+  renterComplaintHours: number
+  settlementHours: number
+  /** Late fee per late day = daily rate × this multiplier */
+  lateFeeMultiplier: number
+  /** Fraction of the rental fee kept when the renter cancels a paid order before the start */
+  cancelFeeRate: number
+}
+
 // GET /settings/public: values every user may see.
 export interface PublicSettings {
   withdrawal: { minAmount: number; maxAmount: number }
+  rental: PublicRentalPolicy
 }
