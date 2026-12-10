@@ -94,6 +94,9 @@ export const ADVISOR_FAQ: readonly FaqEntry[] = [
       'mat phi',
       'tinh tien',
       'tien thue tinh',
+      'tien thue',
+      'ngay thue',
+      'tu ngay',
       'hoa hong',
     ],
     answer:
@@ -112,13 +115,14 @@ export const ADVISOR_FAQ: readonly FaqEntry[] = [
       'doi y',
       'chua xac nhan',
       'chua dong y',
+      'khong phan hoi',
       'don bi tu choi',
       'yeu cau bi tu choi',
       'tu choi don',
       'tu choi yeu cau',
     ],
     answer:
-      'Sau khi bạn gửi yêu cầu thuê, chủ đồ chơi có thời hạn để đồng ý hoặc từ chối; quá hạn không phản hồi thì yêu cầu tự hết hạn và bạn chưa bị trừ tiền. Sau khi chủ đồng ý, nếu bạn không thanh toán trong thời hạn thì đơn cũng tự hết hạn. Hiện ứng dụng chưa có nút để người thuê tự huỷ đơn, kể cả đơn đã thanh toán.',
+      'Sau khi bạn gửi yêu cầu thuê, chủ đồ chơi có thời hạn để đồng ý hoặc từ chối; quá hạn không phản hồi thì yêu cầu tự hết hạn và bạn chưa bị trừ tiền. Sau khi chủ đồng ý, nếu bạn không thanh toán trong thời hạn thì đơn cũng tự hết hạn. Hiện ứng dụng chưa có nút để người thuê tự hủy đơn, kể cả đơn đã thanh toán.',
   },
   {
     topic: 'payment',
@@ -225,6 +229,8 @@ export const ADVISOR_FAQ: readonly FaqEntry[] = [
       'mua online',
       'mua truc tuyen',
       'mua mon nay',
+      'mua lai',
+      'tinh trang san pham',
     ],
     answer:
       'Tin "Mua lại" hiển thị giá bán và tình trạng do chủ đồ chơi đăng. Chức năng đặt mua trực tuyến trên ToyFlow sắp ra mắt, hiện nút "Mua món này" chưa dùng được.',
