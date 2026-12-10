@@ -8,8 +8,8 @@ import { env } from '../../src/config/env.js';
 import type { ToyImageStorage } from '../../src/interfaces/toy-listing.ports.js';
 import { AuditLog as AuditLogModel } from '../../src/models/audit-log.model.js';
 import { Category as CategoryModel } from '../../src/models/category.model.js';
-import { IdentityVerification } from '../../src/models/identity-verification.model.js';
 import { Toy as ToyModel } from '../../src/models/toy.model.js';
+import { User } from '../../src/models/user.model.js';
 import { categoriesRepository } from '../../src/repositories/category-admin.repository.js';
 import { newId, useTestDatabase } from '../support/test-database.js';
 
@@ -84,6 +84,7 @@ const postDonation = (categoryId: string) =>
     .field('condition', 'like_new')
     .field('categoryId', categoryId)
     .field('ageRange', JSON.stringify({ minAge: 1, maxAge: 5 }))
+    .field('safetyDeclaration', 'true')
     .attach('images', JPEG, { filename: 'gau-1.jpg', contentType: 'image/jpeg' })
     .attach('images', JPEG, { filename: 'gau-2.jpg', contentType: 'image/jpeg' })
     .attach('images', JPEG, { filename: 'gau-3.jpg', contentType: 'image/jpeg' });
@@ -146,11 +147,15 @@ beforeEach(async () => {
     CategoryModel.deleteMany({}),
     ToyModel.deleteMany({}),
     AuditLogModel.collection.deleteMany({}),
-    IdentityVerification.collection.deleteMany({}),
+    User.collection.deleteMany({}),
   ]);
-  await IdentityVerification.collection.insertOne({
-    userId: new mongoose.Types.ObjectId(OWNER_ID),
-    status: 'verified',
+  // GB-06: the owner is verified on users.verificationStatus (set by the Admin CCCD review).
+  await User.collection.insertOne({
+    _id: new mongoose.Types.ObjectId(OWNER_ID),
+    phone: '+84912345678',
+    email: 'owner@toy-categories.example.com',
+    fullName: 'Chủ đồ chơi',
+    verificationStatus: 'verified',
   });
 });
 
@@ -373,6 +378,37 @@ describe('another edit of the same toy saved during the upload', () => {
     expect(stored?.title).toBe('Tàu gỗ');
     expect(stored?.images.map((image) => image.publicId)).toEqual(['other/2']);
     expect(deletedImages).toEqual([`toyflow/toys/${uploads}`]);
+  });
+});
+
+describe('an edit of a donation post (BUG-01)', () => {
+  it('refuses refused-category words in the new title or description and keeps the post', async () => {
+    const categoryId = await createCategory('Đồ chơi gỗ');
+    const created = await postDonation(categoryId);
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const id = created.body.data.id as string;
+
+    for (const body of [
+      { title: 'Súng hơi bằng gỗ' },
+      { description: 'Gấu bông còn mới, đã giặt sạch và phơi khô, tặng kèm một hộp pháo nổ nhỏ.' },
+    ]) {
+      const res = await patchToy(id, body);
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      expect(res.body.error).toMatchObject({ code: 'BANNED_TOY_TERM', details: { field: 'title' } });
+    }
+    expect((await ToyModel.findById(id).lean())?.title).toBe('Gấu bông');
+
+    const ok = await patchToy(id, { title: 'Gấu bông gỗ' });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect((await ToyModel.findById(id).lean())?.title).toBe('Gấu bông gỗ');
+  });
+
+  it('does not apply the donation word list to a rent listing', async () => {
+    const categoryId = await createCategory('Đồ chơi thuê');
+    const created = await postToy(categoryId);
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const res = await patchToy(created.body.id, { title: 'Tàu gỗ kèm pin cúc áo' });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
   });
 });
 

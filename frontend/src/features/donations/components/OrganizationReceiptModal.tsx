@@ -34,7 +34,7 @@ const channelOptions = (Object.keys(receiptChannelLabels) as ReceiptChannel[]).m
 }))
 
 // GB-59 (R03 III.7.5.2 (8)–(10)): the Admin records the organization's confirmation of receipt:
-// the person who confirmed, the channel, the received date and at least one receipt photo.
+// the person who confirmed, the channel and the received date; receipt photos are optional (PR #58).
 export function OrganizationReceiptModal({
   open,
   organizationName,

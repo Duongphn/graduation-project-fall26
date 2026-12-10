@@ -54,6 +54,8 @@ export interface ToyDetail extends Omit<ToyCard, 'primaryImage'> {
   images: ToyImage[]
   owner: { id: string; displayName: string }
   updatedAt: string
+  /** Món bán lại đã có đơn mua hoàn tất (DEF-ST-87): trang vẫn mở, hiện "Đã bán", không có nút mua */
+  sold?: boolean
 }
 
 export type SuggestionFilter = 'keyword' | 'category' | 'type' | 'ageRange' | 'priceRange' | 'area'

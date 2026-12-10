@@ -17,6 +17,8 @@ export interface DonationPostInput {
   minAge: number
   maxAge: number
   images: File[]
+  /** Đã tick đủ 4 cam kết an toàn; server kiểm lại như tin cho thuê/bán (SAFETY_DECLARATION_REQUIRED) */
+  safetyDeclaration: boolean
   // UC33 bước 4: tổ chức nhận và cách bàn giao; không có thì tin mở cho mọi người xin (FE-02)
   organizationId?: string
   handoverMethod?: DonationHandoverMethod
@@ -35,6 +37,7 @@ export async function createDonationPost(input: DonationPostInput): Promise<Dona
   form.append('condition', input.condition)
   form.append('description', input.description)
   form.append('ageRange', JSON.stringify({ minAge: input.minAge, maxAge: input.maxAge }))
+  form.append('safetyDeclaration', String(input.safetyDeclaration))
   input.images.forEach((file) => form.append('images', file))
   if (input.organizationId && input.handoverMethod) {
     form.append('organizationId', input.organizationId)
@@ -49,7 +52,7 @@ export async function createDonationPost(input: DonationPostInput): Promise<Dona
 }
 
 export interface DonationPostUpdate
-  extends Omit<DonationPostInput, 'images' | 'organizationId' | 'handoverMethod' | 'note'> {
+  extends Omit<DonationPostInput, 'images' | 'safetyDeclaration' | 'organizationId' | 'handoverMethod' | 'note'> {
   /** categoryId hiện tại của tin: chỉ gửi categoryId khi đã đổi (như form đăng tin) */
   savedCategoryId: string
   newImages: File[]

@@ -38,9 +38,14 @@ const findConfirm = async () => {
   return title!.closest<HTMLElement>('.ant-modal')!
 }
 
+// Pastes the whole value at once: typing it key by key in the antd input took over 5 s for the
+// seven cases of one test (DEF-UT-12). The modal checks the value on Save, not per key.
 const typeValue = async (user: ReturnType<typeof userEvent.setup>, text: string) => {
   await user.clear(valueInput())
-  if (text) await user.type(valueInput(), text)
+  if (text) {
+    await user.click(valueInput())
+    await user.paste(text)
+  }
 }
 
 beforeEach(() => {
@@ -61,7 +66,9 @@ describe('SettingEditModal (UC30 Setting Detail)', () => {
     expect(saveButton()).toBeDisabled()
   })
 
-  it('shows the validation message of each wrong input and sends nothing', async () => {
+  // Seven Save rounds of the antd modal in jsdom take about 10 s on a busy machine, over the
+  // 5 s default (DEF-UT-12): the time is the modal re-rendering, not a slow app.
+  it('shows the validation message of each wrong input and sends nothing', { timeout: 30_000 }, async () => {
     const { user } = renderModal(paymentHoursSetting)
     const cases: Array<[string, string]> = [
       ['', 'Vui lòng nhập giá trị.'],

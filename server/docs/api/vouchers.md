@@ -29,10 +29,11 @@ All routes below are mounted at `/api/v1/admin/vouchers` behind `authenticate` +
 - `code`: 4–20 characters, letters, digits, `-` or `_`; stored upper-case and unique (`409 VOUCHER_CODE_TAKEN`).
 - `discountType`: `percentage` (1–100) or `fixed` (VND). `maxDiscount` caps a percentage discount.
 - `minOrderValue`: compared with the rental fee before discount, deposit excluded.
+- `validTo` must be after `validFrom` (`400 VALIDATION_ERROR`) and after the current time: a voucher whose period is already over is refused with `400 VOUCHER_PERIOD_ENDED` (details on `validTo`).
 
 ## Edit
 
-Same fields except `code`, plus `status: "active" | "disabled"`; `maxDiscount: null` removes the cap. `quantity` cannot go below `usedCount` (`400 INVALID_QUANTITY`). The status `used_up` is never set by hand: it follows `usedCount >= quantity`, so lowering `quantity` to `usedCount` makes the voucher `used_up` and raising it reopens it. Unknown id: `404 VOUCHER_NOT_FOUND`.
+Same fields except `code`, plus `status: "active" | "disabled"`; `maxDiscount: null` removes the cap. `quantity` cannot go below `usedCount` (`400 INVALID_QUANTITY`). A running voucher cannot get a `validTo` in the past (`400 VOUCHER_PERIOD_ENDED`; disable it instead); a voucher that has already ended can still be edited with its old end date, or extended to a future one. The status `used_up` is never set by hand: it follows `usedCount >= quantity`, so lowering `quantity` to `usedCount` makes the voucher `used_up` and raising it reopens it. Unknown id: `404 VOUCHER_NOT_FOUND`.
 
 ## Voucher object
 

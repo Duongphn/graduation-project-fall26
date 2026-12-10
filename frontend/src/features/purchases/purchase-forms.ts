@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { normalizeVietnamPhone, toDomesticPhone } from '../../utils/phone'
 import type { BuyNowInput, DeliveryMethod } from './purchase-api'
 import { HAND_DELIVERY } from './purchase-display'
 
@@ -18,7 +19,8 @@ export const checkoutFormSchema = z
     if (values.deliveryMethod !== 'DELIVERY') return
     const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
     if (values.recipientName.length < 2) issue('recipientName', 'Vui lòng nhập họ tên người nhận.')
-    if (!/^(?:\+84|0)\d{9,10}$/.test(values.recipientPhone.replace(/[\s.-]/g, '')))
+    // Cùng luật với server (normalizeVietnamPhone): 0 / 84 / +84 và 9 số, số đầu khác 0
+    if (!normalizeVietnamPhone(values.recipientPhone))
       issue('recipientPhone', 'Số điện thoại người nhận không hợp lệ.')
     if (!values.province) issue('province', 'Vui lòng nhập Tỉnh/Thành phố.')
     if (!values.ward) issue('ward', 'Vui lòng nhập Phường/Xã.')
@@ -47,7 +49,7 @@ export function toBuyNowInput(toyId: string, values: CheckoutFormValues): BuyNow
     toyId,
     deliveryMethod: 'DELIVERY',
     recipientName: values.recipientName.trim(),
-    recipientPhone: values.recipientPhone.replace(/[\s.-]/g, ''),
+    recipientPhone: toDomesticPhone(values.recipientPhone),
     province: values.province.trim(),
     ward: values.ward.trim(),
     street: values.street.trim(),

@@ -6,6 +6,7 @@ import { formatAgeRange } from '../../../utils/format'
 import { myDonationPath } from '../../../routes/paths'
 import { formatDateTime } from '../format'
 import type { DonationRequest } from '../types'
+import { responsiveImage } from '../../../utils/cloudinary-image'
 
 /** Một lượt quyên góp đã được bên nhận xác nhận (COMPLETED) trong lịch sử của người tặng */
 export function CompletedDonationCard({ request }: { request: DonationRequest }) {
@@ -27,7 +28,7 @@ export function CompletedDonationCard({ request }: { request: DonationRequest })
       <div className="flex flex-col gap-4 p-5 sm:flex-row">
         {toy?.imageUrl ? (
           <img
-            src={toy.imageUrl}
+            {...responsiveImage(toy.imageUrl, 320, '(min-width: 640px) 160px, 100vw')}
             alt={toy.title}
             loading="lazy"
             className="aspect-[4/3] w-full rounded-lg object-cover sm:w-40"

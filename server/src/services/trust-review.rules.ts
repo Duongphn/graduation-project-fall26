@@ -52,3 +52,14 @@ export const hasOpenReview = (trust: TrustFields | null | undefined): boolean =>
  */
 export const isHeldBackByKeep = (trust: TrustFields | null | undefined, score: number): boolean =>
   !hasOpenReview(trust) && trust?.decision?.action === 'keep' && trust.decision.score === score;
+
+/**
+ * GB-29, UC24: the score is worked out again from the ratings the user received as a Renter:
+ * the average star rating × 20 (1★ = 20 … 5★ = 100), rounded. With no rating yet there is no
+ * score, so the account keeps counting as 100.
+ */
+export const computeTrustScore = (renterRatings: readonly number[]): number | null => {
+  if (renterRatings.length === 0) return null;
+  const average = renterRatings.reduce((sum, r) => sum + r, 0) / renterRatings.length;
+  return Math.min(100, Math.max(0, Math.round(average * 20)));
+};

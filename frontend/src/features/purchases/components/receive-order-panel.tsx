@@ -79,11 +79,28 @@ export function ReceiveOrderPanel({ order }: { order: PurchaseOrder }) {
       {confirming && (
         <WalletDialog
           title="Xác nhận đã nhận hàng?"
-          subtitle={`Chuyển ${formatVnd(order.pricing.itemPrice)} (giá món) cho người bán`}
+          // DEF-ST-123: số chuyển đi là tổng đơn đã giữ ký quỹ (giá món + phí giao), không chỉ giá món
+          subtitle={`Chuyển ${formatVnd(order.pricing.totalPayable)} đang giữ ký quỹ cho người bán`}
           busy={receive.isPending}
           onClose={() => setConfirming(false)}
         >
           <div className="mt-4 flex flex-col gap-4 text-sm">
+            <dl className="flex flex-col gap-1 rounded-xl border border-tf-surface p-3" aria-label="Số tiền của đơn">
+              <div className="flex justify-between gap-3">
+                <dt className="text-tf-ink-muted">Giá món</dt>
+                <dd className="tabular-nums">{formatVnd(order.pricing.itemPrice)}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-tf-ink-muted">Phí giao hàng</dt>
+                <dd className="tabular-nums">
+                  {order.pricing.shippingFee ? formatVnd(order.pricing.shippingFee) : 'Miễn phí'}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3 border-t border-tf-surface pt-1 font-bold text-tf-ink">
+                <dt>Tổng đơn đã thanh toán</dt>
+                <dd className="tabular-nums">{formatVnd(order.pricing.totalPayable)}</dd>
+              </div>
+            </dl>
             <p className="text-tf-ink-muted">
               Sau bước này đơn <strong className="text-tf-ink">{order.code}</strong> hoàn tất và không thể khiếu nại về
               tình trạng món đồ nữa.

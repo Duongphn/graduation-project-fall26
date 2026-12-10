@@ -5,8 +5,8 @@ import { useNavigate } from 'react-router-dom'
 
 import { walletPayosCheckoutPath } from '../../../routes/paths'
 import { ApiError } from '../../../services/api-error'
-import { formatVnd, vndInputFormatter, vndInputParser } from '../../toy-listings/format-vnd'
-import { rememberTopupReturn, topupAmountError } from '../topup-session'
+import { formatVnd, vndInputFormatter } from '../../toy-listings/format-vnd'
+import { parseTopupInput, rememberTopupReturn, topupAmountError } from '../topup-session'
 import { TOPUP_MAX_AMOUNT, TOPUP_MIN_AMOUNT, walletApi } from '../wallet-api'
 import { WalletDialog } from './wallet-dialog'
 
@@ -31,8 +31,10 @@ interface TopupDialogProps {
 export function TopupDialog({ onClose, initialAmount, returnTo }: TopupDialogProps) {
   const inputId = useId()
   const errorId = useId()
-  const [amount, setAmount] = useState<number | undefined>(initialAmount)
+  // Giữ nguyên chữ người dùng gõ khi sai dạng (DEF-ST-16), để thấy mình gõ gì thay vì bị đổi thành số khác
+  const [text, setText] = useState(() => vndInputFormatter(initialAmount))
   const [touched, setTouched] = useState(false)
+  const { amount, formatError } = parseTopupInput(text)
   const navigate = useNavigate()
 
   const topup = useMutation({
@@ -45,8 +47,9 @@ export function TopupDialog({ onClose, initialAmount, returnTo }: TopupDialogPro
   // Đã có mã QR: giữ trạng thái "đang tạo" tới khi chuyển sang trang QR
   const busy = topup.isPending || topup.isSuccess
 
-  const error = topupAmountError(amount)
-  const showError = touched && error !== undefined
+  const error = formatError ?? topupAmountError(amount)
+  // Sai dạng (âm, số mũ, chữ…) báo ngay khi gõ; thiếu/ngoài hạn mức báo sau khi rời ô hoặc bấm nạp
+  const showError = error !== undefined && (touched || formatError !== undefined)
   const serverError = topup.error
     ? topup.error instanceof ApiError
       ? topup.error.message
@@ -83,7 +86,7 @@ export function TopupDialog({ onClose, initialAmount, returnTo }: TopupDialogPro
               type="button"
               aria-pressed={amount === preset}
               onClick={() => {
-                setAmount(preset)
+                setText(vndInputFormatter(preset))
                 setTouched(false)
               }}
               className={`h-10 rounded-lg border text-sm font-semibold tabular-nums transition-colors ${
@@ -110,10 +113,12 @@ export function TopupDialog({ onClose, initialAmount, returnTo }: TopupDialogPro
               id={inputId}
               inputMode="numeric"
               autoComplete="off"
-              value={vndInputFormatter(amount)}
+              value={text}
               onChange={(event) => {
-                const value = vndInputParser(event.target.value)
-                setAmount(value === 0 ? undefined : value)
+                const raw = event.target.value
+                const parsed = parseTopupInput(raw)
+                // Hợp lệ: hiện lại có dấu chấm hàng nghìn; sai dạng: giữ nguyên để báo lỗi
+                setText(parsed.amount !== undefined && !parsed.formatError ? vndInputFormatter(parsed.amount) : raw)
               }}
               onBlur={() => setTouched(true)}
               aria-invalid={showError}

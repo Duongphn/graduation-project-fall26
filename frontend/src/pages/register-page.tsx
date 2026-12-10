@@ -16,7 +16,7 @@ import {
 } from '../features/auth/pending-registration'
 import { PATHS } from '../routes/paths'
 import { queryClient } from '../services/query-client'
-import { saveAuthTokens } from '../services/token-storage'
+import { saveSession } from '../services/token-storage'
 import { maskEmail } from '../utils/mask-contact'
 
 const STEPS = [{ title: 'Thông tin tài khoản' }, { title: 'Xác minh OTP' }]
@@ -69,10 +69,10 @@ export function RegisterPage() {
             touchPendingRegistration()
             return next
           }}
-          onVerified={({ tokens }) => {
+          onVerified={({ tokens, user }) => {
             clearPendingRegistration()
             // R03 UC01 bước 5: tài khoản đã tạo và được đăng nhập luôn → mở trang chủ
-            saveAuthTokens(tokens, true)
+            saveSession({ ...tokens, user }, true)
             queryClient.clear()
             message.success('Đăng ký tài khoản thành công!')
             navigate(PATHS.home, { replace: true })

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { toyDetailPath } from '../../../routes/paths'
 import { advisorPriceLabel } from '../advisor-filters'
 import type { AdvisorToy } from '../ai-chat-api'
+import { responsiveImage } from '../../../utils/cloudinary-image'
 
 /** Thẻ đồ chơi Robo gợi ý trong khung chat: ảnh, tên, giá, tình trạng, lý do và link tới tin đăng */
 function AdvisorToyCard({ toy }: { toy: AdvisorToy }) {
@@ -12,7 +13,7 @@ function AdvisorToyCard({ toy }: { toy: AdvisorToy }) {
       className="flex gap-3 rounded-xl bg-white/10 p-2.5 text-white transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60"
     >
       {toy.image ? (
-        <img src={toy.image} alt="" loading="lazy" className="size-16 shrink-0 rounded-lg object-cover" />
+        <img {...responsiveImage(toy.image, 80)} alt="" loading="lazy" className="size-16 shrink-0 rounded-lg object-cover" />
       ) : (
         <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-lg bg-white/10 text-white/50">
           <ImageOff className="size-5" />

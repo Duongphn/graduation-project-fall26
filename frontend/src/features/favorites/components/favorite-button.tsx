@@ -3,6 +3,7 @@ import { App } from 'antd'
 import { Heart } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useIsSignedIn } from '../../../hooks/use-is-signed-in'
+import { useIsAdminAccount } from '../../../hooks/use-is-admin-account'
 import { PATHS } from '../../../routes/paths'
 import { getApiErrorMessage } from '../../../services/http-client'
 import { favoriteIdsQuery, useToggleFavorite } from '../favorites-api'
@@ -20,11 +21,16 @@ interface FavoriteButtonProps {
 export function FavoriteButton({ toyId, toyTitle, className = '' }: FavoriteButtonProps) {
   const { message } = App.useApp()
   const isSignedIn = useIsSignedIn()
-  const favoriteIds = useQuery({ ...favoriteIdsQuery, enabled: isSignedIn })
+  // Yêu thích chỉ dành cho tài khoản người dùng: Admin không gọi /favorites (server trả 403)
+  const isAdminAccount = useIsAdminAccount()
+  const favoriteIds = useQuery({ ...favoriteIdsQuery, enabled: isSignedIn && !isAdminAccount })
   const toggle = useToggleFavorite()
   const navigate = useNavigate()
   const location = useLocation()
   const isFavorite = isSignedIn && (favoriteIds.data?.includes(toyId) ?? false)
+
+  // Admin không có danh sách yêu thích: ẩn nút thay vì để bấm rồi nhận lỗi 403
+  if (isAdminAccount) return null
 
   const handleClick = () => {
     if (!isSignedIn) {

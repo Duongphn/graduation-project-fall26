@@ -5,7 +5,8 @@
    * vạch đồng chỉ đánh dấu việc cần làm ngay, số tiền dùng chữ số đều cột.
    */
   .rental-page {
-    --rp-paper: #ffffff;
+    /* Nền thẻ theo biến của khu tài khoản: trắng ở giao diện sáng, tối ở giao diện tối (account-layout.css) */
+    --rp-paper: var(--color-white);
     --rp-bg: var(--color-tf-page);
     --rp-sunken: var(--color-tf-surface-low);
     --rp-ink: var(--color-tf-ink);
@@ -96,8 +97,12 @@
     scrollbar-width: none;
   }
 
+  /* Tab và bộ lọc cao tối thiểu 44px để bấm bằng ngón tay */
   .rental-roles__item {
     flex: none;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
     padding: 7px 16px;
     border-radius: 6px;
     font-size: 14px;
@@ -136,6 +141,7 @@
   .rental-filter__item {
     flex: none;
     position: relative;
+    min-height: 44px;
     padding: 10px 12px 12px;
     font-size: 14px;
     font-weight: 500;
@@ -565,7 +571,7 @@
 
   .rental-btn--primary {
     background: var(--rp-navy);
-    color: #ffffff;
+    color: var(--rp-paper);
   }
 
   .rental-btn--ghost {
@@ -1539,7 +1545,7 @@
   .rental-handover__steps .is-current span {
     border-color: var(--rp-navy);
     background: var(--rp-navy);
-    color: #ffffff;
+    color: var(--rp-paper);
   }
 
   .rental-handover__steps .is-done span {
@@ -1948,7 +1954,7 @@
   /* ---------- Quyết toán (UC11) ---------- */
   .rental-btn--danger {
     background: var(--rp-red);
-    color: #ffffff;
+    color: var(--rp-paper);
   }
 
   .rental-handover.rental-settle--damaged {

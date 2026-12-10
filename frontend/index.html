@@ -11,14 +11,8 @@
       rel="stylesheet"
     />
     <title>ToyFlow - Thuê, mua lại và quyên góp đồ chơi</title>
-    <script>
-      // Áp dụng theme trước khi React render để tránh nháy màu
-      try {
-        const saved = localStorage.getItem('toyflow-theme')
-        const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches
-        if (saved === 'dark' || (!saved && prefersDark)) document.documentElement.classList.add('dark')
-      } catch {}
-    </script>
+    <!-- Theme và cấu hình Zod trước khi React chạy (tệp riêng để CSP không cần unsafe-inline) -->
+    <script src="/app-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

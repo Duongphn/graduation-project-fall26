@@ -18,10 +18,11 @@ import { formatDate } from '../features/toy-listings/listing-display'
 import { ReportButton } from '../features/violation-reports/components/ReportButton'
 import { SiteLayout } from '../layouts/site/site-layout'
 import { profileQuery } from '../features/profile/profile-queries'
+import { useIsAdminAccount } from '../hooks/use-is-admin-account'
 import { useIsSignedIn } from '../hooks/use-is-signed-in'
 import { PATHS, toyBuyPath } from '../routes/paths'
 import { getApiErrorCode, getApiErrorMessage } from '../services/http-client'
-import { getStoredUser } from '../services/token-storage'
+import { getCurrentUserId } from '../services/current-role'
 
 const UPCOMING = 'Sắp ra mắt'
 
@@ -162,7 +163,9 @@ function DetailTabs({ toy }: { toy: ToyDetail }) {
 
 export function OwnerCard({ toy }: { toy: ToyDetail }) {
   const isSignedIn = useIsSignedIn()
-  const profile = useQuery({ ...profileQuery, enabled: isSignedIn })
+  // Admin không có hồ sơ người dùng (GET /users/profile trả 403 cho Admin)
+  const isAdminAccount = useIsAdminAccount()
+  const profile = useQuery({ ...profileQuery, enabled: isSignedIn && !isAdminAccount })
   // Chủ tin không nhắn tin với chính mình (server cũng chặn: CHAT_WITH_SELF)
   const isOwner = isSignedIn && profile.data?.id === toy.owner.id
   return (
@@ -178,7 +181,7 @@ export function OwnerCard({ toy }: { toy: ToyDetail }) {
         <>
           <OpenChatButton kind="TOY" id={toy.id} className="tf-btn tf-btn--soft tf-btn--inline owner-card__chat" />
           {/* Cùng cách nhận biết chủ tin với nút báo cáo tin đăng: không chờ hồ sơ tải xong */}
-          {getStoredUser()?.id !== toy.owner.id && (
+          {getCurrentUserId() !== toy.owner.id && (
             <ReportButton
               target={{ kind: 'user', id: toy.owner.id, label: toy.owner.displayName }}
               className="owner-card__report"
@@ -193,7 +196,8 @@ export function OwnerCard({ toy }: { toy: ToyDetail }) {
 
 /** UC12: mua ngay bằng ví (trang /toys/:id/buy chọn cách nhận, xem phí giao rồi thanh toán vào ký quỹ) */
 function BuyCard({ toy }: { toy: ToyDetail }) {
-  const isOwnToy = getStoredUser()?.id === toy.owner.id
+  const isOwnToy = getCurrentUserId() === toy.owner.id
+  if (toy.sold) return <SoldCard toy={toy} />
   return (
     <section className="tf-card booking-card" aria-label="Mua lại">
       <p className="booking-card__price">
@@ -219,6 +223,25 @@ function BuyCard({ toy }: { toy: ToyDetail }) {
           ? 'Đây là tin của bạn.'
           : 'Thanh toán bằng ví ToyFlow, tiền được giữ ký quỹ tới khi bạn xác nhận đã nhận hàng.'}
       </p>
+    </section>
+  )
+}
+
+/** DEF-ST-87: món đã bán vẫn xem được (ảnh, mô tả, người bán) nhưng không còn nút mua */
+function SoldCard({ toy }: { toy: ToyDetail }) {
+  return (
+    <section className="tf-card booking-card" aria-label="Đã bán">
+      <p className="booking-card__price">
+        <strong>{formatVnd(toy.priceOrRate)}</strong>
+      </p>
+      <p className="booking-card__row">
+        <span>Trạng thái</span>
+        <strong>Đã bán</strong>
+      </p>
+      <p className="booking-card__note">Món đồ chơi này đã được bán qua ToyFlow nên không thể mua nữa.</p>
+      <Link to={`${PATHS.toys}?${toCatalogSearch({ type: 'sell', page: 1 })}`} className="tf-btn tf-btn--soft">
+        Xem đồ chơi bán lại khác
+      </Link>
     </section>
   )
 }
@@ -289,7 +312,7 @@ export function ToyDetailPage() {
   const isRent = data.listingType === 'rent'
   const isDonate = data.listingType === 'donate'
   const label = LISTING_LABELS[data.listingType]
-  const isOwnToy = getStoredUser()?.id === data.owner.id
+  const isOwnToy = getCurrentUserId() === data.owner.id
   const badge = <span className={`toy-detail__badge toy-detail__badge--${data.listingType}`}>{label}</span>
 
   return (
@@ -304,6 +327,7 @@ export function ToyDetailPage() {
         <aside className="toy-detail__side" aria-label="Thông tin chính">
           <header className="toy-detail__head">
             <span className={`tf-pill ${isRent ? 'tf-pill--primary' : 'tf-pill--secondary'}`}>{label}</span>
+            {data.sold && <span className="tf-pill toy-detail__sold">Đã bán</span>}
             <h1 className="toy-detail__title">{data.title}</h1>
             {data.listingType === 'rent' && <RatingSummaryText rating={data.rating} />}
             <div className="toy-detail__actions">

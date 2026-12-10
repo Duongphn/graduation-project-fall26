@@ -21,6 +21,7 @@ import {
   type ReviewerDto,
   toReviewDto,
 } from './review.mapper.js';
+import { computeTrustScore } from './trust-review.rules.js';
 
 export interface ReviewServiceDeps {
   clock: Clock;
@@ -115,6 +116,9 @@ export class ReviewService {
             { $inc: { 'rating.sum': input.toyRating, 'rating.count': 1 } },
             { session },
           );
+        }
+        if (direction === 'OWNER_TO_RENTER') {
+          await this.recomputeTrustScore(revieweeId, session);
         }
         return review as IReview;
       });
@@ -216,6 +220,20 @@ export class ReviewService {
     if (!completedAt) return null;
     const { reviewWindowDays } = await this.settings.getRentalSettings();
     return new Date(completedAt.getTime() + reviewWindowDays * DAY_MS);
+  }
+
+  /** GB-29, UC24: the Renter's Trust Score follows every rating they receive as a Renter. */
+  private async recomputeTrustScore(
+    renterId: mongoose.Types.ObjectId,
+    session: mongoose.ClientSession,
+  ): Promise<void> {
+    const ratings = await this.reviewModel
+      .find({ revieweeId: renterId, direction: 'OWNER_TO_RENTER' })
+      .select('userRating')
+      .session(session);
+    const score = computeTrustScore(ratings.map((r) => r.userRating));
+    if (score === null) return;
+    await this.userModel.updateOne({ _id: renterId }, { $set: { 'trust.score': score } }, { session });
   }
 
   private async reviewerOf(userId: string): Promise<ReviewerDto> {

@@ -70,6 +70,11 @@ export interface ToyDetailDto {
   rating: RatingSummary;
   createdAt: string;
   updatedAt: string;
+  /**
+   * Món bán lại đã có đơn mua hoàn tất (DEF-ST-87): trang chi tiết vẫn mở được và hiện "Đã bán", không có nút mua.
+   * Sold là trạng thái suy ra từ đơn, không lưu trên tin (R03 Toy entity).
+   */
+  sold: boolean;
 }
 
 export type SearchSuggestionFilter =

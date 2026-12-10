@@ -127,13 +127,40 @@ describe('notification templates', () => {
   // MSG55 (R03 V.2): "{organization} received "{toy_name}" on {date}. Thank you for your donation."
   it('tells the donor the received date and where the receipt photos are (MSG55)', () => {
     const message = renderDonationStatusChanged(
-      donationEvent({ receiverType: 'ORGANIZATION', receivedAt: '2026-11-14T17:00:00.000Z' }),
+      donationEvent({
+        receiverType: 'ORGANIZATION',
+        receivedAt: '2026-11-14T17:00:00.000Z',
+        hasReceiptPhotos: true,
+      }),
       'DONOR',
       { ...context, organizationName: 'Mái ấm Hoa Mai' },
     );
     expect(message.body).toContain('Mái ấm Hoa Mai đã nhận đồ chơi "Bộ xếp hình <gỗ>" ngày 15/11/2026.');
     expect(message.body).toContain('ảnh nhận hàng');
     expect(message.link).toMatch(/^\/donations\/[0-9a-f]{24}$/);
+  });
+
+  // PR #58: the receipt photos are optional, so MSG55 does not point to photos that do not exist.
+  it('does not mention receipt photos when the receipt has none (MSG55)', () => {
+    const message = renderDonationStatusChanged(
+      donationEvent({ receiverType: 'ORGANIZATION', receivedAt: '2026-11-14T17:00:00.000Z' }),
+      'DONOR',
+      { ...context, organizationName: 'Mái ấm Hoa Mai' },
+    );
+    expect(message.body).toContain('Mái ấm Hoa Mai đã nhận đồ chơi "Bộ xếp hình <gỗ>" ngày 15/11/2026.');
+    expect(message.body).not.toContain('ảnh nhận hàng');
+    expect(message.body).toContain('Xem chi tiết quyên góp');
+  });
+
+  // GB-59: the Admin records who confirmed, how and when; photos are optional (PR #58).
+  it('asks the Admin to record the organization receipt without requiring photos', () => {
+    const message = renderDonationStatusChanged(
+      donationEvent({ receiverType: 'ORGANIZATION', from: 'accepted', to: 'shipping' }),
+      'REQUESTER',
+      { ...context, organizationName: 'Mái ấm Hoa Mai' },
+    );
+    expect(message.body).toContain('ghi nhận người xác nhận, kênh và ngày nhận');
+    expect(message.body).not.toContain('ảnh nhận hàng');
   });
 
   it('links the requester side to the user page, or the Admin page for an organization', () => {

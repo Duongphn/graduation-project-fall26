@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 
 import { formatVnd } from '../../toy-listings/format-vnd'
 import type { PurchaseQuote } from '../purchase-api'
+import { responsiveImage } from '../../../utils/cloudinary-image'
 
 interface CheckoutSummaryProps {
   quote: PurchaseQuote | undefined
@@ -32,7 +33,7 @@ export function CheckoutSummary({ quote, balance, topupHref, children }: Checkou
   return (
     <section
       aria-labelledby="checkout-summary-title"
-      className="flex flex-col gap-4 rounded-2xl border border-tf-surface bg-white p-5 lg:sticky lg:top-6"
+      className="flex flex-col gap-4 rounded-2xl border border-tf-surface bg-white p-5 lg:sticky lg:top-20"
     >
       <h2 id="checkout-summary-title" className="text-base font-bold text-tf-ink">
         Đơn hàng
@@ -41,7 +42,7 @@ export function CheckoutSummary({ quote, balance, topupHref, children }: Checkou
       {quote ? (
         <div className="flex gap-3">
           <span className="size-16 shrink-0 overflow-hidden rounded-xl bg-tf-surface">
-            {quote.toyImage && <img src={quote.toyImage} alt="" className="size-full object-cover" />}
+            {quote.toyImage && <img {...responsiveImage(quote.toyImage, 160)} alt="" className="size-full object-cover" />}
           </span>
           <span className="min-w-0">
             <span className="line-clamp-2 text-sm font-semibold text-tf-ink">{quote.title}</span>

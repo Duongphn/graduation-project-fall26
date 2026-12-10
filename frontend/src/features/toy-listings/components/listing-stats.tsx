@@ -4,7 +4,7 @@ import type { ListingCounts } from '../toy-listing-queries'
 const STATS: { key: keyof ListingCounts; label: string; hint: string; icon: LucideIcon }[] = [
   { key: 'all', label: 'Tổng tin đăng', hint: 'Tất cả trạng thái', icon: Boxes },
   { key: 'active', label: 'Đang hiển thị', hint: 'Sẵn sàng nhận khách', icon: Eye },
-  { key: 'pending', label: 'Chờ kiểm duyệt', hint: 'Đang chờ Quản trị viên', icon: Hourglass },
+  { key: 'pending', label: 'Chờ kiểm duyệt', hint: 'ToyFlow đang xem qua', icon: Hourglass },
   { key: 'sold', label: 'Đã bán', hint: 'Giao dịch hoàn tất', icon: BadgeCheck },
   { key: 'hidden', label: 'Đã ẩn', hint: 'Không hiển thị trên sàn', icon: EyeOff },
 ]

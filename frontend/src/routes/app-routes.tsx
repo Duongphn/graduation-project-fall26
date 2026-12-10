@@ -33,6 +33,7 @@ import { ToyDetailPage } from '../pages/toy-detail-page'
 import { ToyListingEditorPage } from '../pages/toy-listing-editor-page'
 import { ToySearchPage } from '../pages/toy-search-page'
 import { queryClient } from '../services/query-client'
+import { getCurrentRole } from '../services/current-role'
 import { getAccessToken } from '../services/token-storage'
 import { PATHS } from './paths'
 import { GuestOnly } from './guest-only'
@@ -76,8 +77,11 @@ import { adminRoute } from './router'
 // Lỗi vẫn được lưu trong cache query, trang tự đọc và hiển thị (vd. 401 kèm nút đăng nhập)
 const ignoreError = () => undefined
 
-/** Khách chưa đăng nhập: bỏ qua gọi API (chắc chắn 401) — RequireAuth sẽ chuyển sang trang đăng nhập */
-const isGuest = () => getAccessToken() === null
+/**
+ * Khách chưa đăng nhập (chắc chắn 401) hoặc Admin (các API của trang người dùng trả 403):
+ * bỏ qua gọi API — RequireAuth sẽ chuyển khách sang trang đăng nhập, Admin về khu /admin.
+ */
+const skipsUserApis = () => getAccessToken() === null || getCurrentRole() === 'ADMIN'
 
 /**
  * Trang chủ: bắt đầu gọi API ngay nhưng KHÔNG chờ. Hero, header hiện tức thì; từng section tự hiện
@@ -92,7 +96,7 @@ function homeLoader() {
 }
 
 async function newListingLoader() {
-  if (isGuest()) return null
+  if (skipsUserApis()) return null
   await Promise.all([
     queryClient.query(categoriesQuery).catch(ignoreError), // GET /categories
     queryClient.query(profileQuery).catch(ignoreError), // GET /users/profile (đã xác minh danh tính chưa)
@@ -101,7 +105,7 @@ async function newListingLoader() {
 }
 
 async function walletLoader({ request }: LoaderFunctionArgs) {
-  if (isGuest()) return null
+  if (skipsUserApis()) return null
   const filters = parseWalletHistorySearch(new URL(request.url).searchParams)
   await Promise.all([
     queryClient.query(myWalletQuery).catch(ignoreError), // GET /wallets/me
@@ -111,7 +115,7 @@ async function walletLoader({ request }: LoaderFunctionArgs) {
 }
 
 async function profileLoader() {
-  if (isGuest()) return null
+  if (skipsUserApis()) return null
   await Promise.all([
     queryClient.query(profileQuery).catch(ignoreError), // GET /users/profile
     queryClient.query(latestVerificationQuery).catch(ignoreError), // GET /identity-verifications/my-latest
@@ -120,7 +124,7 @@ async function profileLoader() {
 }
 
 async function myProfileLoader() {
-  if (isGuest()) return null
+  if (skipsUserApis()) return null
   await Promise.all([
     profileLoader(),
     queryClient.query(addressesQuery).catch(ignoreError), // GET /users/addresses
@@ -129,7 +133,7 @@ async function myProfileLoader() {
 }
 
 async function myListingsLoader({ request }: LoaderFunctionArgs) {
-  if (isGuest()) return null
+  if (skipsUserApis()) return null
   const filters = parseMyListingsSearch(new URL(request.url).searchParams)
   await Promise.all([
     queryClient.query(myListingsQuery(filters)).catch(ignoreError), // GET /toys/mine?status=&page=
@@ -140,7 +144,7 @@ async function myListingsLoader({ request }: LoaderFunctionArgs) {
 }
 
 async function editListingLoader({ params }: LoaderFunctionArgs) {
-  if (isGuest()) return null
+  if (skipsUserApis()) return null
   await Promise.all([
     queryClient.query(categoriesQuery).catch(ignoreError), // GET /categories
     queryClient.query(myListingQuery(params.toyId!)).catch(ignoreError), // GET /toys/mine
@@ -174,14 +178,14 @@ async function charityOrganizationLoader({ params }: LoaderFunctionArgs) {
 }
 
 async function myDonationsLoader({ request }: LoaderFunctionArgs) {
-  if (isGuest()) return null
+  if (skipsUserApis()) return null
   const filters = parseMyDonationsSearch(new URL(request.url).searchParams)
   await queryClient.query(myDonationsQuery(filters)).catch(ignoreError) // GET /donation-requests/incoming?status=&page=
   return null
 }
 
 async function donationHistoryLoader() {
-  if (isGuest()) return null
+  if (skipsUserApis()) return null
   await Promise.all([
     queryClient.query(profileQuery).catch(ignoreError), // GET /users/profile
     queryClient.infiniteQuery(completedDonationsQuery).catch(ignoreError), // GET /donation-requests/incoming?status=COMPLETED
@@ -190,7 +194,7 @@ async function donationHistoryLoader() {
 }
 
 async function newDonationLoader({ request }: LoaderFunctionArgs) {
-  if (isGuest()) return null
+  if (skipsUserApis()) return null
   const organizationId = new URL(request.url).searchParams.get('organizationId')
   await Promise.all([
     queryClient.query(categoriesQuery).catch(ignoreError), // GET /categories
@@ -202,7 +206,7 @@ async function newDonationLoader({ request }: LoaderFunctionArgs) {
 }
 
 async function myDonationLoader({ params }: LoaderFunctionArgs) {
-  if (isGuest()) return null
+  if (skipsUserApis()) return null
   await Promise.all([
     queryClient.query(myDonationQuery(params.requestId!)).catch(ignoreError), // GET /donation-requests/:id
     queryClient.query(profileQuery).catch(ignoreError), // GET /users/profile (biết mình có phải người tặng)
@@ -211,14 +215,14 @@ async function myDonationLoader({ params }: LoaderFunctionArgs) {
 }
 
 async function myRequestsLoader({ request }: LoaderFunctionArgs) {
-  if (isGuest()) return null
+  if (skipsUserApis()) return null
   const filters = parseMyDonationsSearch(new URL(request.url).searchParams)
   await queryClient.query(myRequestsQuery(filters)).catch(ignoreError) // GET /donation-requests/mine?status=&page=
   return null
 }
 
 async function myRequestLoader({ params }: LoaderFunctionArgs) {
-  if (isGuest()) return null
+  if (skipsUserApis()) return null
   await queryClient.query(myRequestQuery(params.requestId!)).catch(ignoreError) // GET /donation-requests/:id
   return null
 }

@@ -1,0 +1,15 @@
+// Same rule as the server's normalizeVietnamPhone (server/src/utils/phone.ts): spaces, dots,
+// dashes and brackets are ignored, then 0, 84 or +84 and 9 digits that do not start with 0.
+
+/** "0912 345 678", "84912345678" or "+84912345678" -> "+84912345678"; otherwise undefined. */
+export const normalizeVietnamPhone = (value: string): string | undefined => {
+  const compact = value.replace(/[\s.\-()]/g, '')
+  const match = /^(?:\+84|84|0)([1-9]\d{8})$/.exec(compact)
+  return match ? `+84${match[1]}` : undefined
+}
+
+/** "+84 912 345 678" -> "0912345678", the form the server stores; other text unchanged. */
+export const toDomesticPhone = (value: string): string => {
+  const normalized = normalizeVietnamPhone(value)
+  return normalized ? `0${normalized.slice(3)}` : value
+}

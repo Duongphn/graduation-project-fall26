@@ -25,8 +25,9 @@ import { useOrganizations } from '../hooks'
 import { organizationFiltersSchema } from '../schemas'
 import type { Organization } from '../types'
 
-// The form is closed, creating, or editing one organization.
-type FormState = { open: false } | { open: true; organizationId?: string }
+// The form is open or closed, for a new organization or for one being edited. The organization
+// stays set while the modal closes so its closing animation still shows the same form.
+type FormState = { open: boolean; organizationId?: string }
 
 // /admin/organizations: charity organizations that can receive donated toys (FE-02, UC34).
 export function OrganizationsPage() {
@@ -173,13 +174,13 @@ export function OrganizationsPage() {
         }}
       />
 
-      {form.open && (
-        <OrganizationFormModal
-          open
-          organizationId={form.organizationId}
-          onClose={() => setForm({ open: false })}
-        />
-      )}
+      {/* Always mounted: antd gives the focus back to the button that opened the modal only when
+          the modal itself closes (DEF-ST-80); the form inside is still unmounted on close. */}
+      <OrganizationFormModal
+        open={form.open}
+        organizationId={form.organizationId}
+        onClose={() => setForm((current) => ({ ...current, open: false }))}
+      />
     </>
   )
 }

@@ -19,7 +19,8 @@ import { formatVnd } from '../features/toy-listings/format-vnd'
 import { AccountLayout } from '../layouts/account/account-layout'
 import { PATHS, toyDetailPath } from '../routes/paths'
 import { ApiError, getErrorMessage } from '../services/api-error'
-import { getStoredUser } from '../services/token-storage'
+import { getCurrentUserId } from '../services/current-role'
+import { responsiveImage } from '../utils/cloudinary-image'
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -135,7 +136,7 @@ export function PurchaseOrderDetailPage() {
   const { orderId = '' } = useParams()
   const detail = useQuery(purchaseDetailQuery(orderId))
   const order = detail.data
-  const userId = getStoredUser()?.id
+  const userId = getCurrentUserId()
   const role: PurchaseRole | undefined = order ? (order.sellerId === userId ? 'seller' : 'buyer') : undefined
 
   useEffect(() => {
@@ -223,7 +224,7 @@ export function PurchaseOrderDetailPage() {
               <Card title="Món đồ chơi">
                 <Link to={toyDetailPath(order.toyId)} className="group flex items-center gap-3">
                   <span className="size-16 shrink-0 overflow-hidden rounded-xl bg-tf-surface">
-                    {order.itemDetails.image && <img src={order.itemDetails.image} alt="" className="size-full object-cover" />}
+                    {order.itemDetails.image && <img {...responsiveImage(order.itemDetails.image, 160)} alt="" className="size-full object-cover" />}
                   </span>
                   <span className="min-w-0">
                     <span className="block font-semibold text-tf-ink group-hover:text-tf-primary">{order.itemDetails.title}</span>
@@ -247,7 +248,7 @@ export function PurchaseOrderDetailPage() {
                       {order.shippingInfo.photos.map((photo, index) => (
                         <li key={photo.url}>
                           <a href={photo.url} target="_blank" rel="noreferrer" className="block size-20 overflow-hidden rounded-lg border border-tf-surface">
-                            <img src={photo.url} alt={`Ảnh đóng gói ${index + 1}`} className="size-full object-cover" />
+                            <img {...responsiveImage(photo.url, 240)} alt={`Ảnh đóng gói ${index + 1}`} className="size-full object-cover" />
                           </a>
                         </li>
                       ))}

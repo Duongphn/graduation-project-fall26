@@ -369,6 +369,8 @@ describe('handover, receipt and cancel', () => {
       .send({ photos: [photoOf(receiver)] });
     expect(done.body.data.status).toBe('completed');
     expect(await toyStatus()).toBe('hidden');
+    // MSG55 points to the receipt photos only when there are some (PR #58).
+    expect(events.find((event) => event.to === 'completed')?.hasReceiptPhotos).toBe(true);
 
     const summary = await request(app).get(`/donors/${donor}/donation-summary`);
     expect(summary.body.data).toEqual({ userId: donor, completedDonations: 1 });
@@ -418,6 +420,11 @@ describe('handover, receipt and cancel', () => {
     expect(done.body.data.receipt.receivedAt).toBe(
       new Date(`${today}T00:00:00+07:00`).toISOString(),
     );
+    // Self-test 05/12 (DN390670DEFD): with no receipt photo the Admin, not "Hệ thống", completed it.
+    expect(done.body.data.history.at(-1)).toMatchObject({
+      toStatus: 'completed',
+      actorType: 'ADMIN',
+    });
     expect(done.body.data.handovers).toHaveLength(1);
     expect(done.body.data.donor.phone).toMatch(/\*/);
     const stored = await DonationRequest.findById(id).lean();
@@ -425,7 +432,8 @@ describe('handover, receipt and cancel', () => {
     // MSG55 carries the received date the Admin entered.
     expect(events.find((event) => event.to === 'completed')?.receivedAt).toBe(
       new Date(`${today}T00:00:00+07:00`).toISOString(),
-    );
+    );    // No receipt photo: MSG55 does not point to photos.
+    expect(events.find((event) => event.to === 'completed')?.hasReceiptPhotos).toBeUndefined();
   });
 
   // MSG54: the accepted notice names the handover deadline.

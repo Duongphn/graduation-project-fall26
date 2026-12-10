@@ -26,10 +26,14 @@ const goodSplit = (order: RentalOrderDetail) => {
   return { lateFee, ownerGets: rentalFee - platformFee + lateFee, renterRefund: depositAmount - lateFee }
 }
 
-/** Bảng chia tiền khi quyết toán Tốt: phần của chủ đồ và phần cọc hoàn cho người thuê */
+/**
+ * Bảng chia tiền khi quyết toán Tốt: phần của chủ đồ và phần cọc hoàn cho người thuê.
+ * Server không gửi phí nền tảng cho người thuê (rental-order.mapper), nên người thuê chỉ thấy phần cọc của mình.
+ */
 function GoodSplit({ order, isOwner }: { order: RentalOrderDetail; isOwner: boolean }) {
-  const { lateFee, ownerGets, renterRefund } = goodSplit(order)
   const { rentalFee, platformFee, platformFeeRate } = order.pricing
+  if (!isOwner && !Number.isFinite(platformFee)) return <RenterGoodSplit order={order} />
+  const { lateFee, ownerGets, renterRefund } = goodSplit(order)
   return (
     <dl className="rental-money rental-settle__split">
       <div>
@@ -52,6 +56,29 @@ function GoodSplit({ order, isOwner }: { order: RentalOrderDetail; isOwner: bool
       </div>
       <div className="rental-settle__refund">
         <dt>{isOwner ? 'Hoàn cọc cho người thuê' : 'Cọc hoàn lại cho bạn'}</dt>
+        <dd>{formatVnd(renterRefund)}</dd>
+      </div>
+    </dl>
+  )
+}
+
+/** Phần của người thuê khi quyết toán Tốt: tiền cọc, phí trả trễ trừ từ cọc và cọc được hoàn */
+function RenterGoodSplit({ order }: { order: RentalOrderDetail }) {
+  const { lateFee, renterRefund } = goodSplit(order)
+  return (
+    <dl className="rental-money rental-settle__split">
+      <div>
+        <dt>Tiền cọc</dt>
+        <dd>{formatVnd(order.pricing.depositAmount)}</dd>
+      </div>
+      {lateFee > 0 && (
+        <div>
+          <dt>Phí trả trễ (trừ từ cọc)</dt>
+          <dd>−{formatVnd(lateFee)}</dd>
+        </div>
+      )}
+      <div className="rental-settle__refund">
+        <dt>Cọc hoàn lại cho bạn</dt>
         <dd>{formatVnd(renterRefund)}</dd>
       </div>
     </dl>

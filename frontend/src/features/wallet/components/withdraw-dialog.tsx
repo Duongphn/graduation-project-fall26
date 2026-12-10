@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 
 import { ApiError } from '../../../services/api-error'
 import { usePublicSettings } from '../../system-settings/hooks'
-import { formatVnd, vndInputFormatter, vndInputParser } from '../../toy-listings/format-vnd'
+import { formatVnd, parseVndAmountInput, vndInputFormatter } from '../../toy-listings/format-vnd'
 import { DEFAULT_WITHDRAWAL_LIMITS, walletApi, type WithdrawalRequest } from '../wallet-api'
 import { walletKeys } from '../wallet-queries'
 import {
@@ -74,6 +74,9 @@ export function WithdrawDialog({ availableBalance, onClose, onCreated }: Withdra
     accountHolderName: '',
   })
   const [errors, setErrors] = useState<WithdrawalFieldErrors>({})
+  // Chữ đang gõ trong ô số tiền: sai dạng (1e5, -50000, 100,000…) thì giữ nguyên và báo ngay (như ô nạp tiền)
+  const [amountText, setAmountText] = useState('')
+  const amountFormatError = parseVndAmountInput(amountText).formatError
   // Hạn mức Admin đang đặt (UC30); chưa tải được thì dùng mặc định, server vẫn kiểm tra lại
   const limits = usePublicSettings().data?.withdrawal ?? DEFAULT_WITHDRAWAL_LIMITS
 
@@ -113,6 +116,7 @@ export function WithdrawDialog({ availableBalance, onClose, onCreated }: Withdra
   const goToConfirm = (event: FormEvent) => {
     event.preventDefault()
     const found = validateWithdrawalForm(values, availableBalance, limits)
+    if (amountFormatError) found.amount = amountFormatError
     setErrors(found)
     if (Object.keys(found).length === 0) {
       withdraw.reset()
@@ -158,10 +162,13 @@ export function WithdrawDialog({ availableBalance, onClose, onCreated }: Withdra
                 id={ids.amount}
                 inputMode="numeric"
                 autoComplete="off"
-                value={vndInputFormatter(values.amount)}
+                value={amountText}
                 onChange={(event) => {
-                  const amount = vndInputParser(event.target.value)
-                  set('amount', amount === 0 ? undefined : amount)
+                  const raw = event.target.value
+                  const { amount, formatError } = parseVndAmountInput(raw)
+                  setAmountText(formatError || amount === undefined ? raw : vndInputFormatter(amount))
+                  set('amount', formatError || !amount ? undefined : amount)
+                  if (formatError) setErrors((current) => ({ ...current, amount: formatError }))
                 }}
                 aria-invalid={Boolean(errors.amount)}
                 aria-describedby={`${ids.amount}-help`}
@@ -170,7 +177,11 @@ export function WithdrawDialog({ availableBalance, onClose, onCreated }: Withdra
               />
               <button
                 type="button"
-                onClick={() => set('amount', maxWithdrawableAmount(availableBalance, limits))}
+                onClick={() => {
+                  const amount = maxWithdrawableAmount(availableBalance, limits)
+                  setAmountText(vndInputFormatter(amount))
+                  set('amount', amount)
+                }}
                 disabled={tooLow}
                 className="mt-1 h-11 shrink-0 rounded-lg border border-tf-surface px-3 text-sm font-semibold text-tf-primary hover:border-tf-primary disabled:opacity-50"
               >

@@ -108,6 +108,9 @@ export const buildEvent = (
     : {}),
   ...(to === 'completed' && (record.receivedAt ?? record.completedAt)
     ? { receivedAt: (record.receivedAt ?? record.completedAt)!.toISOString() }
+    : {}),  ...(to === 'completed' &&
+  record.handovers?.some((item) => item.step === 'RECEIVER_RECEIVED' && item.photos.length > 0)
+    ? { hasReceiptPhotos: true }
     : {}),
 });
 

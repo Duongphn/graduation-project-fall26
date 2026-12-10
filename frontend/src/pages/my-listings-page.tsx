@@ -62,7 +62,7 @@ export function MyListingsPage() {
         <div className="listings-header__text">
           <h1 className="listings-header__title">Tin đăng của tôi</h1>
           <p className="listings-header__lead">
-            Quản lý toàn bộ đồ chơi bạn đang cho thuê hoặc bán lại trên ToyFlow và theo dõi trạng thái kiểm duyệt của từng tin.
+            Đồ chơi bạn đang cho thuê, bán lại hoặc tặng trên ToyFlow. Tin mới đăng sẽ hiện lên sàn sau khi ToyFlow xem qua.
           </p>
         </div>
         <Link to={PATHS.newListing} className="tf-btn tf-btn--primary tf-btn--inline">

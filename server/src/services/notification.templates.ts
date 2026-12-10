@@ -217,7 +217,12 @@ const donationTexts = (
   receiver: string,
   code: string,
   from: DonationStatus | undefined,
-  dates: { organization?: string | undefined; handoverDue?: string; receivedOn?: string } = {},
+  dates: {
+    organization?: string | undefined;
+    handoverDue?: string;
+    receivedOn?: string;
+    receiptPhotos?: boolean;
+  } = {},
 ): DonationText => {
   const forDonor = party === 'DONOR';
   switch (status) {
@@ -264,22 +269,24 @@ const donationTexts = (
         summary: `Người quyên góp đã gửi đồ chơi "${toy}"${receiver}.`,
         // GB-59: for an organization, the Admin records its confirmation.
         nextStep: dates.organization
-          ? 'Khi tổ chức báo đã nhận, vui lòng ghi nhận xác nhận và ảnh nhận hàng trên ToyFlow.'
+          ? 'Khi tổ chức báo đã nhận, vui lòng ghi nhận người xác nhận, kênh và ngày nhận trên ToyFlow.'
           : 'Khi nhận được đồ chơi, vui lòng xác nhận đã nhận trên ToyFlow.',
         actionLabel: VIEW_REQUEST,
       };
     case 'received':
     case 'completed':
       // MSG55 (R03 V.2): "{organization} received "{toy_name}" on {date}. Thank you for your
-      // donation." GB-61: the receipt photos are on the donation detail the notification opens.
+      // donation." GB-61: the receipt photos (optional since PR #58) are on the donation detail the
+      // notification opens; the text points to them only when there are some.
       return forDonor
         ? {
             title: `Cảm ơn bạn đã quyên góp "${name}"`,
             summary: dates.receivedOn
               ? `${dates.organization ?? 'Bên nhận'} đã nhận đồ chơi "${toy}" ngày ${dates.receivedOn}.`
               : `Đồ chơi "${toy}" bạn quyên góp đã được trao${receiver} thành công.`,
-            nextStep:
-              'ToyFlow chân thành cảm ơn tấm lòng của bạn. Xem ảnh nhận hàng trong chi tiết quyên góp.',
+            nextStep: dates.receiptPhotos
+              ? 'ToyFlow chân thành cảm ơn tấm lòng của bạn. Xem ảnh nhận hàng trong chi tiết quyên góp.'
+              : 'ToyFlow chân thành cảm ơn tấm lòng của bạn. Xem chi tiết quyên góp trên ToyFlow.',
             actionLabel: 'Xem chi tiết quyên góp',
           }
         : {
@@ -335,7 +342,12 @@ const donorSentTexts = (
   receiver: string,
   code: string,
   from: DonationStatus | undefined,
-  dates: { organization?: string | undefined; handoverDue?: string; receivedOn?: string },
+  dates: {
+    organization?: string | undefined;
+    handoverDue?: string;
+    receivedOn?: string;
+    receiptPhotos?: boolean;
+  },
   reason: string | undefined,
 ): DonationText | undefined => {
   const forDonor = party === 'DONOR';
@@ -422,6 +434,7 @@ export const renderDonationStatusChanged = (
       organization,
       ...(event.handoverDueAt ? { handoverDue: formatVietnamDate(event.handoverDueAt) } : {}),
       ...(event.receivedAt ? { receivedOn: formatVietnamDate(event.receivedAt) } : {}),
+      ...(event.hasReceiptPhotos ? { receiptPhotos: true } : {}),
     },
   ] as const;
   // A request the Donor sent to an organization (UC33): the Donor created it.

@@ -11,6 +11,7 @@ import { formatVnd } from '../features/toy-listings/format-vnd'
 import { AccountLayout } from '../layouts/account/account-layout'
 import { PATHS, purchaseOrderPath } from '../routes/paths'
 import { getErrorMessage } from '../services/api-error'
+import { responsiveImage } from '../utils/cloudinary-image'
 
 const TABS: Array<{ role: PurchaseRole; label: string; to: string }> = [
   { role: 'buyer', label: 'Đơn mua', to: PATHS.purchases },
@@ -53,7 +54,7 @@ export function PurchaseOrdersPage({ role }: { role: PurchaseRole }) {
             end
             role="tab"
             aria-selected={tab.role === role}
-            className={`inline-flex h-9 items-center rounded-full border px-4 text-sm font-semibold transition-colors ${
+            className={`inline-flex h-11 items-center rounded-full border px-4 text-sm font-semibold transition-colors ${
               tab.role === role
                 ? 'border-tf-primary bg-tf-primary text-white'
                 : 'border-tf-surface bg-white text-tf-ink-muted hover:border-tf-primary hover:text-tf-primary'
@@ -105,7 +106,7 @@ export function PurchaseOrdersPage({ role }: { role: PurchaseRole }) {
                     className="flex items-center gap-3 rounded-xl border border-tf-surface bg-white p-3 transition-colors hover:border-tf-primary sm:p-4"
                   >
                     <span className="size-16 shrink-0 overflow-hidden rounded-lg bg-tf-surface">
-                      {order.itemDetails.image && <img src={order.itemDetails.image} alt="" className="size-full object-cover" />}
+                      {order.itemDetails.image && <img {...responsiveImage(order.itemDetails.image, 160)} alt="" className="size-full object-cover" />}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold text-tf-ink">{order.itemDetails.title}</span>
@@ -135,7 +136,7 @@ export function PurchaseOrdersPage({ role }: { role: PurchaseRole }) {
               type="button"
               onClick={() => goTo(page - 1)}
               disabled={!pagination.hasPrevPage}
-              className="inline-flex h-9 items-center gap-1 rounded-full border border-tf-surface bg-white px-3 font-semibold text-tf-ink disabled:opacity-40"
+              className="inline-flex h-11 items-center gap-1 rounded-full border border-tf-surface bg-white px-3 font-semibold text-tf-ink disabled:opacity-40"
             >
               <ChevronLeft className="size-4" aria-hidden /> Trước
             </button>
@@ -146,7 +147,7 @@ export function PurchaseOrdersPage({ role }: { role: PurchaseRole }) {
               type="button"
               onClick={() => goTo(page + 1)}
               disabled={!pagination.hasNextPage}
-              className="inline-flex h-9 items-center gap-1 rounded-full border border-tf-surface bg-white px-3 font-semibold text-tf-ink disabled:opacity-40"
+              className="inline-flex h-11 items-center gap-1 rounded-full border border-tf-surface bg-white px-3 font-semibold text-tf-ink disabled:opacity-40"
             >
               Sau <ChevronRight className="size-4" aria-hidden />
             </button>

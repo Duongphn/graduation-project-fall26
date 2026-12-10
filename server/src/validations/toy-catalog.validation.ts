@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 import mongoose from 'mongoose';
 import { AppError } from '../utils/app-error.js';
+import { parseDateOnly } from '../services/rental-time.js';
 import type { ToySearchQuery } from '../interfaces/toy-catalog.ports.js';
 import type {
   CatalogListingType,
@@ -246,15 +247,14 @@ export function validateAvailabilityQuery(raw: unknown): { from: Date; toInclusi
     );
   }
 
-  const [fromY, fromM, fromD] = query.from.split('-').map(Number) as [number, number, number];
-  const [toY, toM, toD] = query.to.split('-').map(Number) as [number, number, number];
-
-  const fromDate = new Date(Date.UTC(fromY, fromM - 1, fromD, 0, 0, 0, 0));
-  const toInclusive = new Date(Date.UTC(toY, toM - 1, toD, 23, 59, 59, 999));
-
-  if (Number.isNaN(fromDate.getTime()) || Number.isNaN(toInclusive.getTime())) {
+  // parseDateOnly rejects impossible calendar dates (e.g. 2027-02-30) instead of letting
+  // Date.UTC roll them over into the next month.
+  const fromDate = parseDateOnly(query.from);
+  const toDate = parseDateOnly(query.to);
+  if (!fromDate || !toDate) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Invalid date value provided.');
   }
+  const toInclusive = new Date(toDate.getTime() + 86_400_000 - 1);
 
   const now = new Date();
   const todayUtc = new Date(

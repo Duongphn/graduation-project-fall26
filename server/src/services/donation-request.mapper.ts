@@ -206,12 +206,18 @@ const historyOf = (record: DonationRecord, relations: Relations) => {
     },
   ];
   let last = 'pending';
-  const push = (toStatus: string, at: Date | undefined, actorId: unknown, reason?: string) => {
+  const push = (
+    toStatus: string,
+    at: Date | undefined,
+    actorId: unknown,
+    reason?: string,
+    unknownActorType = 'SYSTEM',
+  ) => {
     if (!at) return;
     rows.push({
       fromStatus: last,
       toStatus,
-      actorType: actorId ? actorTypeOf(actorId) : 'SYSTEM',
+      actorType: actorId ? actorTypeOf(actorId) : unknownActorType,
       actorId: actorId ? String(actorId) : null,
       reason: reason ?? null,
       at: iso(at)!,
@@ -230,7 +236,9 @@ const historyOf = (record: DonationRecord, relations: Relations) => {
   const sent = record.handovers?.find((handover) => handover.step === 'DONOR_SENT');
   if (sent) push('shipping', sent.at, sent.by, sent.note);
   const received = record.handovers?.find((handover) => handover.step === 'RECEIVER_RECEIVED');
-  if (record.completedAt) push('completed', record.completedAt, received?.by);
+  // No receipt handover: only an Admin confirms without photos (GB-20 makes the receiving user
+  // send them), e.g. for an organization. The audit log keeps which Admin; it is not "Hệ thống".
+  if (record.completedAt) push('completed', record.completedAt, received?.by, undefined, 'ADMIN');
   if (record.cancellation) {
     rows.push({
       fromStatus: last,

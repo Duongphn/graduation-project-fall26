@@ -129,9 +129,9 @@ export class ToyCatalogService {
     from: Date,
     to: Date,
   ): Promise<{ periods: OccupiedRentalPeriod[] }> {
-    // Verify listing is active and available
+    // Verify listing is active and available (a sold toy has no calendar)
     const detail = await this.readPort.findActiveDetail(toyId);
-    if (!detail) {
+    if (!detail || detail.sold) {
       throw new AppError(404, 'NOT_FOUND', 'Toy listing not found or not active.');
     }
 

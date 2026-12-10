@@ -211,7 +211,7 @@
     font-weight: 600;
   }
 
-  /* Mục chưa có backend: vẫn thấy để biết sắp có, nhưng không bấm được (giống .app-sidebar__item.is-unavailable) */
+  /* Mục chưa có backend: vẫn thấy để biết sắp có, nhưng không bấm được */
   .pl-nav__link.is-unavailable,
   .pl-icon-btn.is-unavailable {
     cursor: not-allowed;

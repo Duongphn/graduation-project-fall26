@@ -1,13 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { DatePicker, Input, InputNumber, Radio } from 'antd'
 import type { Dayjs } from 'dayjs'
-import { useCallback, useRef } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { FormField, FormModal } from '../../../components/common'
 import { ApiError } from '../../../services/api-error'
 import { dayjs, inVietnam, VN_TIME_ZONE } from '../../../utils/dayjs'
 import { useCreateVoucher, useUpdateVoucher, type Voucher, type VoucherInput } from '../voucher-api'
-import { voucherFormSchema, type VoucherFormValues } from '../voucher-schema'
+import { createVoucherFormSchema, type VoucherFormValues } from '../voucher-schema'
 
 interface VoucherFormModalProps {
   open: boolean
@@ -42,8 +42,10 @@ const parseVnd = (value: string | undefined) => Number((value ?? '').replace(/\D
  */
 export function VoucherFormModal({ open, voucher, onClose }: VoucherFormModalProps) {
   const editing = Boolean(voucher)
+  // Voucher đã hết hạn vẫn sửa được ô khác; voucher mới hoặc đang chạy không được có ngày kết thúc đã qua
+  const schema = useMemo(() => createVoucherFormSchema({ storedValidTo: voucher?.validTo }), [voucher])
   const { control, handleSubmit, setError } = useForm<VoucherFormValues>({
-    resolver: zodResolver(voucherFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: toFormValues(voucher),
   })
   const discountType = useWatch({ control, name: 'discountType' })
@@ -52,6 +54,10 @@ export function VoucherFormModal({ open, voucher, onClose }: VoucherFormModalPro
     (error: unknown) => {
       if (error instanceof ApiError && error.code === 'VOUCHER_CODE_TAKEN') {
         setError('code', { message: error.message })
+        return true
+      }
+      if (error instanceof ApiError && (error.code === 'VOUCHER_PERIOD_ENDED' || error.code === 'VALIDATION_ERROR') && /kết thúc/.test(error.message)) {
+        setError('period', { message: error.message })
         return true
       }
       if (error instanceof ApiError && error.code === 'INVALID_QUANTITY') {

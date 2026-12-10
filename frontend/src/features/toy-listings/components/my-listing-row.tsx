@@ -9,6 +9,7 @@ import { deleteToyListing, getListingErrorMessage, hideToyListing, showToyListin
 import { MY_LISTINGS_ROOT_KEY, myListingQuery } from '../toy-listing-queries'
 import type { DonationToyState } from '../../donations/donor-queries'
 import { SendToOrganizationModal } from '../../donations/components/send-to-organization-modal'
+import { responsiveImage } from '../../../utils/cloudinary-image'
 
 interface MyListingRowProps {
   listing: ToyListing
@@ -58,7 +59,7 @@ export function MyListingRow({ listing, categoryName, donationState }: MyListing
     <article className={`listing-row ${isBusy ? 'is-busy' : ''}`}>
       <div className="listing-row__media">
         {listing.images[0] ? (
-          <img src={listing.images[0].url} alt="" className="listing-row__image" loading="lazy" />
+          <img {...responsiveImage(listing.images[0].url, 160)} alt="" className="listing-row__image" loading="lazy" />
         ) : (
           <span className="listing-row__placeholder">
             <ImageOff aria-hidden />
