@@ -94,6 +94,9 @@ export const ADVISOR_FAQ: readonly FaqEntry[] = [
       'mat phi',
       'tinh tien',
       'tien thue tinh',
+      'tien thue',
+      'ngay thue',
+      'tu ngay',
       'hoa hong',
     ],
     answer:
@@ -112,6 +115,7 @@ export const ADVISOR_FAQ: readonly FaqEntry[] = [
       'doi y',
       'chua xac nhan',
       'chua dong y',
+      'khong phan hoi',
       'don bi tu choi',
       'yeu cau bi tu choi',
       'tu choi don',
@@ -225,6 +229,8 @@ export const ADVISOR_FAQ: readonly FaqEntry[] = [
       'mua online',
       'mua truc tuyen',
       'mua mon nay',
+      'mua lai',
+      'tinh trang san pham',
     ],
     answer:
       'Mở tin "Mua lại" và bấm "Mua món này": chọn cách nhận hàng, xem phí giao (nếu có) rồi thanh toán bằng ví ToyFlow. Tiền được ToyFlow giữ ký quỹ, chỉ chuyển cho người bán sau khi bạn xác nhận đã nhận hàng; người bán không gửi hàng trong thời hạn thì đơn tự huỷ và tiền hoàn về ví. Theo dõi đơn trong mục Đơn mua bán.',
