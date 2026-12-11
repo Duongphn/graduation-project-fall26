@@ -35,7 +35,7 @@ describe('GeminiAdvisorClient', () => {
 
     const result = await client.generateJson(REQUEST);
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       text: '{"isToyRelated":true}',
       usage: { input: 420, output: 35, thoughts: 60 },
     });
@@ -50,6 +50,38 @@ describe('GeminiAdvisorClient', () => {
         maxOutputTokens: 300,
       },
     });
+  });
+
+  // TC-074: text rỗng phải kèm lý do để service báo rõ và thử lại với suy nghĩ MINIMAL.
+  it('returns finishReason and blockReason, and uses MINIMAL thinking on request', async () => {
+    const seen: GenerateContentParameters[] = [];
+    const models: GeminiModels = {
+      generateContent: async (params) => {
+        seen.push(params);
+        return {
+          text: undefined,
+          candidates: [{ finishReason: 'MAX_TOKENS' }],
+          promptFeedback: { blockReason: 'OTHER' },
+          usageMetadata: { promptTokenCount: 400, thoughtsTokenCount: 800 },
+        };
+      },
+    };
+    const client = new GeminiAdvisorClient({
+      apiKey: '',
+      modelName: 'gemini-x',
+      timeoutMs: null,
+      models,
+    });
+
+    const result = await client.generateJson({ ...REQUEST, thinking: 'minimal' });
+
+    expect(result).toEqual({
+      text: '',
+      usage: { input: 400, output: 0, thoughts: 800 },
+      finishReason: 'MAX_TOKENS',
+      blockReason: 'OTHER',
+    });
+    expect(seen[0]?.config?.thinkingConfig).toEqual({ thinkingLevel: 'MINIMAL' });
   });
 
   it('gives up and aborts the request after the timeout', async () => {

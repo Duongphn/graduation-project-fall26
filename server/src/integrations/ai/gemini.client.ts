@@ -9,6 +9,8 @@ import type { RequestLimiter } from './request-limiter.js';
 
 interface GeminiResponseLike {
   text?: string | undefined;
+  candidates?: Array<{ finishReason?: string | undefined }> | undefined;
+  promptFeedback?: { blockReason?: string | undefined } | undefined;
   usageMetadata?:
     | {
         promptTokenCount?: number | undefined;
@@ -33,7 +35,10 @@ export interface GeminiClientOptions {
   models?: GeminiModels;
 }
 
-/** Bọc SDK @google/genai: JSON theo schema, suy nghĩ mức LOW, timeout tuỳ chọn, đọc usageMetadata. */
+/**
+ * Bọc SDK @google/genai: JSON theo schema, suy nghĩ mức LOW (MINIMAL khi service yêu cầu), timeout
+ * tuỳ chọn, đọc usageMetadata, finishReason và promptFeedback.blockReason.
+ */
 export class GeminiAdvisorClient implements AdvisorLlm {
   private models: GeminiModels | null;
 
@@ -61,7 +66,9 @@ export class GeminiAdvisorClient implements AdvisorLlm {
         responseMimeType: 'application/json',
         responseJsonSchema: request.responseJsonSchema,
         // Tối ưu token (mục 8.5, 8.6): suy nghĩ mức thấp, trần tổng token đầu ra.
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        thinkingConfig: {
+          thinkingLevel: request.thinking === 'minimal' ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW,
+        },
         maxOutputTokens: request.maxOutputTokens,
         abortSignal: controller.signal,
       },
@@ -87,6 +94,9 @@ export class GeminiAdvisorClient implements AdvisorLlm {
           output: usage?.candidatesTokenCount ?? 0,
           thoughts: usage?.thoughtsTokenCount ?? 0,
         },
+        // Service đọc 2 trường này để báo rõ vì sao text rỗng hoặc JSON bị cắt.
+        finishReason: response.candidates?.[0]?.finishReason,
+        blockReason: response.promptFeedback?.blockReason,
       };
     } finally {
       clearTimeout(timer);

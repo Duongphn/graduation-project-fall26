@@ -18,12 +18,18 @@ export interface LlmJsonRequest {
   responseJsonSchema: Record<string, unknown>;
   /** Trần cho TỔNG token suy nghĩ + token trả lời (mục 8.6). */
   maxOutputTokens: number;
+  /** Mức suy nghĩ; mặc định 'low'. 'minimal' dùng khi thử lại sau phản hồi rỗng hoặc bị cắt. */
+  thinking?: 'low' | 'minimal';
 }
 
 export interface LlmJsonResult {
   /** Văn bản JSON thô; service tự parse và kiểm tra lại. */
   text: string;
   usage: LlmUsage;
+  /** Lý do dừng của Gemini (STOP, MAX_TOKENS, SAFETY...), nếu có. */
+  finishReason?: string | undefined;
+  /** Gemini chặn câu hỏi ngay từ đầu (promptFeedback.blockReason), nếu có. */
+  blockReason?: string | undefined;
 }
 
 /** Mô hình ngôn ngữ trả JSON theo schema: Gemini ở production, bản giả trong test. */
