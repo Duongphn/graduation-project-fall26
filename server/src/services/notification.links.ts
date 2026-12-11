@@ -14,6 +14,8 @@ export const notificationLinks = {
   myRental: (orderId: string) => `/rentals/mine/${orderId}`,
   /** A booking request seen by the Owner. */
   rentalRequest: (orderId: string) => `/rentals/requests/${orderId}`,
+  /** A purchase order, seen by its Buyer or Seller (UC12–13, UC24). */
+  purchaseOrder: (orderId: string) => `/purchases/${orderId}`,
   /** A dispute case seen by the Admin (UC19). */
   adminDispute: (disputeId: string) => `/admin/disputes/${disputeId}`,
 } as const;

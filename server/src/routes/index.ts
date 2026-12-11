@@ -18,6 +18,7 @@ import './review.openapi.js';
 import { adminIdentityReviewRouter } from './identity-review.routes.js';
 import { notificationsRouter } from './notification.routes.js';
 import {
+  createPurchaseReviewRouter,
   createRentalReviewRouter,
   createToyReviewsRouter,
   createUserReviewsRouter,
@@ -80,6 +81,7 @@ export function createApiRouter(container: Container): Router {
     '/rentals',
     createRentalOrderRouter(container.rentalOrderService, container.rentalDamageAssessmentService),
   );
+  router.use('/purchase-orders', createPurchaseReviewRouter(container.reviewService));
   router.use('/purchase-orders', createPurchaseOrderRouter(container.purchaseOrderService));
 
   // Admin back office and charity donations (each router checks requireActor / requireAdmin).

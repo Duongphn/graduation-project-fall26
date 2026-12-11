@@ -14,7 +14,8 @@ import {
   formatAddress,
 } from '../features/purchases/purchase-display'
 import { purchaseDetailQuery } from '../features/purchases/purchase-queries'
-import { formatDateTime } from '../features/rentals/rental-display'
+import { formatDateTime, useNow } from '../features/rentals/rental-display'
+import { PurchaseReviewPanel } from '../features/reviews/components/purchase-review-panel'
 import { formatVnd } from '../features/toy-listings/format-vnd'
 import { AccountLayout } from '../layouts/account/account-layout'
 import { PATHS, toyDetailPath } from '../routes/paths'
@@ -130,7 +131,8 @@ function WaitingNote({ order, role }: { order: PurchaseOrder; role: PurchaseRole
 
 /**
  * Chi tiết một đơn mua bán (UC12–13). Người bán thấy form gửi hàng khi đơn PAID; người mua thấy nút
- * "Đã nhận & hài lòng" khi đơn SHIPPING. Server vẫn kiểm tra quyền và trạng thái ở mỗi thao tác.
+ * "Đã nhận & hài lòng" khi đơn SHIPPING. Khi đơn COMPLETED, người mua đánh giá người bán và món đồ (UC24),
+ * người bán xem đánh giá nhận được. Server vẫn kiểm tra quyền và trạng thái ở mỗi thao tác.
  */
 export function PurchaseOrderDetailPage() {
   const { orderId = '' } = useParams()
@@ -138,6 +140,7 @@ export function PurchaseOrderDetailPage() {
   const order = detail.data
   const userId = getCurrentUserId()
   const role: PurchaseRole | undefined = order ? (order.sellerId === userId ? 'seller' : 'buyer') : undefined
+  const now = useNow()
 
   useEffect(() => {
     document.title = order ? `Đơn ${order.code} | ToyFlow` : 'Đơn mua bán | ToyFlow'
@@ -219,6 +222,10 @@ export function PurchaseOrderDetailPage() {
                 <div className="rounded-2xl border border-tf-primary/30 bg-white p-5">
                   <ReceiveOrderPanel order={order} />
                 </div>
+              )}
+
+              {order.status === 'COMPLETED' && (
+                <PurchaseReviewPanel order={order} isBuyer={role === 'buyer'} now={now} />
               )}
 
               <Card title="Món đồ chơi">

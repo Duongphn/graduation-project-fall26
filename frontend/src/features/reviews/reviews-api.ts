@@ -14,12 +14,21 @@ export function useReviewWindowDays(): number {
 }
 
 /**
- * Đánh giá sau đơn thuê (UC24) — server/docs/api/reviews.md
- * POST/GET /rentals/:id/reviews, GET /toys/:id/reviews, GET /users/:id/reviews
+ * Đánh giá sau đơn thuê và đơn mua (UC24) — server/docs/api/reviews.md
+ * POST/GET /rentals/:id/reviews, POST/GET /purchase-orders/:id/reviews,
+ * GET /toys/:id/reviews, GET /users/:id/reviews
  */
 
-/** RENTER_TO_OWNER: người thuê chấm chủ đồ (kèm sao đồ chơi); OWNER_TO_RENTER: chủ đồ chấm người thuê */
-export type ReviewDirection = 'RENTER_TO_OWNER' | 'OWNER_TO_RENTER'
+/**
+ * RENTER_TO_OWNER: người thuê chấm chủ đồ (kèm sao đồ chơi); OWNER_TO_RENTER: chủ đồ chấm người thuê;
+ * BUYER_TO_SELLER: người mua chấm người bán (kèm sao đồ chơi). Người bán không chấm người mua.
+ */
+export type ReviewDirection = 'RENTER_TO_OWNER' | 'OWNER_TO_RENTER' | 'BUYER_TO_SELLER'
+
+/** Loại đơn được đánh giá: quyết định đường dẫn API */
+export type ReviewOrderKind = 'rental' | 'purchase'
+
+const ORDER_BASE: Record<ReviewOrderKind, string> = { rental: '/rentals', purchase: '/purchase-orders' }
 
 export interface Review {
   id: string
@@ -73,20 +82,20 @@ export const RATING_WORDS: Record<number, string> = {
   5: 'Tuyệt vời',
 }
 
-export type ReceivedRole = 'owner' | 'renter'
+export type ReceivedRole = 'owner' | 'renter' | 'seller'
 
 export const reviewKeys = {
   all: ['reviews'] as const,
-  order: (orderId: string) => ['reviews', 'order', orderId] as const,
+  order: (orderId: string, kind: ReviewOrderKind = 'rental') => ['reviews', 'order', kind, orderId] as const,
   toy: (toyId: string, page: number) => ['reviews', 'toy', toyId, page] as const,
   user: (userId: string, role: ReceivedRole | undefined, page: number) =>
     ['reviews', 'user', userId, role ?? 'all', page] as const,
 }
 
-export const orderReviewsQuery = (orderId: string) =>
+export const orderReviewsQuery = (orderId: string, kind: ReviewOrderKind = 'rental') =>
   queryOptions({
-    queryKey: reviewKeys.order(orderId),
-    queryFn: () => apiGet<OrderReviews>(`/rentals/${orderId}/reviews`),
+    queryKey: reviewKeys.order(orderId, kind),
+    queryFn: () => apiGet<OrderReviews>(`${ORDER_BASE[kind]}/${orderId}/reviews`),
     staleTime: 15_000,
     retry: false,
   })
@@ -112,12 +121,14 @@ export const userReviewsQuery = (userId: string, role: ReceivedRole | undefined,
 
 /**
  * Gửi đánh giá một lần (không sửa, không xoá được). Sau đó tải lại đánh giá của đơn, danh sách đánh giá
- * và trang đồ chơi (điểm trung bình của tin thay đổi khi người thuê chấm sao đồ chơi).
+ * và trang đồ chơi (điểm trung bình của tin thay đổi khi người thuê hoặc người mua chấm sao đồ chơi).
  */
-export const useSubmitRentalReview = (orderId: string, toyId: string) =>
+export const useSubmitOrderReview = (kind: ReviewOrderKind, orderId: string, toyId: string) =>
   useApiMutation({
-    mutationFn: (input: SubmitReviewInput) => apiPost<Review>(`/rentals/${orderId}/reviews`, input),
+    mutationFn: (input: SubmitReviewInput) => apiPost<Review>(`${ORDER_BASE[kind]}/${orderId}/reviews`, input),
     successMessage: 'Đã gửi đánh giá. Cảm ơn bạn đã giúp cộng đồng ToyFlow tin cậy hơn.',
     invalidate: [reviewKeys.all, ['toy-detail', toyId], ['toy-search']],
     invalidateOnConflict: true,
   })
+
+export const useSubmitRentalReview = (orderId: string, toyId: string) => useSubmitOrderReview('rental', orderId, toyId)

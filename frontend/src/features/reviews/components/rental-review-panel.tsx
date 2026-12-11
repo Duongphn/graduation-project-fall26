@@ -11,14 +11,23 @@ import {
   RATING_WORDS,
   REVIEW_COMMENT_MAX,
   useReviewWindowDays,
-  useSubmitRentalReview,
+  useSubmitOrderReview,
   type Review,
+  type ReviewDirection,
+  type ReviewOrderKind,
 } from '../reviews-api'
 import { ReviewItem } from './review-item'
 import { StarInput, StarRating } from './star-rating'
 
 /** Cùng câu với server (CONTACT_DETAILS_NOT_ALLOWED) để người dùng thấy lỗi trước khi gửi */
 const CONTACT_MESSAGE = 'Nhận xét không được chứa số điện thoại, email hoặc liên kết.'
+
+/** Người được chấm trong mỗi chiều đánh giá */
+const REVIEWEE_LABEL: Record<ReviewDirection, string> = {
+  RENTER_TO_OWNER: 'Chủ đồ',
+  OWNER_TO_RENTER: 'Người thuê',
+  BUYER_TO_SELLER: 'Người bán',
+}
 
 interface RentalReviewPanelProps {
   order: RentalOrderDetail
@@ -67,7 +76,23 @@ export function RentalReviewPanel({ order, isRenter, now }: RentalReviewPanelPro
       </header>
 
       {canReview ? (
-        <ReviewForm orderId={order.id} toyId={order.toyId} isRenter={isRenter} counterpart={counterpart} />
+        <ReviewForm
+          kind="rental"
+          orderId={order.id}
+          toyId={order.toyId}
+          ratesToy={isRenter}
+          counterpart={counterpart}
+          userLabel={
+            isRenter
+              ? 'Chủ đồ: giao đúng hẹn, mô tả trung thực, dễ trao đổi'
+              : 'Người thuê: thanh toán, giữ gìn, trả đúng hẹn'
+          }
+          placeholder={
+            isRenter
+              ? 'VD: Đồ chơi sạch, đủ phụ kiện như ảnh. Chủ đồ giao sớm và hướng dẫn kỹ.'
+              : 'VD: Bé giữ đồ rất cẩn thận, trả đúng ngày, đóng gói gọn gàng.'
+          }
+        />
       ) : myReview ? (
         <MyReview review={myReview} />
       ) : (
@@ -94,12 +119,12 @@ export function RentalReviewPanel({ order, isRenter, now }: RentalReviewPanelPro
 }
 
 /** Đánh giá của chính mình sau khi gửi: khoá lại, vì server không cho sửa hay xoá */
-function MyReview({ review }: { review: Review }) {
+export function MyReview({ review }: { review: Review }) {
   return (
     <div className="review-panel__mine">
       <dl className="review-panel__scores">
         <div>
-          <dt>{review.direction === 'RENTER_TO_OWNER' ? 'Chủ đồ' : 'Người thuê'}</dt>
+          <dt>{REVIEWEE_LABEL[review.direction]}</dt>
           <dd>
             <StarRating value={review.userRating} size="sm" />
             <span>{RATING_WORDS[review.userRating]}</span>
@@ -124,28 +149,34 @@ function MyReview({ review }: { review: Review }) {
 }
 
 interface ReviewFormProps {
+  kind: ReviewOrderKind
   orderId: string
   toyId: string
-  isRenter: boolean
+  /** Người thuê và người mua chấm thêm đồ chơi */
+  ratesToy: boolean
   counterpart: string
+  /** Nhãn ô chấm sao người, kèm gợi ý tiêu chí */
+  userLabel: string
+  placeholder: string
 }
 
-function ReviewForm({ orderId, toyId, isRenter, counterpart }: ReviewFormProps) {
+/** Form chấm sao + nhận xét, dùng chung cho đơn thuê và đơn mua */
+export function ReviewForm({ kind, orderId, toyId, ratesToy, counterpart, userLabel, placeholder }: ReviewFormProps) {
   const { modal } = App.useApp()
   const formId = useId()
   const [userRating, setUserRating] = useState(0)
   const [toyRating, setToyRating] = useState(0)
   const [comment, setComment] = useState('')
   const [touched, setTouched] = useState(false)
-  const submit = useSubmitRentalReview(orderId, toyId)
+  const submit = useSubmitOrderReview(kind, orderId, toyId)
 
   const userError = touched && !userRating ? `Vui lòng chấm điểm ${counterpart}.` : null
-  const toyError = touched && isRenter && !toyRating ? 'Vui lòng chấm điểm đồ chơi.' : null
+  const toyError = touched && ratesToy && !toyRating ? 'Vui lòng chấm điểm đồ chơi.' : null
   const contactError = comment && hasBlockedContactDetails(comment) ? CONTACT_MESSAGE : null
 
   const onSubmit = () => {
     setTouched(true)
-    if (!userRating || (isRenter && !toyRating) || contactError) return
+    if (!userRating || (ratesToy && !toyRating) || contactError) return
     const trimmed = comment.trim()
     modal.confirm({
       title: 'Gửi đánh giá?',
@@ -156,7 +187,7 @@ function ReviewForm({ orderId, toyId, isRenter, counterpart }: ReviewFormProps) 
         submit
           .mutateAsync({
             userRating,
-            ...(isRenter ? { toyRating } : {}),
+            ...(ratesToy ? { toyRating } : {}),
             ...(trimmed ? { comment: trimmed } : {}),
           })
           .catch(() => undefined),
@@ -166,13 +197,13 @@ function ReviewForm({ orderId, toyId, isRenter, counterpart }: ReviewFormProps) 
   return (
     <div className="review-form">
       <StarInput
-        label={isRenter ? 'Chủ đồ: giao đúng hẹn, mô tả trung thực, dễ trao đổi' : 'Người thuê: thanh toán, giữ gìn, trả đúng hẹn'}
+        label={userLabel}
         value={userRating}
         onChange={setUserRating}
         disabled={submit.isPending}
         error={userError}
       />
-      {isRenter && (
+      {ratesToy && (
         <StarInput
           label="Đồ chơi: tình trạng, độ an toàn, đúng như ảnh"
           value={toyRating}
@@ -197,11 +228,7 @@ function ReviewForm({ orderId, toyId, isRenter, counterpart }: ReviewFormProps) 
           aria-invalid={Boolean(contactError)}
           aria-describedby={`${formId}-hint`}
           disabled={submit.isPending}
-          placeholder={
-            isRenter
-              ? 'VD: Đồ chơi sạch, đủ phụ kiện như ảnh. Chủ đồ giao sớm và hướng dẫn kỹ.'
-              : 'VD: Bé giữ đồ rất cẩn thận, trả đúng ngày, đóng gói gọn gàng.'
-          }
+          placeholder={placeholder}
         />
         <p id={`${formId}-hint`} className={contactError ? 'review-form__error' : 'review-form__hint'}>
           {contactError ?? 'Không ghi số điện thoại, email hay đường link. Mọi trao đổi nên diễn ra trên ToyFlow.'}
