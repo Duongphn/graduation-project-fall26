@@ -14,6 +14,7 @@ export const SORT_LABELS: Record<CatalogSort, string> = {
   newest: 'Mới đăng',
   price_asc: 'Giá thấp đến cao',
   price_desc: 'Giá cao đến thấp',
+  rating: 'Đánh giá cao nhất',
   distance: 'Gần tôi nhất',
 }
 
@@ -38,7 +39,7 @@ function readInteger(params: URLSearchParams, key: string, min: number): number 
 export function parseCatalogSearch(params: URLSearchParams): CatalogFilters {
   const q = params.get('q')?.trim() || undefined
   const rawType = params.get('type')
-  const type = rawType === 'rent' || rawType === 'sell' ? rawType : undefined
+  const type = rawType === 'rent' || rawType === 'sell' || rawType === 'donate' ? rawType : undefined
   const rawCategory = params.get('categoryId') ?? ''
   const categoryId = OBJECT_ID_REGEX.test(rawCategory) ? rawCategory : undefined
 
@@ -49,6 +50,8 @@ export function parseCatalogSearch(params: URLSearchParams): CatalogFilters {
   let minPrice = readNumber(params, 'minPrice', 0, Number.MAX_SAFE_INTEGER)
   let maxPrice = readNumber(params, 'maxPrice', 0, Number.MAX_SAFE_INTEGER)
   if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) minPrice = maxPrice = undefined
+
+  const province = params.get('province')?.trim() || undefined
 
   // Lọc khu vực cần đủ cả ba giá trị
   let lat = readNumber(params, 'lat', -90, 90)
@@ -69,6 +72,7 @@ export function parseCatalogSearch(params: URLSearchParams): CatalogFilters {
     ageMax,
     minPrice,
     maxPrice,
+    province,
     lat,
     lng,
     radiusKm,
@@ -100,6 +104,7 @@ export const CLEARED_FILTERS: Partial<CatalogFilters> = {
   categoryId: undefined,
   minPrice: undefined,
   maxPrice: undefined,
+  province: undefined,
   lat: undefined,
   lng: undefined,
   radiusKm: undefined,
@@ -111,6 +116,7 @@ export function countActiveFilters(filters: CatalogFilters): number {
   return [
     filters.categoryId,
     filters.minPrice ?? filters.maxPrice,
+    filters.province,
     filters.radiusKm,
   ].filter((value) => value !== undefined).length
 }

@@ -4,6 +4,7 @@ export const PURCHASE_STATUS_LABELS: Record<PurchaseStatus, string> = {
   PENDING: 'Chờ thanh toán',
   PAID: 'Đã thanh toán',
   SHIPPING: 'Đang giao',
+  DELIVERED: 'Đã giao',
   COMPLETED: 'Hoàn tất',
   CANCELLED: 'Đã huỷ',
   DISPUTING: 'Đang khiếu nại',
@@ -13,6 +14,7 @@ export const PURCHASE_STATUS_TONES: Record<PurchaseStatus, string> = {
   PENDING: 'bg-tf-surface text-tf-ink-muted',
   PAID: 'bg-amber-50 text-amber-800',
   SHIPPING: 'bg-sky-50 text-sky-800',
+  DELIVERED: 'bg-indigo-50 text-indigo-800',
   COMPLETED: 'bg-emerald-50 text-emerald-800',
   CANCELLED: 'bg-tf-surface text-tf-ink-muted',
   DISPUTING: 'bg-red-50 text-red-700',
@@ -26,7 +28,7 @@ export const DELIVERY_METHOD_LABELS: Record<DeliveryMethod, string> = {
 /** Việc người xem cần làm tiếp với đơn này (undefined: không có) */
 export function nextAction(order: PurchaseOrder, role: PurchaseRole): string | undefined {
   if (role === 'seller' && order.status === 'PAID') return 'Cần gửi hàng'
-  if (role === 'buyer' && order.status === 'SHIPPING') return 'Xác nhận đã nhận'
+  if (role === 'buyer' && (order.status === 'SHIPPING' || order.status === 'DELIVERED')) return 'Xác nhận đã nhận'
   return undefined
 }
 

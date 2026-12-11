@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { PackageCheck } from 'lucide-react'
-import { useId, useState } from 'react'
+import { ImagePlus, PackageCheck, X } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 
 import { getErrorMessage } from '../../../services/api-error'
+import { uploadImage, UploadTooLargeError } from '../../../services/upload'
 import { formatDateTime } from '../../rentals/rental-display'
 import { formatVnd } from '../../toy-listings/format-vnd'
 import { WalletDialog } from '../../wallet/components/wallet-dialog'
@@ -10,16 +11,80 @@ import { walletKeys } from '../../wallet/wallet-queries'
 import { purchaseApi, type PurchaseOrder } from '../purchase-api'
 import { purchaseKeys } from '../purchase-queries'
 
+const MAX_PHOTOS = 5
+const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp']
+
+interface PickedPhoto {
+  key: string
+  file: File
+  preview: string
+}
+
 /**
- * UC13 người mua: kiểm tra món đồ rồi bấm "Đã nhận & hài lòng" → POST /purchase-orders/:id/receive.
- * Server chuyển tiền ký quỹ cho người bán (tiền hàng + phí giao, trừ hoa hồng), đơn Completed, tin chuyển sang đã bán.
- * Bước này không hoàn tác được nên phải tick xác nhận và qua hộp thoại.
+ * UC14 người mua:
+ * 1) Khi đơn ở trạng thái SHIPPING, người mua có thể tải ảnh nhận hàng và xác nhận Đã giao (POST /:id/deliver).
+ * 2) Kiểm tra món đồ rồi bấm "Đã nhận & hài lòng" → POST /purchase-orders/:id/receive.
  */
 export function ReceiveOrderPanel({ order }: { order: PurchaseOrder }) {
   const queryClient = useQueryClient()
   const checkId = useId()
+  const photoInputId = useId()
+  const fileInput = useRef<HTMLInputElement>(null)
   const [checked, setChecked] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [photos, setPhotos] = useState<PickedPhoto[]>([])
+  const [photoError, setPhotoError] = useState<string>()
+
+  const photosRef = useRef(photos)
+  useEffect(() => {
+    photosRef.current = photos
+  }, [photos])
+  useEffect(() => () => photosRef.current.forEach((p) => URL.revokeObjectURL(p.preview)), [])
+
+  const pickFiles = (files: FileList | null) => {
+    if (!files) return
+    const next: PickedPhoto[] = []
+    for (const file of files) {
+      if (!ACCEPTED.includes(file.type)) {
+        setPhotoError('Chỉ nhận ảnh JPG, PNG hoặc WebP.')
+        continue
+      }
+      if (photos.length + next.length >= MAX_PHOTOS) break
+      next.push({ key: `${file.name}-${file.size}-${crypto.randomUUID()}`, file, preview: URL.createObjectURL(file) })
+    }
+    if (next.length > 0) {
+      setPhotoError(undefined)
+      setPhotos((current) => [...current, ...next])
+    }
+  }
+
+  const removePhoto = (key: string) => {
+    setPhotos((current) => {
+      const target = current.find((p) => p.key === key)
+      if (target) URL.revokeObjectURL(target.preview)
+      return current.filter((p) => p.key !== key)
+    })
+  }
+
+  const deliver = useMutation({
+    mutationFn: async () => {
+      try {
+        const uploaded = await Promise.all(photos.map((p) => uploadImage(p.file, 'TOY_PHOTO')))
+        return await purchaseApi.deliver(order.id, {
+          photos: uploaded.map((u) => ({ url: u.url, publicId: u.publicId })),
+        })
+      } catch (err) {
+        if (err instanceof UploadTooLargeError) {
+          throw new Error('Ảnh quá lớn, vui lòng chọn ảnh nhỏ hơn.', { cause: err })
+        }
+        throw err
+      }
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData(purchaseKeys.detail(order.id), updated)
+      void queryClient.invalidateQueries({ queryKey: purchaseKeys.all })
+    },
+  })
 
   const receive = useMutation({
     mutationFn: () => purchaseApi.receive(order.id),
@@ -45,6 +110,67 @@ export function ReceiveOrderPanel({ order }: { order: PurchaseOrder }) {
         <p className="-mt-2 text-sm text-amber-800">
           Nếu bạn không xác nhận hay khiếu nại, đơn tự hoàn tất lúc {formatDateTime(order.timer.dueAt)}.
         </p>
+      )}
+
+      {order.status === 'SHIPPING' && (
+        <div className="flex flex-col gap-3 rounded-xl border border-tf-surface bg-tf-surface/30 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor={photoInputId} className="text-sm font-semibold text-tf-ink">
+              Ảnh nhận hàng (tùy chọn, tối đa {MAX_PHOTOS} ảnh)
+            </label>
+            <button
+              type="button"
+              onClick={() => fileInput.current?.click()}
+              disabled={photos.length >= MAX_PHOTOS || deliver.isPending}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-tf-outline bg-white px-3 text-xs font-semibold text-tf-ink hover:border-tf-primary disabled:opacity-50"
+            >
+              <ImagePlus className="size-3.5" aria-hidden /> Thêm ảnh
+            </button>
+            <input
+              ref={fileInput}
+              id={photoInputId}
+              type="file"
+              accept={ACCEPTED.join(',')}
+              multiple
+              className="sr-only"
+              onChange={(e) => {
+                pickFiles(e.target.files)
+                e.target.value = ''
+              }}
+            />
+          </div>
+          {photos.length > 0 && (
+            <ul className="flex flex-wrap gap-2">
+              {photos.map((photo) => (
+                <li key={photo.key} className="relative size-16 overflow-hidden rounded-lg border border-tf-surface">
+                  <img src={photo.preview} alt="" className="size-full object-cover" />
+                  <button
+                    type="button"
+                    aria-label="Xoá ảnh"
+                    onClick={() => removePhoto(photo.key)}
+                    className="absolute right-0.5 top-0.5 grid size-5 place-items-center rounded-full bg-black/60 text-white"
+                  >
+                    <X className="size-3" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {photoError && <p className="text-xs text-red-700">{photoError}</p>}
+          {deliver.isError && (
+            <p role="alert" className="text-xs text-red-700">
+              {getErrorMessage(deliver.error, 'Không xác nhận được đã giao. Vui lòng thử lại.')}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => deliver.mutate()}
+            disabled={deliver.isPending}
+            className="inline-flex h-9 items-center justify-center self-start rounded-full border border-tf-primary px-4 text-xs font-semibold text-tf-primary hover:bg-tf-primary/5 disabled:opacity-50"
+          >
+            {deliver.isPending ? 'Đang tải...' : 'Xác nhận đã giao hàng'}
+          </button>
+        </div>
       )}
 
       <label htmlFor={checkId} className="flex cursor-pointer items-start gap-3 rounded-xl border border-tf-surface p-3">

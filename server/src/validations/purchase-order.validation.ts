@@ -99,9 +99,24 @@ export const confirmShippingSchema = z.object({
   note: z.string().trim().max(500, 'Ghi chú tối đa 500 ký tự.').optional(),
 });
 
+export const confirmDeliveredSchema = z.object({
+  photos: z
+    .array(
+      z.object({
+        url: z.string().url('URL ảnh không hợp lệ.'),
+        publicId: z.string().optional(),
+      }),
+    )
+    .max(5, 'Tối đa 5 ảnh nhận hàng.')
+    .optional()
+    .default([]),
+  note: z.string().trim().max(500, 'Ghi chú tối đa 500 ký tự.').optional(),
+});
+
 export const confirmReceivedSchema = z.object({
   note: z.string().trim().max(500, 'Ghi chú tối đa 500 ký tự.').optional(),
 });
 
 export type ConfirmShippingInput = z.infer<typeof confirmShippingSchema>;
+export type ConfirmDeliveredInput = z.infer<typeof confirmDeliveredSchema>;
 export type ConfirmReceivedInput = z.infer<typeof confirmReceivedSchema>;

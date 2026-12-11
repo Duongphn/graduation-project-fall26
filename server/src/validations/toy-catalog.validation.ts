@@ -9,7 +9,7 @@ import type {
   ToyCatalogSort,
 } from '../types/toy-catalog.types.js';
 
-const ALLOWED_SORTS = ['relevance', 'newest', 'price_asc', 'price_desc', 'distance'] as const;
+const ALLOWED_SORTS = ['relevance', 'newest', 'price_asc', 'price_desc', 'distance', 'rating'] as const;
 type AllowedSort = (typeof ALLOWED_SORTS)[number];
 
 const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -19,7 +19,7 @@ export function validateToyId(raw: unknown): string {
     throw new AppError(
       400,
       'INVALID_TOY_ID',
-      'Toy ID must be a valid 24-character hexadecimal ObjectId.',
+      'Mã đồ chơi phải là ObjectId hợp lệ gồm 24 ký tự hex.',
     );
   }
   return raw;
@@ -27,7 +27,7 @@ export function validateToyId(raw: unknown): string {
 
 export function validateToySearchQuery(raw: unknown): ToySearchQuery {
   if (!raw || typeof raw !== 'object') {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Query parameters must be an object.');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Tham số truy vấn không hợp lệ.');
   }
 
   const query = raw as Record<string, unknown>;
@@ -36,7 +36,7 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
   let q: string | undefined;
   if (query.q !== undefined && query.q !== null && query.q !== '') {
     if (typeof query.q !== 'string') {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Search keyword "q" must be a string.');
+      throw new AppError(400, 'VALIDATION_ERROR', 'Từ khóa tìm kiếm "q" phải là chuỗi ký tự.');
     }
     const trimmed = query.q.trim();
     if (trimmed.length > 0) {
@@ -45,10 +45,14 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
   }
 
   // Type
-  let type: 'rent' | 'sell' | undefined;
+  let type: 'rent' | 'sell' | 'donate' | undefined;
   if (query.type !== undefined && query.type !== null && query.type !== '') {
-    if (query.type !== 'rent' && query.type !== 'sell') {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Listing type must be either "rent" or "sell".');
+    if (query.type !== 'rent' && query.type !== 'sell' && query.type !== 'donate') {
+      throw new AppError(
+        400,
+        'VALIDATION_ERROR',
+        'Loại tin phải là "rent", "sell" hoặc "donate".',
+      );
     }
     type = query.type;
   }
@@ -63,7 +67,7 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
       throw new AppError(
         400,
         'VALIDATION_ERROR',
-        'Category ID must be a valid 24-character hexadecimal ObjectId.',
+        'Mã danh mục phải là ObjectId hợp lệ gồm 24 ký tự hex.',
       );
     }
     categoryId = query.categoryId;
@@ -74,7 +78,7 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
   if (query.ageMin !== undefined && query.ageMin !== null && query.ageMin !== '') {
     const parsed = Number(query.ageMin);
     if (!Number.isInteger(parsed) || parsed < 0) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'ageMin must be a non-negative integer.');
+      throw new AppError(400, 'VALIDATION_ERROR', 'Độ tuổi tối thiểu (ageMin) phải là số nguyên không âm.');
     }
     ageMin = parsed;
   }
@@ -83,13 +87,13 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
   if (query.ageMax !== undefined && query.ageMax !== null && query.ageMax !== '') {
     const parsed = Number(query.ageMax);
     if (!Number.isInteger(parsed) || parsed < 0) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'ageMax must be a non-negative integer.');
+      throw new AppError(400, 'VALIDATION_ERROR', 'Độ tuổi tối đa (ageMax) phải là số nguyên không âm.');
     }
     ageMax = parsed;
   }
 
   if (ageMin !== undefined && ageMax !== undefined && ageMin > ageMax) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'ageMin cannot be greater than ageMax.');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Độ tuổi tối thiểu không được lớn hơn độ tuổi tối đa.');
   }
 
   // Price range
@@ -97,7 +101,7 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
   if (query.minPrice !== undefined && query.minPrice !== null && query.minPrice !== '') {
     const parsed = Number(query.minPrice);
     if (!Number.isFinite(parsed) || parsed < 0) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'minPrice must be a non-negative number.');
+      throw new AppError(400, 'VALIDATION_ERROR', 'Giá tối thiểu (minPrice) phải là số không âm.');
     }
     minPrice = parsed;
   }
@@ -106,13 +110,25 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
   if (query.maxPrice !== undefined && query.maxPrice !== null && query.maxPrice !== '') {
     const parsed = Number(query.maxPrice);
     if (!Number.isFinite(parsed) || parsed < 0) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'maxPrice must be a non-negative number.');
+      throw new AppError(400, 'VALIDATION_ERROR', 'Giá tối đa (maxPrice) phải là số không âm.');
     }
     maxPrice = parsed;
   }
 
   if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'minPrice cannot be greater than maxPrice.');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Giá tối thiểu không được lớn hơn giá tối đa.');
+  }
+
+  // Province
+  let province: string | undefined;
+  if (query.province !== undefined && query.province !== null && query.province !== '') {
+    if (typeof query.province !== 'string') {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Tỉnh/Thành phố (province) phải là chuỗi ký tự.');
+    }
+    const trimmed = query.province.trim();
+    if (trimmed.length > 0) {
+      province = trimmed;
+    }
   }
 
   // Geospatial coordinates & radius
@@ -130,7 +146,7 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
       throw new AppError(
         400,
         'VALIDATION_ERROR',
-        'Area search requires latitude (lat), longitude (lng), and radiusKm to be provided together.',
+        'Tìm theo khu vực cần cung cấp đủ vĩ độ (lat), kinh độ (lng) và bán kính (radiusKm).',
       );
     }
 
@@ -139,7 +155,7 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
       throw new AppError(
         400,
         'VALIDATION_ERROR',
-        'Latitude must be a valid number between -90 and 90.',
+        'Vĩ độ (lat) phải nằm trong khoảng từ -90 đến 90.',
       );
     }
     lat = parsedLat;
@@ -149,7 +165,7 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
       throw new AppError(
         400,
         'VALIDATION_ERROR',
-        'Longitude must be a valid number between -180 and 180.',
+        'Kinh độ (lng) phải nằm trong khoảng từ -180 đến 180.',
       );
     }
     lng = parsedLng;
@@ -159,7 +175,7 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
       throw new AppError(
         400,
         'VALIDATION_ERROR',
-        'radiusKm must be greater than 0 and at most 100 km.',
+        'Bán kính (radiusKm) phải lớn hơn 0 và tối đa 100 km.',
       );
     }
     radiusKm = parsedRadius;
@@ -172,7 +188,7 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
       throw new AppError(
         400,
         'VALIDATION_ERROR',
-        `Invalid sort value. Allowed sorts: ${ALLOWED_SORTS.join(', ')}.`,
+        `Kiểu sắp xếp không hợp lệ. Giá trị cho phép: ${ALLOWED_SORTS.join(', ')}.`,
       );
     }
     sort = query.sort as AllowedSort;
@@ -181,7 +197,7 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
       throw new AppError(
         400,
         'VALIDATION_ERROR',
-        'Sorting by "distance" requires valid latitude and longitude coordinates.',
+        'Sắp xếp theo khoảng cách ("distance") cần có vĩ độ và kinh độ hợp lệ.',
       );
     }
   } else {
@@ -193,7 +209,7 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
   if (query.page !== undefined && query.page !== null && query.page !== '') {
     const parsedPage = Number(query.page);
     if (!Number.isInteger(parsedPage) || parsedPage < 1) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'page must be a positive integer >= 1.');
+      throw new AppError(400, 'VALIDATION_ERROR', 'Số trang (page) phải là số nguyên >= 1.');
     }
     page = parsedPage;
   }
@@ -202,7 +218,7 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
   if (query.limit !== undefined && query.limit !== null && query.limit !== '') {
     const parsedLimit = Number(query.limit);
     if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 100) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'limit must be an integer between 1 and 100.');
+      throw new AppError(400, 'VALIDATION_ERROR', 'Số lượng mỗi trang (limit) phải từ 1 đến 100.');
     }
     limit = parsedLimit;
   }
@@ -215,6 +231,7 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
     ...(ageMax !== undefined && { ageMax }),
     ...(minPrice !== undefined && { minPrice }),
     ...(maxPrice !== undefined && { maxPrice }),
+    ...(province !== undefined && { province }),
     ...(lat !== undefined && { lat }),
     ...(lng !== undefined && { lng }),
     ...(radiusKm !== undefined && { radiusKm }),
@@ -226,7 +243,7 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
 
 export function validateAvailabilityQuery(raw: unknown): { from: Date; toInclusive: Date } {
   if (!raw || typeof raw !== 'object') {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Query parameters must be an object.');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Tham số truy vấn không hợp lệ.');
   }
 
   const query = raw as Record<string, unknown>;
@@ -235,7 +252,7 @@ export function validateAvailabilityQuery(raw: unknown): { from: Date; toInclusi
     throw new AppError(
       400,
       'VALIDATION_ERROR',
-      'Parameter "from" is required and must follow YYYY-MM-DD format.',
+      'Tham số "from" là bắt buộc và phải có định dạng YYYY-MM-DD.',
     );
   }
 
@@ -243,7 +260,7 @@ export function validateAvailabilityQuery(raw: unknown): { from: Date; toInclusi
     throw new AppError(
       400,
       'VALIDATION_ERROR',
-      'Parameter "to" is required and must follow YYYY-MM-DD format.',
+      'Tham số "to" là bắt buộc và phải có định dạng YYYY-MM-DD.',
     );
   }
 
@@ -252,7 +269,7 @@ export function validateAvailabilityQuery(raw: unknown): { from: Date; toInclusi
   const fromDate = parseDateOnly(query.from);
   const toDate = parseDateOnly(query.to);
   if (!fromDate || !toDate) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Invalid date value provided.');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Ngày không hợp lệ.');
   }
   const toInclusive = new Date(toDate.getTime() + 86_400_000 - 1);
 
@@ -262,17 +279,17 @@ export function validateAvailabilityQuery(raw: unknown): { from: Date; toInclusi
   );
 
   if (fromDate < todayUtc) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Date "from" must be a current or future date.');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Ngày bắt đầu ("from") phải từ hôm nay trở đi.');
   }
 
   if (toInclusive < fromDate) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Date "to" cannot precede date "from".');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Ngày kết thúc ("to") không được trước ngày bắt đầu ("from").');
   }
 
   const diffMs = toInclusive.getTime() - fromDate.getTime();
   const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
   if (diffDays > 180) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Availability window cannot exceed 180 days.');
+    throw new AppError(400, 'VALIDATION_ERROR', 'Khoảng thời gian kiểm tra lịch trống tối đa 180 ngày.');
   }
 
   return { from: fromDate, toInclusive };

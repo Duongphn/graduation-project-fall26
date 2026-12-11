@@ -32,6 +32,9 @@ export function ActiveFilterChips({ filters, categories, onChange }: ActiveFilte
   if (filters.minPrice !== undefined || filters.maxPrice !== undefined) {
     chips.push({ key: 'price', label: describePriceRange(filters), patch: { minPrice: undefined, maxPrice: undefined } })
   }
+  if (filters.province) {
+    chips.push({ key: 'province', label: filters.province, patch: { province: undefined } })
+  }
   if (filters.radiusKm !== undefined) {
     chips.push({
       key: 'area',

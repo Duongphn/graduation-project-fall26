@@ -20,7 +20,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** First or last millisecond of the date's calendar day in Viet Nam (UTC+7), as in withdrawals. */
 const vietnamDayBound = (date: Date, end: boolean) => {
-  const day = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+  const vn = new Date(date.getTime() + VIETNAM_OFFSET_MS);
+  const day = Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate());
   return new Date(day - VIETNAM_OFFSET_MS + (end ? DAY_MS - 1 : 0));
 };
 
@@ -53,7 +54,7 @@ export class WalletLedgerRepository implements WalletLedgerPort {
     const userObjectId = new Types.ObjectId(userId);
     try {
       let query = this.walletModel.findOneAndUpdate(
-        { userId: userObjectId },
+        { userId: userObjectId, ownerType: 'user' },
         {
           $setOnInsert: {
             userId: userObjectId,

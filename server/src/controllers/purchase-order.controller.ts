@@ -1,6 +1,7 @@
 import { type NextFunction, type Request, type Response } from 'express';
 import { type PurchaseOrderService } from '../services/purchase-order.service.js';
 import {
+  confirmDeliveredSchema,
   confirmReceivedSchema,
   confirmShippingSchema,
   createBuyNowSchema,
@@ -44,6 +45,22 @@ export class PurchaseOrderController {
       res.status(200).json({
         success: true,
         message: 'Xác nhận gửi hàng thành công.',
+        data: order,
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  public deliver = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const actor = req.auth!;
+      const orderId = String(req.params.orderId ?? '');
+      const input = confirmDeliveredSchema.parse(req.body ?? {});
+      const order = await this.service.confirmDelivered(actor, orderId, input);
+      res.status(200).json({
+        success: true,
+        message: 'Xác nhận đã giao hàng thành công.',
         data: order,
       });
     } catch (err) {

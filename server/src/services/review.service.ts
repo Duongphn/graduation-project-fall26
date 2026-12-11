@@ -87,6 +87,15 @@ export class ReviewService {
       );
     }
 
+    const existing = await this.reviewModel.exists({
+      orderType: 'rental_order',
+      orderId: order._id,
+      reviewerId: actor.userId,
+    });
+    if (existing) {
+      throw new AppError(409, 'ALREADY_REVIEWED', 'Bạn đã đánh giá đơn thuê này rồi.');
+    }
+
     const reviewer = await this.reviewerOf(actor.userId);
     const direction: ReviewDirection = isRenter ? 'RENTER_TO_OWNER' : 'OWNER_TO_RENTER';
     const revieweeId = isRenter ? order.ownerId : order.renterId;
@@ -123,7 +132,7 @@ export class ReviewService {
         return review as IReview;
       });
     } catch (err) {
-      if (isDuplicateKeyError(err, 'review_once_per_order')) {
+      if (isDuplicateKeyError(err)) {
         throw new AppError(409, 'ALREADY_REVIEWED', 'Bạn đã đánh giá đơn thuê này rồi.');
       }
       throw err;

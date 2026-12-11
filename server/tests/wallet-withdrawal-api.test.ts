@@ -30,7 +30,7 @@ describe('Withdrawal API', () => {
 
   beforeEach(async () => {
     await resetDatabase();
-    userId = (await createUser())._id.toString();
+    userId = (await createUser({ fullName: 'Nguyễn Văn A' }))._id.toString();
   });
 
   it('creates a pending request and holds the amount in escrow', async () => {

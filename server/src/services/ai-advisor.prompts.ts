@@ -33,10 +33,14 @@ export const truncate = (text: string, max: number): string => {
 
 const PHONE_PATTERN = /(?:\+?84|0)(?:[\s.-]?\d){8,10}/g;
 const EMAIL_PATTERN = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+const URL_PATTERN = /(?:https?:\/\/|www\.)\S+/gi;
 
-/** BR-09: che số điện thoại và email trước khi gửi cho Gemini. */
+/** BR-09: che số điện thoại, email và liên kết trước khi gửi cho Gemini. */
 export const maskPersonalInfo = (text: string): string =>
-  text.replace(EMAIL_PATTERN, '[email]').replace(PHONE_PATTERN, '[SĐT]');
+  text
+    .replace(URL_PATTERN, '[liên kết]')
+    .replace(EMAIL_PATTERN, '[email]')
+    .replace(PHONE_PATTERN, '[SĐT]');
 
 /** Mục 8.2: 2 tin nhắn gần nhất, mỗi tin tối đa 300 ký tự, đã che thông tin cá nhân. */
 export const recentHistory = (history: readonly AdvisorHistoryItem[]): AdvisorHistoryItem[] =>
@@ -145,12 +149,12 @@ const priceLabel = (toy: AdvisorToyRecord) =>
 export const toyLine = (toy: AdvisorToyRecord): string =>
   [
     toy.id,
-    oneLine(toy.title),
+    oneLine(maskPersonalInfo(toy.title)),
     `${toy.ageRange.minAge}-${toy.ageRange.maxAge}`,
     toy.listingType,
     priceLabel(toy),
     oneLine(toy.condition),
-    truncate(oneLine(toy.description), ADVISOR_LIMITS.descriptionChars),
+    truncate(oneLine(maskPersonalInfo(toy.description)), ADVISOR_LIMITS.descriptionChars),
   ].join(' | ');
 
 const RELAXATION_NOTES: Record<AdvisorRelaxation, string | null> = {

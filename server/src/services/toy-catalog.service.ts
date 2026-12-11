@@ -78,7 +78,7 @@ export class ToyCatalogService {
         suggestions.push({
           filter: 'type',
           action: 'remove',
-          message: 'Thử tìm cả đồ chơi cho thuê và bán.',
+          message: 'Thử tìm cả đồ chơi cho thuê, bán và quyên góp.',
         });
       }
 
@@ -95,6 +95,14 @@ export class ToyCatalogService {
           filter: 'priceRange',
           action: 'widen',
           message: 'Thử mở rộng khoảng giá tìm kiếm.',
+        });
+      }
+
+      if (query.province) {
+        suggestions.push({
+          filter: 'province',
+          action: 'remove',
+          message: 'Thử bỏ lọc tỉnh/thành phố để xem thêm kết quả.',
         });
       }
 
@@ -119,7 +127,7 @@ export class ToyCatalogService {
   public async getDetail(toyId: string): Promise<ToyDetailDto> {
     const detail = await this.readPort.findActiveDetail(toyId);
     if (!detail) {
-      throw new AppError(404, 'NOT_FOUND', 'Toy listing not found or not active.');
+      throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin đồ chơi hoặc tin không còn hoạt động.');
     }
     return detail;
   }
@@ -132,7 +140,7 @@ export class ToyCatalogService {
     // Verify listing is active and available (a sold toy has no calendar)
     const detail = await this.readPort.findActiveDetail(toyId);
     if (!detail || detail.sold) {
-      throw new AppError(404, 'NOT_FOUND', 'Toy listing not found or not active.');
+      throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin đồ chơi hoặc tin không còn hoạt động.');
     }
 
     const periods = await this.readPort.findAvailability(toyId, from, to);

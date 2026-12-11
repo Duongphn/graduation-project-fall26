@@ -1,4 +1,6 @@
+import { ChevronDown } from 'lucide-react'
 import { useId, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import { PROVINCES } from '../../purchases/purchase-display'
 import type { Category } from '../../toy-listings/toy-listing-api'
 import {
   CLEARED_FILTERS,
@@ -47,7 +49,7 @@ function PriceField({ filters, onChange }: { filters: CatalogFilters; onChange: 
   const [checked, setChecked] = useState(false)
   const error = checked && min !== undefined && max !== undefined && min > max ? PRICE_RANGE_ERROR : undefined
   const invalidProps = error ? { 'aria-invalid': true, 'aria-describedby': errorId } : {}
-  const presets = filters.type ? PRICE_PRESETS[filters.type] : []
+  const presets = filters.type === 'rent' || filters.type === 'sell' ? PRICE_PRESETS[filters.type] : []
 
   const apply = (event: FormEvent) => {
     event.preventDefault()
@@ -130,6 +132,39 @@ function PriceField({ filters, onChange }: { filters: CatalogFilters; onChange: 
   )
 }
 
+function ProvinceField({
+  value,
+  onChange,
+}: {
+  value: string | undefined
+  onChange: (province: string | undefined) => void
+}) {
+  const id = useId()
+  return (
+    <PanelSection title="Tỉnh/Thành phố">
+      <label className="sr-only" htmlFor={id}>
+        Tỉnh/Thành phố
+      </label>
+      <div className="tf-select">
+        <select
+          id={id}
+          className="tf-input"
+          value={value ?? ''}
+          onChange={(event) => onChange(event.target.value || undefined)}
+        >
+          <option value="">Tất cả tỉnh/thành</option>
+          {PROVINCES.map((province) => (
+            <option key={province} value={province}>
+              {province}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="tf-select__chevron" aria-hidden="true" />
+      </div>
+    </PanelSection>
+  )
+}
+
 function CategoryField({
   categories,
   value,
@@ -199,6 +234,7 @@ export function FilterPanel({ filters, categories, onChange, footer }: FilterPan
 
       <PriceField filters={filters} onChange={onChange} />
 
+      <ProvinceField value={filters.province} onChange={(province) => onChange({ province })} />
 
       <CategoryField categories={categories} value={filters.categoryId} onChange={(categoryId) => onChange({ categoryId })} />
 

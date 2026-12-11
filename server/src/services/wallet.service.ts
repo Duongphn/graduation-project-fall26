@@ -194,6 +194,9 @@ export class WalletService {
     if (!user) {
       throw new AppError(404, 'USER_NOT_FOUND', 'Người dùng không tồn tại.');
     }
+    if (user.role === 'ADMIN') {
+      throw new AppError(403, 'CANNOT_CREDIT_ADMIN_WALLET', 'Không thể cộng tiền vào tài khoản quản trị viên.');
+    }
 
     // Tạo ví ngoài transaction: lỗi trùng khoá khi upsert trong transaction sẽ huỷ cả transaction
     const [userWallet, externalWallet] = await Promise.all([
