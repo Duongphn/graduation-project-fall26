@@ -31,6 +31,7 @@ function Party({ party, role }: { party: DisputeParty | null; role: 'owner' | 'r
 /** Case panel: toy, both parties, reason, frozen amount and how long the case has been open. */
 export function DisputeCaseCard({ dispute }: { dispute: DisputeDetail }) {
   const { pricing, returnInfo } = dispute.rentalOrder
+  const voucherDiscount = pricing.voucher?.discountAmount ?? 0
   const now = useNow()
   const openDays = Math.floor((now - new Date(dispute.openedAt).getTime()) / DAY_MS)
   const isOpen = dispute.status === 'open' || dispute.status === 'under_review'
@@ -54,7 +55,8 @@ export function DisputeCaseCard({ dispute }: { dispute: DisputeDetail }) {
         <Descriptions.Item label="Bên khiếu nại">{dispute.claimant === 'owner' ? 'Chủ đồ' : 'Người thuê'}</Descriptions.Item>
         <Descriptions.Item label="Lý do">{DISPUTE_REASON_LABELS[dispute.reason] ?? dispute.reason}</Descriptions.Item>
         <Descriptions.Item label="Tiền đang giữ">
-          {formatMoney(dispute.frozenAmount)} (thuê {formatMoney(pricing.rentalFee)} + cọc {formatMoney(pricing.depositAmount)})
+          {formatMoney(dispute.frozenAmount)} (thuê {formatMoney(pricing.rentalFee)}
+          {voucherDiscount > 0 && ` − voucher ${formatMoney(voucherDiscount)}`} + cọc {formatMoney(pricing.depositAmount)})
         </Descriptions.Item>
         {returnInfo && returnInfo.lateFee > 0 && (
           <Descriptions.Item label="Phí trả trễ">
