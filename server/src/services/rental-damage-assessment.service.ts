@@ -28,6 +28,7 @@ export interface DamageAssessmentSettings {
   enabled: boolean;
   confidenceThreshold: number;
   maxTotalBytes: number;
+  maxAttemptsPerOrder?: number;
   promptVersion: string;
 }
 
@@ -49,6 +50,22 @@ export class RentalDamageAssessmentService {
     this.assessmentModel = deps.assessmentModel ?? AiDamageAssessment;
   }
 
+  public async getLatest(actor: RequestActor, orderId: string): Promise<DamageAssessmentDto | null> {
+    if (!mongoose.Types.ObjectId.isValid(orderId)) throw this.notFound();
+    const order = await this.rentalOrderModel.findById(orderId).lean();
+    if (!order) throw this.notFound();
+    const isOwner = order.ownerId.toString() === actor.userId;
+    const isAdmin = actor.actorType === 'ADMIN';
+    if (!isOwner && !isAdmin) throw this.notFound();
+
+    const delivery = order.handover?.ownerPhotos ?? [];
+    const receipt = order.handover?.renterPhotos ?? [];
+    const returned = order.returnInfo?.photos ?? [];
+    const inputHash = this.inputHash(orderId, delivery, receipt, returned);
+    const cached = await this.assessmentModel.findOne({ orderId: order._id, inputHash }).lean();
+    return cached ? this.toDto(cached, true) : null;
+  }
+
   public async assess(actor: RequestActor, orderId: string): Promise<DamageAssessmentDto> {
     if (!mongoose.Types.ObjectId.isValid(orderId)) throw this.notFound();
     const order = await this.rentalOrderModel.findById(orderId).lean();
@@ -66,14 +83,17 @@ export class RentalDamageAssessmentService {
     const returned = order.returnInfo?.photos ?? [];
     const inputHash = this.inputHash(orderId, delivery, receipt, returned);
     const cached = await this.assessmentModel.findOne({ orderId: order._id, inputHash }).lean();
-    if (cached && !this.isTransientManual(cached)) return this.toDto(cached, true);
+    if (cached && (!this.isTransientManual(cached) || (cached.attempts ?? 1) >= this.maxAttempts())) {
+      return this.toDto(cached, true);
+    }
     const replaceExisting = Boolean(cached);
+    const nextAttempts = (cached?.attempts ?? 0) + 1;
 
     if (!this.deps.settings.enabled) {
-      return this.persistManual(order, actor, inputHash, 'FEATURE_DISABLED', 0, { input: 0, output: 0, thoughts: 0 }, replaceExisting);
+      return this.persistManual(order, actor, inputHash, 'FEATURE_DISABLED', 0, { input: 0, output: 0, thoughts: 0 }, replaceExisting, nextAttempts);
     }
     if (delivery.length === 0 || returned.length === 0) {
-      return this.persistManual(order, actor, inputHash, 'MISSING_PHOTOS', 0, { input: 0, output: 0, thoughts: 0 }, replaceExisting);
+      return this.persistManual(order, actor, inputHash, 'MISSING_PHOTOS', 0, { input: 0, output: 0, thoughts: 0 }, replaceExisting, nextAttempts);
     }
 
     const started = Date.now();
@@ -90,6 +110,7 @@ export class RentalDamageAssessmentService {
         Date.now() - started,
         { input: 0, output: 0, thoughts: 0 },
         replaceExisting,
+        nextAttempts,
       );
     }
 
@@ -97,7 +118,19 @@ export class RentalDamageAssessmentService {
       const result = await this.deps.ai.compareImages(loadedImages);
       const latencyMs = Date.now() - started;
       const reason = this.manualReason(result, delivery.length, returned.length);
-      if (reason) return this.persistManual(order, actor, inputHash, reason, latencyMs, result.usage, replaceExisting);
+      if (reason) {
+        return this.persistManual(
+          order,
+          actor,
+          inputHash,
+          reason,
+          latencyMs,
+          result.usage,
+          replaceExisting,
+          nextAttempts,
+          reason === 'LOW_CONFIDENCE' ? result.confidence : undefined,
+        );
+      }
 
       const document = await this.saveOnce(
         {
@@ -117,6 +150,7 @@ export class RentalDamageAssessmentService {
           returnPhotoCount: returned.length,
           tokenUsage: result.usage,
           latencyMs,
+          attempts: nextAttempts,
           createdAt: this.deps.now?.() ?? new Date(),
         },
         replaceExisting,
@@ -134,6 +168,7 @@ export class RentalDamageAssessmentService {
         Date.now() - started,
         { input: 0, output: 0, thoughts: 0 },
         replaceExisting,
+        nextAttempts,
       );
     }
   }
@@ -187,6 +222,10 @@ export class RentalDamageAssessmentService {
     return null;
   }
 
+  private maxAttempts(): number {
+    return this.deps.settings.maxAttemptsPerOrder ?? 3;
+  }
+
   private async persistManual(
     order: IRentalOrder,
     actor: RequestActor,
@@ -195,12 +234,15 @@ export class RentalDamageAssessmentService {
     latencyMs: number,
     tokenUsage: { input: number; output: number; thoughts: number },
     replaceExisting: boolean,
+    attempts: number,
+    confidence?: number,
   ): Promise<DamageAssessmentDto> {
     const document = await this.saveOnce(
       {
         orderId: order._id,
         requestedBy: new mongoose.Types.ObjectId(actor.userId),
         status: 'NEEDS_MANUAL_REVIEW',
+        ...(confidence !== undefined ? { confidence } : {}),
         findings: [],
         manualReviewReason: reason,
         modelName: this.deps.ai.modelName,
@@ -212,6 +254,7 @@ export class RentalDamageAssessmentService {
         returnPhotoCount: order.returnInfo?.photos.length ?? 0,
         tokenUsage,
         latencyMs,
+        attempts,
         createdAt: this.deps.now?.() ?? new Date(),
       },
       replaceExisting,
@@ -221,10 +264,10 @@ export class RentalDamageAssessmentService {
 
   private async saveOnce(data: IAiDamageAssessment, replaceExisting: boolean): Promise<IAiDamageAssessment> {
     if (replaceExisting && typeof this.assessmentModel.findOneAndUpdate === 'function') {
-      const unsetFields =
+      const unsetFields: Record<string, 1> =
         data.status === 'COMPLETED'
           ? { manualReviewReason: 1 }
-          : { assessment: 1, confidence: 1, summary: 1 };
+          : { assessment: 1, summary: 1, ...(data.confidence === undefined ? { confidence: 1 } : {}) };
       const updated = await this.assessmentModel
         .findOneAndUpdate(
           { orderId: data.orderId, inputHash: data.inputHash },
@@ -247,7 +290,20 @@ export class RentalDamageAssessmentService {
   private toDto(document: IAiDamageAssessment, cached: boolean): DamageAssessmentDto {
     const assessment = document.assessment;
     if (document.status !== 'COMPLETED' || !assessment || assessment === 'INSUFFICIENT_EVIDENCE') {
-      return { status: 'NEEDS_MANUAL_REVIEW', message: MANUAL_MESSAGE, cached };
+      const attempts = document.attempts ?? 1;
+      const maxAttempts = this.maxAttempts();
+      return {
+        status: 'NEEDS_MANUAL_REVIEW',
+        message: MANUAL_MESSAGE,
+        ...(document.manualReviewReason ? { reason: document.manualReviewReason } : {}),
+        ...(document.manualReviewReason === 'LOW_CONFIDENCE' && document.confidence != null
+          ? { confidence: document.confidence, threshold: document.threshold }
+          : {}),
+        attempts,
+        maxAttempts,
+        ...(this.isTransientManual(document) && attempts >= maxAttempts ? { attemptsExhausted: true } : {}),
+        cached,
+      };
     }
     return {
       status: 'COMPLETED',

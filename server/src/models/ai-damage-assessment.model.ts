@@ -1,4 +1,4 @@
-﻿import mongoose, { type Model, Schema, type Types } from 'mongoose';
+import mongoose, { type Model, Schema, type Types } from 'mongoose';
 import {
   DAMAGE_ASSESSMENTS,
   DAMAGE_CATEGORIES,
@@ -26,6 +26,7 @@ export interface IAiDamageAssessment {
   returnPhotoCount: number;
   tokenUsage: { input: number; output: number; thoughts: number };
   latencyMs: number;
+  attempts?: number;
   createdAt: Date;
 }
 
@@ -63,6 +64,7 @@ const aiDamageAssessmentSchema = new Schema<IAiDamageAssessment>(
       thoughts: { type: Number, required: true, default: 0, min: 0 },
     },
     latencyMs: { type: Number, required: true, default: 0, min: 0 },
+    attempts: { type: Number, required: true, default: 1, min: 1 },
   },
   { timestamps: { createdAt: 'createdAt', updatedAt: false } },
 );

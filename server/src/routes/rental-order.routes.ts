@@ -30,6 +30,7 @@ export function createRentalOrderRouter(
   router.post('/:id/ship', authenticate, requireActor, rentalPhotoUpload, controller.ship);
   router.post('/:id/receive', authenticate, requireActor, rentalPhotoUpload, controller.receive);
   router.post('/:id/return', authenticate, requireActor, rentalPhotoUpload, controller.returnToy);
+  router.get('/:id/damage-assessment', authenticate, damageController.getLatest);
   router.post('/:id/damage-assessment', authenticate, damageController.assess);
   router.post('/:id/settle', authenticate, requireActor, rentalPhotoUpload, controller.settle);
   // Khiếu nại (UC17–UC18): người thuê mở, hai bên xem, bên bị khiếu nại phản hồi một lần
