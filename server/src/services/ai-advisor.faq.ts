@@ -93,10 +93,12 @@ export const ADVISOR_FAQ: readonly FaqEntry[] = [
       'tinh phi',
       'mat phi',
       'tinh tien',
+      // Không dùng 'tien thue', 'ngay thue', 'tu ngay' trơn: khớp nhầm "thuê đồ chơi từ ngày mai".
       'tien thue tinh',
-      'tien thue',
-      'ngay thue',
-      'tu ngay',
+      'tinh tien thue',
+      'tien thue la bao nhieu',
+      'tinh theo ngay thue',
+      'tinh tu ngay',
       'hoa hong',
     ],
     answer:
@@ -229,8 +231,13 @@ export const ADVISOR_FAQ: readonly FaqEntry[] = [
       'mua online',
       'mua truc tuyen',
       'mua mon nay',
-      'mua lai',
-      'tinh trang san pham',
+      // Không dùng 'mua lai' trơn: "Có đồ chơi mua lại nào cho bé trai không?" là câu tìm đồ.
+      'mua lai the nao',
+      'mua lai nhu the nao',
+      'mua lai hoat dong',
+      'mua lai la gi',
+      'tin mua lai la',
+      'cach mua lai',
     ],
     answer:
       'Mở tin "Mua lại" và bấm "Mua món này": chọn cách nhận hàng, xem phí giao (nếu có) rồi thanh toán bằng ví ToyFlow. Tiền được ToyFlow giữ ký quỹ, chỉ chuyển cho người bán sau khi bạn xác nhận đã nhận hàng; người bán không gửi hàng trong thời hạn thì đơn tự huỷ và tiền hoàn về ví. Theo dõi đơn trong mục Đơn mua bán.',
@@ -325,13 +332,25 @@ export const normalizeVietnamese = (text: string): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
-// Có tuổi hoặc số tiền cụ thể thì là câu tìm đồ chơi ("thuê xe cho bé 4 tuổi, cọc dưới 200k").
-const SEARCH_SIGNAL = /\d+\s*(tuoi|thang|k\b|nghin|ngan|tr\b|trieu|d\b|dong|vnd)/;
+// Dấu hiệu câu tìm đồ chơi: có một trong các dấu hiệu này thì để AI tư vấn, không trả FAQ.
+const SEARCH_SIGNALS: readonly RegExp[] = [
+  // Có tuổi hoặc số tiền cụ thể ("thuê xe cho bé 4 tuổi, cọc dưới 200k").
+  /\d+\s*(tuoi|thang|k\b|nghin|ngan|tr\b|trieu|d\b|dong|vnd)/,
+  // Nhờ gợi ý hoặc tìm đồ ("gợi ý đồ thuê từ ngày 15", "tìm cho bé xe").
+  /\bgoi y\b/,
+  /\btim (do|mon|bo|xe|cho|giup)\b/,
+  // "Có đồ chơi mua lại nào cho bé trai không?", "Có bộ lego nào...".
+  /\bco (do choi|do|mon|bo|xe|bup be|lego)\b[^?.!]*\bnao\b/,
+  // "Mình muốn mua lại bộ lego cho con", "cần thuê đồ chơi".
+  /\b(muon|can|dinh) (thue|mua)( lai)? (do|mon|bo|xe|bup be|lego)\b/,
+  // "thuê/mua ... cho bé/con".
+  /\b(thue|mua)\b[^?.!]*\bcho (be|con)\b/,
+];
 
 /** Chủ đề FAQ khớp với câu hỏi, hoặc null khi cần tư vấn bằng AI. */
 export const findFaq = (message: string): FaqEntry | null => {
   const text = normalizeVietnamese(message);
-  if (!text || SEARCH_SIGNAL.test(text)) return null;
+  if (!text || SEARCH_SIGNALS.some((signal) => signal.test(text))) return null;
   return ADVISOR_FAQ.find((entry) => entry.keywords.some((k) => text.includes(k))) ?? null;
 };
 

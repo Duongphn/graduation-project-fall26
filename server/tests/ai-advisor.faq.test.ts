@@ -57,6 +57,12 @@ const FAQ_QUESTIONS: Array<[string, FaqTopic]> = [
   ['Tôi muốn quyên góp đồ chơi cho mái ấm', 'donate'],
   ['Không nhận được mã OTP khi đăng ký', 'account'],
   ['Bạn là ai vậy?', 'ai_advisor'],
+  // Câu hỏi FAQ thật phải vẫn khớp sau khi thu hẹp từ khoá 'tien thue', 'tu ngay', 'mua lai'.
+  ['Tiền thuê tính thế nào?', 'fees'],
+  ['Tiền thuê tính từ ngày nhận hay ngày trả?', 'fees'],
+  ['Chủ không phản hồi thì sao', 'cancel'],
+  ['Mua lại hoạt động thế nào?', 'buy'],
+  ['Tin mua lại là gì?', 'buy'],
 ];
 
 // Câu tìm đồ chơi: phải để Gemini tư vấn, không được khớp nhầm FAQ.
@@ -73,6 +79,13 @@ const SEARCH_QUESTIONS = [
   'Bé nhà mình thích âm nhạc, gợi ý giúp với',
   'Có bộ lego nào cho thuê không?',
   'Có đồ chơi giáo dục nào giao được không?',
+  // Hồi quy 0202d6d: các câu này từng bị trả FAQ 'fees' / 'buy' trên prod.
+  'Bé thích xe, gợi ý đồ thuê từ ngày 15',
+  'Cho mình thuê đồ chơi từ ngày mai được không',
+  'Có đồ chơi mua lại nào cho bé trai không?',
+  'Mình muốn mua lại bộ lego cho con',
+  'Tìm đồ chơi tình trạng sản phẩm còn mới',
+  'Muốn thuê đồ chơi vận động cho con, tiền thuê rẻ thôi',
 ];
 
 describe('advisor FAQ', () => {
