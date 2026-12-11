@@ -118,7 +118,9 @@ export class RentalDisputeService extends RentalOrderCore {
       replyDueAt: this.replyDueAt(dispute, settings),
       resolvedAt: dispute.resolvedAt ?? undefined,
       claimant: this.claimantOf(dispute, order),
-      frozenAmount: order.pricing.rentalFee + order.pricing.depositAmount,
+      // Escrow giữ đúng số người thuê đã trả: R − V + D (V là phần giảm voucher)
+      frozenAmount:
+        order.pricing.rentalFee - voucherDiscountOf(order.pricing) + order.pricing.depositAmount,
       order: { id: order._id.toString(), code: order.code, status: order.status },
       toy: toys.get(order.toyId.toString()) ?? null,
       owner: users.get(order.ownerId.toString()) ?? null,
