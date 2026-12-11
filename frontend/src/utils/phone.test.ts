@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { normalizeVietnamPhone, toDomesticPhone } from './phone'
+import { DOMESTIC_MOBILE_PATTERN, normalizeVietnamPhone, toDomesticPhone } from './phone'
 
 // Mirrors server/tests/foundation/utils.test.ts (normalizeVietnamPhone): both sides must agree.
 describe('normalizeVietnamPhone', () => {
@@ -22,6 +22,18 @@ describe('normalizeVietnamPhone', () => {
       expect(normalizeVietnamPhone(value)).toBeUndefined()
     },
   )
+})
+
+// NEW-02: the address book must only keep numbers that Buy now accepts.
+describe('DOMESTIC_MOBILE_PATTERN', () => {
+  it.each(['0912345678', '0312345678', '0587654321', '0701234567', '0891234567'])('accepts %j', (value) => {
+    expect(DOMESTIC_MOBILE_PATTERN.test(value)).toBe(true)
+    expect(normalizeVietnamPhone(value)).toBeDefined()
+  })
+
+  it.each(['0212345678', '0123456789', '0412345678', '+84912345678', '091234567', ''])('refuses %j', (value) => {
+    expect(DOMESTIC_MOBILE_PATTERN.test(value)).toBe(false)
+  })
 })
 
 describe('toDomesticPhone', () => {

@@ -670,19 +670,31 @@ describe('donation posts (POST /donation-posts)', () => {
     const category = await Category.create({ name: 'Đồ chơi ngoài trời', slug: 'ngoai-troi-bug01', status: 'active' });
     await verifyDonor();
 
-    const cases: Array<[{ title?: string; description?: string }, string[]]> = [
-      [{ title: 'Súng bắn đạn nhựa' }, ['súng bắn đạn']],
-      [{ title: 'SUNG HOI tre em' }, ['súng hơi']],
-      [{ description: `${DESCRIPTION} Tặng kèm hộp Slime và pin cúc áo.` }, ['slime', 'pin cúc áo']],
-      [{ title: 'Bộ pháo hoa giấy' }, ['pháo hoa']],
+    // NEW-03: details.field is the box holding the word
+    const cases: Array<
+      [{ title?: string; description?: string }, string[], 'title' | 'description']
+    > = [
+      [{ title: 'Súng bắn đạn nhựa' }, ['súng bắn đạn'], 'title'],
+      [{ title: 'SUNG HOI tre em' }, ['súng hơi'], 'title'],
+      [
+        { description: `${DESCRIPTION} Tặng kèm hộp Slime và pin cúc áo.` },
+        ['slime', 'pin cúc áo'],
+        'description',
+      ],
+      [{ title: 'Bộ pháo hoa giấy' }, ['pháo hoa'], 'title'],
+      [
+        { title: 'Bộ pháo hoa giấy', description: `${DESCRIPTION} Có slime.` },
+        ['pháo hoa', 'slime'],
+        'title',
+      ],
     ];
-    for (const [text, terms] of cases) {
+    for (const [text, terms, field] of cases) {
       const res = await send('donor', String(category._id), 3, text);
       expect(res.status, JSON.stringify(text)).toBe(400);
       expect(res.body.error).toMatchObject({
         code: 'BANNED_TOY_TERM',
         message: 'Đồ chơi thuộc danh mục bị từ chối tiếp nhận, không thể tạo phiếu.',
-        details: { field: 'title', terms },
+        details: { field, terms },
       });
     }
     // Whole words only: "slimey" or "phao hoat" are not refused words

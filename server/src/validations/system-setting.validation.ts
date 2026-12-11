@@ -77,5 +77,8 @@ export type AdminSettingItem = z.infer<typeof adminSettingSchema>;
 export const publicSettingsSchema = z
   .object({
     withdrawal: z.object({ minAmount: z.number().int(), maxAmount: z.number().int() }),
+    reviewWindowDays: z
+      .number()
+      .openapi({ example: 14, description: 'UC24: days to review after completion.' }),
   })
   .openapi('PublicSystemSettings');

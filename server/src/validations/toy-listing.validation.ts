@@ -169,12 +169,15 @@ export function assertDonationPostSafe(post: {
   assertNoDonationBannedTerms(post.title, post.description);
 }
 
-/** 400 BANNED_TOY_TERM when a donation post's title or description holds a refused word. */
+/**
+ * 400 BANNED_TOY_TERM when a donation post's title or description holds a refused word.
+ * `details.field` names the box holding it: the title when the word is there, else the description (NEW-03).
+ */
 export function assertNoDonationBannedTerms(title: string, description: string): void {
   const terms = findDonationBannedTerms(title, description);
   if (terms.length > 0) {
     throw new AppError(400, 'BANNED_TOY_TERM', DONATION_BANNED_TERM_MESSAGE, {
-      field: 'title',
+      field: findDonationBannedTerms(title).length > 0 ? 'title' : 'description',
       terms,
     });
   }

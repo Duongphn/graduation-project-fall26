@@ -41,4 +41,6 @@ export interface ResetSettingInput {
 // GET /settings/public: values every user may see.
 export interface PublicSettings {
   withdrawal: { minAmount: number; maxAmount: number }
+  /** UC24: số ngày mỗi bên được đánh giá sau khi đơn hoàn tất (server cũ có thể chưa trả) */
+  reviewWindowDays?: number
 }

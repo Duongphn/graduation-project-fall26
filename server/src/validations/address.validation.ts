@@ -1,6 +1,10 @@
 import { z } from 'zod';
+import { DOMESTIC_MOBILE_PATTERN } from '../utils/phone.js';
 
-/** R03 III.6.1.1 (10): người nhận 2–50 ký tự, SĐT 10 số bắt đầu bằng 0, số nhà/đường 3–120 ký tự */
+/**
+ * R03 III.6.1.1 (10): người nhận 2–50 ký tự, SĐT di động 10 số bắt đầu bằng 0 (cùng luật với Mua ngay),
+ * số nhà/đường 3–120 ký tự. Chỉ kiểm khi ghi; địa chỉ cũ đã lưu vẫn đọc bình thường.
+ */
 const addressFields = {
   recipientName: z
     .string()
@@ -10,7 +14,10 @@ const addressFields = {
   phone: z
     .string()
     .trim()
-    .regex(/^0\d{9}$/, 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0'),
+    .regex(
+      DOMESTIC_MOBILE_PATTERN,
+      'Số điện thoại di động gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09',
+    ),
   province: z.string().trim().min(2, 'Chọn tỉnh/thành phố').max(100, 'Tỉnh/thành phố tối đa 100 ký tự'),
   ward: z.string().trim().min(2, 'Chọn phường/xã').max(100, 'Phường/xã tối đa 100 ký tự'),
   street: z

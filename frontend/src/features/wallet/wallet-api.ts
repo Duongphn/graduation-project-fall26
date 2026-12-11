@@ -53,6 +53,9 @@ export interface WalletTransactionParams {
   limit: number
   type?: WalletTransactionDirection
   kind?: string
+  /** Ngày theo giờ Việt Nam, dạng YYYY-MM-DD, tính cả hai đầu */
+  startDate?: string
+  endDate?: string
 }
 
 /** GET /wallets/me/transactions và GET /wallets/withdrawals trả danh sách trong `data` */
