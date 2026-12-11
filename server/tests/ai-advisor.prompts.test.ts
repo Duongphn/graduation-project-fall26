@@ -36,6 +36,23 @@ describe('buildExtractPrompt', () => {
   });
 });
 
+describe('ngữ cảnh đồ chơi (TC-EVAL-074: Gemini chặn "tìm cho bé 5 tuổi" khi thiếu ngữ cảnh)', () => {
+  it('câu mới luôn kèm ngữ cảnh phụ huynh tìm đồ chơi cho con', () => {
+    const prompt = buildExtractPrompt({
+      message: 'Vậy tìm cho bé 5 tuổi cũng được',
+      filters: filters(null),
+      history: [],
+    });
+    expect(prompt).toContain(
+      'Latest message (a parent looking for toys for their own child): Vậy tìm cho bé 5 tuổi cũng được',
+    );
+  });
+
+  it('system prompt nói rõ "bé" là con của phụ huynh đang mua đồ chơi', () => {
+    expect(buildExtractSystemPrompt([])).toContain('shopping for toys for their own child');
+  });
+});
+
 describe('buildExtractSystemPrompt', () => {
   it('ví dụ cập nhật tuổi không dùng tuổi trên 12', () => {
     expect(buildExtractSystemPrompt(['lap-rap-xep-hinh'])).not.toMatch(/"ageYears":1[3-8]/);
