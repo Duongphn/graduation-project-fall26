@@ -67,16 +67,22 @@ function setup(aiResult: DamageAssessmentAiResult | Error) {
 const actor = { userId: ownerId.toString(), actorType: 'USER' as const };
 
 describe('RentalDamageAssessmentService', () => {
-  it('chỉ trả đúng thông báo kiểm tra bằng mắt khi confidence dưới 80%', async () => {
+  it('trả thông báo kiểm tra bằng mắt kèm độ tin cậy và ngưỡng khi confidence dưới 80%', async () => {
     const { service, assessmentModel } = setup(result(0.79));
     await expect(service.assess(actor, orderId.toString())).resolves.toEqual({
       status: 'NEEDS_MANUAL_REVIEW',
       message: 'cần kiểm tra bằng mắt',
+      reason: 'LOW_CONFIDENCE',
+      confidence: 0.79,
+      threshold: 0.8,
+      attempts: 1,
+      maxAttempts: 3,
       cached: false,
     });
     expect(assessmentModel.create).toHaveBeenCalledWith(expect.objectContaining({
       status: 'NEEDS_MANUAL_REVIEW',
       manualReviewReason: 'LOW_CONFIDENCE',
+      confidence: 0.79,
     }));
   });
 
@@ -91,7 +97,72 @@ describe('RentalDamageAssessmentService', () => {
     await expect(service.assess(actor, orderId.toString())).resolves.toEqual({
       status: 'NEEDS_MANUAL_REVIEW',
       message: 'cần kiểm tra bằng mắt',
+      reason: 'GEMINI_ERROR',
+      attempts: 1,
+      maxAttempts: 3,
       cached: false,
+    });
+  });
+
+  it('getLatest trả kết quả đã lưu để reload trang không bị mất', async () => {
+    const rentalOrderModel = {
+      findById: vi.fn(() => ({ lean: vi.fn(async () => ({ ...order, status: 'DISPUTING' })) })),
+    } as unknown as Model<IRentalOrder>;
+    const assessmentModel = {
+      findOne: vi.fn(() => ({
+        lean: vi.fn(async () => ({
+          status: 'COMPLETED',
+          assessment: 'POSSIBLE_DAMAGE',
+          confidence: 0.92,
+          summary: 'Có vết nứt mới.',
+          findings: result(0.92).findings,
+          threshold: 0.8,
+        })),
+      })),
+    } as unknown as Model<IAiDamageAssessment>;
+    const service = new RentalDamageAssessmentService({
+      ai: new FakeAi(result(0.92)),
+      imageLoader: loader,
+      settings: { enabled: true, confidenceThreshold: 0.8, maxTotalBytes: 1024, promptVersion: 'v2' },
+      rentalOrderModel,
+      assessmentModel,
+    });
+    const adminActor = { userId: new mongoose.Types.ObjectId().toString(), actorType: 'ADMIN' as const };
+    const latest = await service.getLatest(adminActor, orderId.toString());
+    expect(latest).toMatchObject({ status: 'COMPLETED', confidence: 0.92, cached: true });
+  });
+
+  it('giới hạn số lần thử lại khi đã đạt maxAttemptsPerOrder', async () => {
+    const ai = new FakeAi(new Error('Gemini unavailable'));
+    const compareSpy = vi.spyOn(ai, 'compareImages');
+    const rentalOrderModel = {
+      findById: vi.fn(() => ({ lean: vi.fn(async () => order) })),
+    } as unknown as Model<IRentalOrder>;
+    const assessmentModel = {
+      findOne: vi.fn(() => ({
+        lean: vi.fn(async () => ({
+          status: 'NEEDS_MANUAL_REVIEW',
+          manualReviewReason: 'GEMINI_ERROR',
+          threshold: 0.8,
+          attempts: 3,
+        })),
+      })),
+    } as unknown as Model<IAiDamageAssessment>;
+    const service = new RentalDamageAssessmentService({
+      ai,
+      imageLoader: loader,
+      settings: { enabled: true, confidenceThreshold: 0.8, maxTotalBytes: 1024, maxAttemptsPerOrder: 3, promptVersion: 'v2' },
+      rentalOrderModel,
+      assessmentModel,
+    });
+    const res = await service.assess(actor, orderId.toString());
+    expect(compareSpy).not.toHaveBeenCalled();
+    expect(res).toMatchObject({
+      status: 'NEEDS_MANUAL_REVIEW',
+      attemptsExhausted: true,
+      attempts: 3,
+      maxAttempts: 3,
+      cached: true,
     });
   });
 });

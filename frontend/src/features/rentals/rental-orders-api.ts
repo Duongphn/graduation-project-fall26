@@ -1,4 +1,4 @@
-import { keepPreviousData, queryOptions } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import { App } from 'antd'
 import { useApiMutation } from '../../hooks/useApiMutation'
 import { ApiError } from '../../services/api-error'
@@ -282,6 +282,7 @@ export const rentalKeys = {
   list: (role: RentalListRole, filters: RentalListFilters) => ['rentals', role, filters] as const,
   detail: (orderId: string) => ['rentals', 'detail', orderId] as const,
   dispute: (orderId: string) => ['rentals', 'dispute', orderId] as const,
+  damageAssessment: (orderId: string) => ['rentals', 'damage-assessment', orderId] as const,
   vouchers: (orderId: string) => ['rentals', 'vouchers', orderId] as const,
 }
 
@@ -473,6 +474,17 @@ export interface DamageAssessmentFinding {
   returnPhotoIndexes: number[]
 }
 
+export type DamageAssessmentManualReason =
+  | 'FEATURE_DISABLED'
+  | 'MISSING_PHOTOS'
+  | 'IMAGE_DOWNLOAD_FAILED'
+  | 'LOW_CONFIDENCE'
+  | 'POOR_IMAGE_QUALITY'
+  | 'NOT_SAME_TOY'
+  | 'NOT_COMPARABLE'
+  | 'GEMINI_ERROR'
+  | 'INVALID_RESPONSE'
+
 export type RentalDamageAssessment =
   | {
       status: 'COMPLETED'
@@ -486,13 +498,30 @@ export type RentalDamageAssessment =
   | {
       status: 'NEEDS_MANUAL_REVIEW'
       message: 'cần kiểm tra bằng mắt'
+      reason?: DamageAssessmentManualReason
+      confidence?: number
+      threshold?: number
+      attempts?: number
+      maxAttempts?: number
+      attemptsExhausted?: boolean
       cached: boolean
     }
+
+/** Lấy kết quả đối chiếu AI đã lưu gần nhất của đơn thuê để không mất khi tải lại trang. */
+export const useLatestRentalDamageAssessment = (orderId: string) =>
+  useQuery({
+    queryKey: rentalKeys.damageAssessment(orderId),
+    queryFn: () => apiGet<RentalDamageAssessment | null>(`/rentals/${orderId}/damage-assessment`),
+    enabled: Boolean(orderId),
+    staleTime: 15_000,
+    retry: false,
+  })
 
 /** UC12: AI chỉ gợi ý từ ảnh giao/nhận/trả; không tự thay đổi lựa chọn quyết toán. */
 export const useRentalDamageAssessment = (orderId: string) =>
   useApiMutation({
     mutationFn: () => apiPost<RentalDamageAssessment>(`/rentals/${orderId}/damage-assessment`),
+    invalidate: [rentalKeys.damageAssessment(orderId)],
   })
 
 export type SettleInput = { result: 'GOOD' } | { result: 'DAMAGED'; photos: File[]; description: string }

@@ -52,6 +52,17 @@ describe('DisputeDecisionPanel (UC19)', () => {
     expect(screen.getByRole('button', { name: /Ra phán quyết/ })).toBeDisabled()
   })
 
+  it('allows ruling immediately once the other party has responded even before replyDueAt', () => {
+    renderPanel(
+      makeDispute({
+        replyDueAt: new Date(Date.now() + 5 * HOUR).toISOString(),
+        response: { message: 'Tôi không làm hỏng.', photos: [], respondedAt: new Date().toISOString() },
+      }),
+    )
+    expect(screen.queryByText(/Người thuê có thể phản hồi đến/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Ra phán quyết/ })).toBeEnabled()
+  })
+
   it('previews the split and sends ruling, rate and reason', async () => {
     resolve.mockResolvedValue(makeDispute({ status: 'resolved' }))
     const user = renderPanel(makeDispute())

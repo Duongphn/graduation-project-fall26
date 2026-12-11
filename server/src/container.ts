@@ -247,13 +247,21 @@ export function createContainer(overrides: ContainerOverrides = {}): Container {
           maxWaitMs: GEMINI_QUEUE_MAX_WAIT_MS,
         });
   const damageSettings = { ...aiConfig.damageAssessment, ...overrides.damageAssessmentSettings };
+  const damageLimiter =
+    damageSettings.requestsPerMinute === null
+      ? null
+      : new RequestLimiter({
+          maxRequests: damageSettings.requestsPerMinute,
+          windowMs: 60_000,
+          maxWaitMs: GEMINI_QUEUE_MAX_WAIT_MS,
+        });
   const damageAssessmentAi =
     overrides.damageAssessmentAi ??
     new GeminiDamageAssessmentClient({
-      apiKey: aiConfig.geminiApiKey,
+      apiKey: aiConfig.damageAssessmentApiKey,
       modelName: damageSettings.modelName,
       timeoutMs: damageSettings.timeoutMs,
-      limiter: geminiLimiter,
+      limiter: damageLimiter,
     });
   const damageImageLoader =
     overrides.damageImageLoader ??

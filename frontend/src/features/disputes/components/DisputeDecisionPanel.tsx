@@ -65,7 +65,7 @@ export function DisputeDecisionPanel({ dispute }: { dispute: DisputeDetail }) {
     return <DisputeResult dispute={dispute} />
   }
 
-  const waiting = new Date(dispute.replyDueAt).getTime() > now
+  const waiting = !dispute.response && new Date(dispute.replyDueAt).getTime() > now
   const upholds = ruling ? rulingUpholdsClaim(ruling, dispute.claimant) : false
   const appliedRate = upholds ? rate : 0
   const lateFee = dispute.rentalOrder.returnInfo?.lateFee ?? 0
