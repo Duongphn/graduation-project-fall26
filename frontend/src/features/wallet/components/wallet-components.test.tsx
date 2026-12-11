@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -103,5 +103,48 @@ describe('WalletHistoryFilters', () => {
     const directions = screen.getByRole('group', { name: 'Tiền vào hoặc tiền ra' })
     await userEvent.click(within(directions).getByRole('button', { name: 'Tiền ra' }))
     expect(onDirectionChange).toHaveBeenCalledWith('debit')
+  })
+})
+
+// BUG-06: "Từ ngày / Đến ngày" of the history
+describe('WalletHistoryFilters date range', () => {
+  const renderRange = (from?: string, to?: string) => {
+    const onDateRangeChange = vi.fn()
+    render(
+      <WalletHistoryFilters
+        type={undefined}
+        direction={undefined}
+        onTypeChange={vi.fn()}
+        onDirectionChange={vi.fn()}
+        from={from}
+        to={to}
+        onDateRangeChange={onDateRangeChange}
+      />,
+    )
+    return { onDateRangeChange, fromInput: screen.getByLabelText('Từ ngày'), toInput: screen.getByLabelText('Đến ngày') }
+  }
+
+  it('reports each date the user picks', () => {
+    const { onDateRangeChange, fromInput, toInput } = renderRange()
+    fireEvent.change(fromInput, { target: { value: '2026-12-01' } })
+    expect(onDateRangeChange).toHaveBeenLastCalledWith('2026-12-01', undefined)
+    fireEvent.change(toInput, { target: { value: '2026-12-10' } })
+    expect(onDateRangeChange).toHaveBeenLastCalledWith('2026-12-01', '2026-12-10')
+    expect(toInput).toHaveAttribute('min', '2026-12-01')
+  })
+
+  it('refuses a start date after the end date and keeps the applied filter', () => {
+    const { onDateRangeChange, fromInput } = renderRange('2026-12-01', '2026-12-10')
+    expect(fromInput).toHaveValue('2026-12-01')
+    fireEvent.change(fromInput, { target: { value: '2026-12-11' } })
+    expect(screen.getByRole('alert')).toHaveTextContent('Từ ngày không được sau Đến ngày.')
+    expect(fromInput).toHaveAttribute('aria-invalid', 'true')
+    expect(onDateRangeChange).not.toHaveBeenCalled()
+  })
+
+  it('clears both dates', async () => {
+    const { onDateRangeChange } = renderRange('2026-12-01', '2026-12-10')
+    await userEvent.click(screen.getByRole('button', { name: 'Bỏ chọn ngày' }))
+    expect(onDateRangeChange).toHaveBeenCalledWith(undefined, undefined)
   })
 })
