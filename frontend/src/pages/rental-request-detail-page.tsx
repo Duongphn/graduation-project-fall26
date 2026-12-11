@@ -17,7 +17,13 @@ import { RentalHandoverPanel, RentalHandoverRecord } from '../features/rentals/c
 import { RentalPayPanel } from '../features/rentals/components/rental-pay-panel'
 import { RentalReturnPanel, RentalReturnRecord } from '../features/rentals/components/rental-return-panel'
 import { RentalSettlePanel, RentalSettlementRecord } from '../features/rentals/components/rental-settle-panel'
-import { rentalDetailQuery, useOwnerRentalDecision, type RentalOrderDetail } from '../features/rentals/rental-orders-api'
+import { disputingStatusText } from '../features/rentals/dispute-status-text'
+import {
+  rentalDetailQuery,
+  rentalDisputeQuery,
+  useOwnerRentalDecision,
+  type RentalOrderDetail,
+} from '../features/rentals/rental-orders-api'
 import {
   describeReturnDue,
   estimateLateFee,
@@ -99,6 +105,8 @@ function DecisionPanel({ order, isOwner, isRenter, now }: DecisionPanelProps) {
   const { accept, reject } = useOwnerRentalDecision(order.id, order.toyId)
   const busy = accept.isPending || reject.isPending
   const remaining = order.timer ? formatRemaining(order.timer.dueAt, now) : null
+  // Cùng query với RentalDisputePanel nên không gọi API thêm; cần để biết bên kia đã phản hồi chưa
+  const dispute = useQuery({ ...rentalDisputeQuery(order.id), enabled: order.status === 'DISPUTING' })
 
   if (order.status === 'PENDING' && isOwner && remaining && order.timer) {
     return (
@@ -242,17 +250,14 @@ function DecisionPanel({ order, isOwner, isRenter, now }: DecisionPanelProps) {
     text = isOwner
       ? 'Tiền thuê sau phí nền tảng (cộng phí trả trễ nếu có) đã vào ví của bạn. Xem chi tiết ở mục Quyết toán.'
       : `${formatVnd(refund)} tiền cọc đã được hoàn vào ví của bạn. Cảm ơn bạn đã giữ gìn đồ chơi.`
-  } else if (order.status === 'DISPUTING' && !order.settlement) {
-    // Người thuê khiếu nại khi nhận đồ (UC17): đơn chưa qua quyết toán
-    title = isRenter ? 'Đã gửi khiếu nại' : 'Người thuê khiếu nại tình trạng đồ chơi'
-    text = isRenter
-      ? 'Chủ đồ có 72 giờ để phản hồi, sau đó quản trị viên ToyFlow xem ảnh của hai bên rồi quyết định phần tiền thuê.'
-      : 'Xem nội dung khiếu nại và gửi phản hồi kèm ảnh trong 72 giờ. Tiền thuê và tiền cọc được giữ đến khi có phán quyết.'
   } else if (order.status === 'DISPUTING') {
-    title = isOwner ? 'Đã mở khiếu nại hư hỏng' : 'Chủ đồ báo đồ chơi bị hư hỏng'
-    text = isOwner
-      ? 'Quản trị viên ToyFlow sẽ xem ảnh lúc giao, lúc trả và ảnh bằng chứng của bạn rồi quyết định phần tiền cọc.'
-      : 'Tiền thuê và tiền cọc đang được giữ trong lúc quản trị viên ToyFlow xem xét. Bạn có 72 giờ để phản hồi kèm ảnh lúc nhận và lúc trả.'
+    // Không có quyết toán: người thuê khiếu nại khi nhận đồ (UC17); có: chủ đồ báo hư hỏng khi đối soát (UC11)
+    ;({ title, text } = disputingStatusText({
+      isOwner,
+      claimant: order.settlement ? 'owner' : 'renter',
+      dispute: dispute.data,
+      now,
+    }))
   } else if (order.status === 'REJECTED') {
     title = 'Đã từ chối yêu cầu'
     text = order.rejectionReason ? `Lý do: ${order.rejectionReason}` : null
