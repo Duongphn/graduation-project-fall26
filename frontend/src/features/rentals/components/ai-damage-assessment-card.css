@@ -4,6 +4,9 @@
   padding: 1rem;
   border: 1px solid #dbe4f0;
   border-radius: 14px;
+  /* Nền thẻ luôn sáng nên chữ cũng phải đặt màu tối cố định; nếu kế thừa thì giao diện tối
+     cho chữ sáng trên nền trắng (BUG-02 test prod 11/12) */
+  color: #1f2a37;
   background: linear-gradient(145deg, #f8fbff, #fff);
 }
 
@@ -15,7 +18,7 @@
 }
 
 .ai-damage-card__heading > svg { flex: 0 0 auto; color: #3157a4; }
-.ai-damage-card__heading h3 { margin: 0; font-size: 1rem; }
+.ai-damage-card__heading h3 { margin: 0; font-size: 1rem; color: #1f2a37; }
 .ai-damage-card__heading p,
 .ai-damage-card__result > p { margin: 0.3rem 0 0; color: #526173; }
 .ai-damage-card__button,
