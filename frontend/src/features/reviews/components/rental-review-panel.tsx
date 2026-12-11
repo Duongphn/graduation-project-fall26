@@ -6,7 +6,14 @@ import { QueryErrorAlert } from '../../../components/common'
 import { formatDateTime, formatRemaining } from '../../rentals/rental-display'
 import type { RentalOrderDetail } from '../../rentals/rental-orders-api'
 import { hasBlockedContactDetails } from '../../toy-listings/contact-details'
-import { orderReviewsQuery, RATING_WORDS, REVIEW_COMMENT_MAX, useSubmitRentalReview, type Review } from '../reviews-api'
+import {
+  orderReviewsQuery,
+  RATING_WORDS,
+  REVIEW_COMMENT_MAX,
+  useReviewWindowDays,
+  useSubmitRentalReview,
+  type Review,
+} from '../reviews-api'
 import { ReviewItem } from './review-item'
 import { StarInput, StarRating } from './star-rating'
 
@@ -20,12 +27,14 @@ interface RentalReviewPanelProps {
 }
 
 /**
- * Đánh giá sau khi đơn hoàn tất (UC24): mỗi bên chấm bên kia một lần trong 14 ngày sau quyết toán.
+ * Đánh giá sau khi đơn hoàn tất (UC24): mỗi bên chấm bên kia một lần trong số ngày
+ * Admin cấu hình (mặc định 14) sau quyết toán.
  * Người thuê chấm thêm đồ chơi (vào điểm trung bình của tin); chủ đồ chỉ chấm người thuê.
  * Chỉ hiện khi đơn COMPLETED — đơn đang khiếu nại hay đã huỷ không có phần này.
  */
 export function RentalReviewPanel({ order, isRenter, now }: RentalReviewPanelProps) {
   const reviews = useQuery(orderReviewsQuery(order.id))
+  const windowDays = useReviewWindowDays()
   const counterpart = isRenter ? 'chủ đồ' : 'người thuê'
 
   if (reviews.isPending) {
@@ -63,7 +72,7 @@ export function RentalReviewPanel({ order, isRenter, now }: RentalReviewPanelPro
         <MyReview review={myReview} />
       ) : (
         <p className="review-panel__text">
-          Mỗi bên có 14 ngày sau khi quyết toán để đánh giá. Đơn này đã quá thời hạn đó.
+          Mỗi bên có {windowDays} ngày sau khi quyết toán để đánh giá. Đơn này đã quá thời hạn đó.
         </p>
       )}
 

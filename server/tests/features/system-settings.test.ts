@@ -263,7 +263,16 @@ describe('Admin system settings (UC30)', () => {
     expect(response.status).toBe(200);
     expect(response.body.data).toEqual({
       withdrawal: { minAmount: 100_000, maxAmount: 20_000_000 },
+      reviewWindowDays: 14,
     });
+  });
+
+  it('serves the review window the review service uses (BUG-05)', async () => {
+    await SystemSetting.collection.insertOne({ key: 'rental.reviewWindowDays', value: '10' });
+    const response = await request(app).get('/api/v1/settings/public');
+    expect(response.status).toBe(200);
+    expect(response.body.data.reviewWindowDays).toBe(10);
+    expect((await new SystemSettingService().getRentalSettings()).reviewWindowDays).toBe(10);
   });
 
   it('is documented in the OpenAPI document', () => {

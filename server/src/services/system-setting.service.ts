@@ -22,6 +22,8 @@ const RENTAL_RATE_MAX: Partial<Record<keyof RentalSettings, number>> = { cancelF
 /** Settings that a public page may show (GET /settings/public): no Admin-only threshold. */
 export interface PublicSettings {
   withdrawal: WithdrawalLimits;
+  /** Days after an order is completed during which each party may review the other (UC24). */
+  reviewWindowDays: number;
 }
 
 /**
@@ -167,6 +169,10 @@ export class SystemSettingService {
   }
 
   public async getPublicSettings(): Promise<PublicSettings> {
-    return { withdrawal: await this.getWithdrawalLimits() };
+    const [withdrawal, rental] = await Promise.all([
+      this.getWithdrawalLimits(),
+      this.getRentalSettings(),
+    ]);
+    return { withdrawal, reviewWindowDays: rental.reviewWindowDays };
   }
 }

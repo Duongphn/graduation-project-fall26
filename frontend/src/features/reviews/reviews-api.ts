@@ -1,6 +1,17 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { useApiMutation } from '../../hooks/useApiMutation'
 import { apiGet, apiPost } from '../../services/http'
+import { usePublicSettings } from '../system-settings/hooks'
+
+/** Hạn đánh giá mặc định (ngày) khi chưa tải được cấu hình hệ thống */
+export const DEFAULT_REVIEW_WINDOW_DAYS = 14
+
+/** Số ngày được đánh giá sau khi đơn hoàn tất, đọc từ GET /settings/public (Admin có thể đổi) */
+export function useReviewWindowDays(): number {
+  const { data } = usePublicSettings()
+  const days = data?.reviewWindowDays
+  return typeof days === 'number' && days > 0 ? days : DEFAULT_REVIEW_WINDOW_DAYS
+}
 
 /**
  * Đánh giá sau đơn thuê (UC24) — server/docs/api/reviews.md

@@ -7,7 +7,12 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { QueryErrorAlert } from '../components/common'
 import { profileQuery } from '../features/profile/profile-queries'
 import { ReviewItem, ReviewListSkeleton } from '../features/reviews/components/review-item'
-import { REVIEWS_PAGE_SIZE, userReviewsQuery, type ReceivedRole } from '../features/reviews/reviews-api'
+import {
+  REVIEWS_PAGE_SIZE,
+  useReviewWindowDays,
+  userReviewsQuery,
+  type ReceivedRole,
+} from '../features/reviews/reviews-api'
 import { AccountLayout } from '../layouts/account/account-layout'
 import { PATHS } from '../routes/paths'
 
@@ -43,6 +48,7 @@ export function MyReviewsPage() {
   const profile = useQuery(profileQuery)
   const userId = profile.data?.id ?? ''
   const list = useQuery({ ...userReviewsQuery(userId, role, page), enabled: Boolean(userId) })
+  const windowDays = useReviewWindowDays()
 
   useEffect(() => {
     document.title = 'Đánh giá nhận được | ToyFlow'
@@ -160,10 +166,10 @@ export function MyReviewsPage() {
             <section className="tf-card tf-card--side" aria-labelledby="review-window-title">
               <h2 id="review-window-title" className="reviews-page__note-title">
                 <CalendarClock aria-hidden />
-                Hạn đánh giá 14 ngày
+                Hạn đánh giá {windowDays} ngày
               </h2>
               <p className="reviews-page__note-text">
-                Sau khi đơn hoàn tất, mỗi bên có 14 ngày để đánh giá nhau. Đánh giá đã gửi không sửa hay xoá được.
+                Sau khi đơn hoàn tất, mỗi bên có {windowDays} ngày để đánh giá nhau. Đánh giá đã gửi không sửa hay xoá được.
               </p>
             </section>
           </aside>
