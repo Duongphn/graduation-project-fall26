@@ -17,7 +17,7 @@ import { z } from '../validations/zod.js';
 const reviewSchema = z
   .object({
     id: objectIdSchema,
-    direction: z.enum(['RENTER_TO_OWNER', 'OWNER_TO_RENTER']),
+    direction: z.enum(['RENTER_TO_OWNER', 'OWNER_TO_RENTER', 'BUYER_TO_SELLER']),
     reviewer: z.object({
       id: objectIdSchema,
       fullName: z.string(),
@@ -66,6 +66,12 @@ const submitBody = z.object({
   comment: z.string().max(1000).optional(),
 });
 
+const purchaseSubmitBody = z.object({
+  userRating: z.number().int().min(1).max(5).openapi({ description: 'Stars for the Seller.' }),
+  toyRating: z.number().int().min(1).max(5).openapi({ description: 'Stars for the toy.' }),
+  comment: z.string().max(1000).optional(),
+});
+
 const tags = ['Reviews'];
 
 openApiRegistry.registerPath({
@@ -105,11 +111,52 @@ openApiRegistry.registerPath({
 });
 
 openApiRegistry.registerPath({
+  method: 'post',
+  path: '/api/v1/purchase-orders/{id}/reviews',
+  tags,
+  summary: 'The Buyer rates the Seller and the toy of a completed purchase order (UC24)',
+  description:
+    'Only the Buyer, once, within reviewWindowDays of completion; Sellers do not rate Buyers and ' +
+    'the rating does not change any Trust Score. 400 INVALID_ORDER_ID, 400 VALIDATION_ERROR, ' +
+    '400 CONTACT_DETAILS_NOT_ALLOWED, 403 FORBIDDEN (Seller or not a party), 404 ORDER_NOT_FOUND, ' +
+    '409 ORDER_NOT_COMPLETED, 409 REVIEW_WINDOW_CLOSED, 409 ALREADY_REVIEWED.',
+  security: bearerAuthSecurity,
+  request: {
+    params: idParamsSchema,
+    body: { content: jsonContent(purchaseSubmitBody) },
+  },
+  responses: {
+    201: { description: 'Review saved', content: jsonContent(successResponseSchema(reviewSchema)) },
+    ...errorResponses(400, 401, 403, 404, 409),
+  },
+});
+
+openApiRegistry.registerPath({
+  method: 'get',
+  path: '/api/v1/purchase-orders/{id}/reviews',
+  tags,
+  summary: 'The review of a purchase order and whether the Buyer can still review',
+  description:
+    "Buyer: myReview is their review. Seller: theirReview is the Buyer's review, canReview is " +
+    'always false. 403 FORBIDDEN for anyone else.',
+  security: bearerAuthSecurity,
+  request: { params: idParamsSchema },
+  responses: {
+    200: {
+      description: 'The review, canReview and the deadline',
+      content: jsonContent(successResponseSchema(orderReviewsSchema)),
+    },
+    ...errorResponses(400, 401, 403, 404),
+  },
+});
+
+openApiRegistry.registerPath({
   method: 'get',
   path: '/api/v1/toys/{id}/reviews',
   tags,
   summary: 'Public reviews of a toy, newest first',
-  description: 'Only reviews written by renters. 404 TOY_NOT_FOUND unless the toy is active.',
+  description:
+    'Only reviews written by renters and buyers. 404 TOY_NOT_FOUND unless the toy is active.',
   request: { params: idParamsSchema, query: z.object(listQuery) },
   responses: {
     200: { description: 'One page of reviews', content: jsonContent(pageOf(reviewSchema)) },
@@ -123,10 +170,11 @@ openApiRegistry.registerPath({
   tags,
   summary: 'Public reviews a user received, newest first',
   description:
-    'role=owner: received as owner; role=renter: received as renter. 404 USER_NOT_FOUND.',
+    'role=owner: received as owner; role=renter: received as renter; role=seller: received as ' +
+    'seller of a purchase. 404 USER_NOT_FOUND.',
   request: {
     params: idParamsSchema,
-    query: z.object({ role: z.enum(['owner', 'renter']).optional(), ...listQuery }),
+    query: z.object({ role: z.enum(['owner', 'renter', 'seller']).optional(), ...listQuery }),
   },
   responses: {
     200: { description: 'One page of reviews', content: jsonContent(pageOf(reviewSchema)) },

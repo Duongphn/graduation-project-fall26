@@ -2,6 +2,8 @@
 
 After a rental order is `COMPLETED`, each party can review the other once. Renters also rate the toy, which feeds the toy's public rating.
 
+After a purchase order is `COMPLETED`, only the Buyer reviews: the Seller (`userRating`) and the toy (`toyRating`). Sellers do not rate Buyers.
+
 Reviews do not change `users.trust.score` yet. How reviews should affect the Trust Score (GB-29, UC29) is still to be decided.
 
 Responses use `{ "success": true, "data": ... }`; errors use `{ "success": false, "error": { "code", "message", "details?" } }`. All paths are under `/api/v1`.
@@ -14,7 +16,9 @@ Responses use `{ "success": true, "data": ... }`; errors use `{ "success": false
 |---|---|---|---|
 | `POST` | `/rentals/:id/reviews` | Party | Reviews the other party of a completed order |
 | `GET` | `/rentals/:id/reviews` | Party | My review, their review, and whether I can still review |
-| `GET` | `/toys/:id/reviews` | Public | Reviews of a toy (written by renters), newest first |
+| `POST` | `/purchase-orders/:id/reviews` | Buyer | The Buyer rates the Seller and the toy of a completed purchase |
+| `GET` | `/purchase-orders/:id/reviews` | Party | The purchase review and whether the Buyer can still review |
+| `GET` | `/toys/:id/reviews` | Public | Reviews of a toy (written by renters and buyers), newest first |
 | `GET` | `/users/:id/reviews` | Public | Reviews a user received, newest first |
 
 ---
@@ -25,6 +29,7 @@ Responses use `{ "success": true, "data": ... }`; errors use `{ "success": false
 - One review per party per order (unique index `review_once_per_order`).
 - The Renter writes `RENTER_TO_OWNER` and must send `toyRating`. The Owner writes `OWNER_TO_RENTER` and must not send `toyRating`.
 - `comment` is optional, at most 1000 characters after trim; phone numbers, emails and links are refused.
+- Purchase: the Buyer writes `BUYER_TO_SELLER` with `userRating` and `toyRating` (both required), within `rental.reviewWindowDays` of `completedAt` (Buyer confirmed receipt or auto-complete). It does not change any Trust Score: only `OWNER_TO_RENTER` ratings feed the Renter's Trust Score.
 - Reviews cannot be edited or deleted.
 - The reviewee is notified (`Bạn có đánh giá mới`). A toy rating is added to `toys.rating` in the same transaction.
 - The reviewer is shown as `{ id, fullName, avatar? }` only, never phone or email.
@@ -68,14 +73,21 @@ Responses use `{ "success": true, "data": ... }`; errors use `{ "success": false
   ```
   `canReview` is true when the order is `COMPLETED`, the deadline has not passed and I have not reviewed. `reviewDeadline` is `null` until the order is completed.
 
-## 3. Reviews of a Toy (public)
+## 3. Purchase Order Reviews
+- **Method / Path**: `POST /api/v1/purchase-orders/:id/reviews`, `GET /api/v1/purchase-orders/:id/reviews`
+- **Auth**: User token. `POST`: only the Buyer (`403 FORBIDDEN` for the Seller or anyone else). `GET`: Buyer or Seller (`403 FORBIDDEN` for anyone else).
+- **Body** (`POST`): `{ "userRating": 5, "toyRating": 4, "comment": "Đóng gói cẩn thận." }`, `201` with the ReviewDto (`direction: "BUYER_TO_SELLER"`). The Seller is notified (`PURCHASE_ORDER`, link `/purchases/:id`).
+- **GET** returns the same shape as section 2: for the Buyer `myReview` is their review; for the Seller `theirReview` is the Buyer's review and `canReview` is always `false`.
+- Bad id: `400 INVALID_ORDER_ID`; unknown order: `404 ORDER_NOT_FOUND`.
+
+## 4. Reviews of a Toy (public)
 - **Method / Path**: `GET /api/v1/toys/:id/reviews?page=1&limit=20`
-- Only reviews written by renters. Only an `active` toy has public reviews, otherwise `404 TOY_NOT_FOUND`.
+- Only reviews written by renters and buyers. Only an `active` toy has public reviews, otherwise `404 TOY_NOT_FOUND`.
 - **Response (`200 OK`)**: `data` is `{ "items": [ReviewDto], "total", "page", "limit" }`.
 
-## 4. Reviews a User Received (public)
-- **Method / Path**: `GET /api/v1/users/:id/reviews?role=owner|renter&page=1&limit=20`
-- `role=owner` returns reviews received as an Owner, `role=renter` as a Renter; omitted returns both. Unknown user: `404 USER_NOT_FOUND`.
+## 5. Reviews a User Received (public)
+- **Method / Path**: `GET /api/v1/users/:id/reviews?role=owner|renter|seller&page=1&limit=20`
+- `role=owner` returns reviews received as an Owner, `role=renter` as a Renter, `role=seller` as the Seller of a purchase; omitted returns all. Unknown user: `404 USER_NOT_FOUND`.
 - Same page shape as above.
 
 `page` is at least 1 (default 1); `limit` is 1 to 50 (default 20), and a larger value is refused with `400 VALIDATION_ERROR`, not clamped.
@@ -99,7 +111,10 @@ Toy DTOs (search, detail, showcase, owner lists) carry `rating: { "average": num
 | `VALIDATION_ERROR` | 400 | Rating not an integer 1 to 5, missing `toyRating` for a Renter, `toyRating` sent by an Owner, comment over 1000 characters, bad `page`/`limit`/`role` |
 | `CONTACT_DETAILS_NOT_ALLOWED` | 400 | Comment contains a phone number, email or link |
 | `UNAUTHORIZED` | 401 | Missing token on a party route |
+| `INVALID_ORDER_ID` | 400 | Purchase order id is not an ObjectId |
+| `FORBIDDEN` | 403 | Purchase: the Seller submits, or the caller is not a party |
 | `RENTAL_NOT_FOUND` | 404 | Bad id, unknown order, or caller is not a party |
+| `ORDER_NOT_FOUND` | 404 | Unknown purchase order |
 | `TOY_NOT_FOUND` | 404 | Toy missing or not active |
 | `USER_NOT_FOUND` | 404 | Unknown user |
 | `ORDER_NOT_COMPLETED` | 409 | Order is not `COMPLETED` |

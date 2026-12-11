@@ -4,8 +4,14 @@ import type {
   RentalNotifier,
   RentalSettingsProvider,
 } from '../interfaces/rental-order.ports.js';
+import { PurchaseOrder, type IPurchaseOrder } from '../models/purchase-order.model.js';
 import { RentalOrder, type IRentalOrder } from '../models/rental-order.model.js';
-import { Review, type IReview, type ReviewDirection } from '../models/review.model.js';
+import {
+  Review,
+  type IReview,
+  type ReviewDirection,
+  type ReviewOrderType,
+} from '../models/review.model.js';
 import { Toy, type IToy } from '../models/toy.model.js';
 import { User, type IUser } from '../models/user.model.js';
 import { withTransaction } from '../repositories/transaction.js';
@@ -13,7 +19,12 @@ import type { RequestActor } from '../types/request-actor.js';
 import { AppError } from '../utils/app-error.js';
 import { hasBlockedContactDetails } from '../utils/contact-details.js';
 import { isDuplicateKeyError } from '../utils/mongo-errors.js';
-import { validateSubmitReviewInput, type ReviewListQuery } from '../validations/review.validation.js';
+import {
+  validateSubmitReviewInput,
+  type ReviewListQuery,
+  type SubmitReviewInput,
+} from '../validations/review.validation.js';
+import { notificationLinks } from './notification.links.js';
 import {
   type OrderReviewsDto,
   type Paginated,
@@ -29,11 +40,19 @@ export interface ReviewServiceDeps {
   notifier: RentalNotifier;
   reviewModel?: Model<IReview>;
   rentalOrderModel?: Model<IRentalOrder>;
+  purchaseOrderModel?: Model<IPurchaseOrder>;
   toyModel?: Model<IToy>;
   userModel?: Model<IUser>;
 }
 
 const DAY_MS = 86_400_000;
+
+/** `role` of GET /users/:id/reviews: the side the user was on when they received the review. */
+const ROLE_DIRECTION: Record<NonNullable<ReviewListQuery['role']>, ReviewDirection> = {
+  owner: 'RENTER_TO_OWNER',
+  renter: 'OWNER_TO_RENTER',
+  seller: 'BUYER_TO_SELLER',
+};
 
 export class ReviewService {
   private readonly clock: Clock;
@@ -41,6 +60,7 @@ export class ReviewService {
   private readonly notifier: RentalNotifier;
   private readonly reviewModel: Model<IReview>;
   private readonly rentalOrderModel: Model<IRentalOrder>;
+  private readonly purchaseOrderModel: Model<IPurchaseOrder>;
   private readonly toyModel: Model<IToy>;
   private readonly userModel: Model<IUser>;
 
@@ -50,6 +70,7 @@ export class ReviewService {
     this.notifier = deps.notifier;
     this.reviewModel = deps.reviewModel ?? Review;
     this.rentalOrderModel = deps.rentalOrderModel ?? RentalOrder;
+    this.purchaseOrderModel = deps.purchaseOrderModel ?? PurchaseOrder;
     this.toyModel = deps.toyModel ?? Toy;
     this.userModel = deps.userModel ?? User;
   }
@@ -79,64 +100,20 @@ export class ReviewService {
       throw new AppError(400, 'VALIDATION_ERROR', 'Chủ đồ chơi không đánh giá đồ chơi.');
     }
 
-    if (input.comment && hasBlockedContactDetails(input.comment)) {
-      throw new AppError(
-        400,
-        'CONTACT_DETAILS_NOT_ALLOWED',
-        'Nhận xét không được chứa số điện thoại, email hoặc liên kết.',
-      );
-    }
+    this.assertNoContactDetails(input);
 
-    const existing = await this.reviewModel.exists({
-      orderType: 'rental_order',
-      orderId: order._id,
-      reviewerId: actor.userId,
-    });
-    if (existing) {
-      throw new AppError(409, 'ALREADY_REVIEWED', 'Bạn đã đánh giá đơn thuê này rồi.');
-    }
-
-    const reviewer = await this.reviewerOf(actor.userId);
     const direction: ReviewDirection = isRenter ? 'RENTER_TO_OWNER' : 'OWNER_TO_RENTER';
     const revieweeId = isRenter ? order.ownerId : order.renterId;
-
-    let created: IReview;
-    try {
-      created = await withTransaction(async (session) => {
-        const [review] = await this.reviewModel.create(
-          [
-            {
-              orderType: 'rental_order',
-              orderId: order._id,
-              direction,
-              reviewerId: new mongoose.Types.ObjectId(actor.userId),
-              revieweeId,
-              toyId: order.toyId,
-              userRating: input.userRating,
-              ...(input.toyRating !== undefined ? { toyRating: input.toyRating } : {}),
-              ...(input.comment ? { comment: input.comment } : {}),
-            },
-          ],
-          { session },
-        );
-        if (input.toyRating !== undefined) {
-          await this.toyModel.updateOne(
-            { _id: order.toyId },
-            { $inc: { 'rating.sum': input.toyRating, 'rating.count': 1 } },
-            { session },
-          );
-        }
-        if (direction === 'OWNER_TO_RENTER') {
-          await this.recomputeTrustScore(revieweeId, session);
-        }
-        return review as IReview;
-      });
-    } catch (err) {
-      if (isDuplicateKeyError(err)) {
-        throw new AppError(409, 'ALREADY_REVIEWED', 'Bạn đã đánh giá đơn thuê này rồi.');
-      }
-      throw err;
-    }
+    const created = await this.saveReview({
+      orderType: 'rental_order',
+      orderId: order._id,
+      toyId: order.toyId,
+      actor,
+      direction,
+      revieweeId,
+      input,
+      alreadyReviewed: 'Bạn đã đánh giá đơn thuê này rồi.',
+    });
 
     try {
       await this.notifier.notify({
@@ -148,7 +125,62 @@ export class ReviewService {
       // A failed notification never undoes a saved review.
     }
 
-    return toReviewDto(created, reviewer);
+    return toReviewDto(created, await this.reviewerOf(actor.userId));
+  }
+
+  /**
+   * UC24 for a purchase: only the Buyer rates, the Seller (userRating) and the toy (toyRating,
+   * required), once, within reviewWindowDays after the order is COMPLETED. Sellers do not rate
+   * Buyers, and the rating never touches a Trust Score (that comes only from Owners rating Renters).
+   */
+  public async submitPurchaseReview(
+    actor: RequestActor,
+    orderId: string,
+    body: unknown,
+  ): Promise<ReviewDto> {
+    const order = await this.loadPurchaseForParty(actor, orderId);
+    if (order.buyerId.toString() !== actor.userId) {
+      throw new AppError(403, 'FORBIDDEN', 'Chỉ người mua mới đánh giá được đơn mua này.');
+    }
+
+    if (order.status !== 'COMPLETED') {
+      throw new AppError(409, 'ORDER_NOT_COMPLETED', 'Chỉ có thể đánh giá đơn đã hoàn tất.');
+    }
+    const deadline = await this.purchaseDeadlineOf(order);
+    if (!deadline || this.clock.now().getTime() > deadline.getTime()) {
+      throw new AppError(409, 'REVIEW_WINDOW_CLOSED', 'Đã quá thời hạn đánh giá đơn mua này.');
+    }
+
+    const input = validateSubmitReviewInput(body);
+    if (input.toyRating === undefined) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Vui lòng đánh giá đồ chơi.');
+    }
+    this.assertNoContactDetails(input);
+
+    const created = await this.saveReview({
+      orderType: 'purchase_order',
+      orderId: order._id,
+      toyId: order.toyId,
+      actor,
+      direction: 'BUYER_TO_SELLER',
+      revieweeId: order.sellerId,
+      input,
+      alreadyReviewed: 'Bạn đã đánh giá đơn mua này rồi.',
+    });
+
+    try {
+      await this.notifier.notify({
+        userId: order.sellerId.toString(),
+        title: 'Bạn có đánh giá mới',
+        body: `Đơn bán ${order.code} vừa được người mua đánh giá ${input.userRating}★.`,
+        type: 'PURCHASE_ORDER',
+        link: notificationLinks.purchaseOrder(order._id.toString()),
+      });
+    } catch {
+      // A failed notification never undoes a saved review.
+    }
+
+    return toReviewDto(created, await this.reviewerOf(actor.userId));
   }
 
   public async getRentalReviews(actor: RequestActor, orderId: string): Promise<OrderReviewsDto> {
@@ -173,23 +205,55 @@ export class ReviewService {
     };
   }
 
-  /** Reviews of a toy written by its renters, newest first. Only an active toy has public reviews. */
+  /** The Buyer sees their own review; the Seller sees the review they received and never a form. */
+  public async getPurchaseReviews(actor: RequestActor, orderId: string): Promise<OrderReviewsDto> {
+    const order = await this.loadPurchaseForParty(actor, orderId);
+    const isBuyer = order.buyerId.toString() === actor.userId;
+    const review = await this.reviewModel.findOne({
+      orderType: 'purchase_order',
+      orderId: order._id,
+      direction: 'BUYER_TO_SELLER',
+    });
+
+    const completed = order.status === 'COMPLETED';
+    const deadline = completed ? await this.purchaseDeadlineOf(order) : null;
+    const canReview =
+      isBuyer &&
+      completed &&
+      deadline !== null &&
+      this.clock.now().getTime() <= deadline.getTime() &&
+      !review;
+
+    const dto = review ? toReviewDto(review, await this.reviewerOf(review.reviewerId.toString())) : null;
+    return {
+      myReview: isBuyer ? dto : null,
+      theirReview: isBuyer ? null : dto,
+      canReview,
+      reviewDeadline: deadline ? deadline.toISOString() : null,
+    };
+  }
+
+  /** Reviews of a toy written by its renters and buyers, newest first. Only an active toy has public reviews. */
   public async listToyReviews(toyId: string, query: ReviewListQuery): Promise<Paginated<ReviewDto>> {
     const toy = mongoose.Types.ObjectId.isValid(toyId)
       ? await this.toyModel.findOne({ _id: toyId, status: 'active' }).select('_id')
       : null;
     if (!toy) throw new AppError(404, 'TOY_NOT_FOUND', 'Không tìm thấy đồ chơi.');
-    return this.listPage({ toyId: toy._id, direction: 'RENTER_TO_OWNER' }, query);
+    return this.listPage(
+      { toyId: toy._id, direction: { $in: ['RENTER_TO_OWNER', 'BUYER_TO_SELLER'] } },
+      query,
+    );
   }
 
-  /** Reviews received by a user; `role` picks those received as owner or as renter. */
+  /** Reviews received by a user; `role` picks those received as owner, as renter or as seller. */
   public async listUserReviews(userId: string, query: ReviewListQuery): Promise<Paginated<ReviewDto>> {
     const user = mongoose.Types.ObjectId.isValid(userId)
       ? await this.userModel.findById(userId).select('_id')
       : null;
     if (!user) throw new AppError(404, 'USER_NOT_FOUND', 'Không tìm thấy người dùng.');
-    const direction: ReviewDirection | undefined =
-      query.role === 'owner' ? 'RENTER_TO_OWNER' : query.role === 'renter' ? 'OWNER_TO_RENTER' : undefined;
+    const direction: ReviewDirection | undefined = query.role
+      ? ROLE_DIRECTION[query.role]
+      : undefined;
     return this.listPage({ revieweeId: user._id, ...(direction ? { direction } : {}) }, query);
   }
 
@@ -231,6 +295,80 @@ export class ReviewService {
     return new Date(completedAt.getTime() + reviewWindowDays * DAY_MS);
   }
 
+  /** The window opens when the purchase is completed (Buyer confirmed receipt or auto-complete). */
+  private async purchaseDeadlineOf(order: IPurchaseOrder): Promise<Date | null> {
+    const completedAt = order.completedAt ?? order.settlement?.settledAt;
+    if (!completedAt) return null;
+    const { reviewWindowDays } = await this.settings.getRentalSettings();
+    return new Date(completedAt.getTime() + reviewWindowDays * DAY_MS);
+  }
+
+  private assertNoContactDetails(input: SubmitReviewInput): void {
+    if (input.comment && hasBlockedContactDetails(input.comment)) {
+      throw new AppError(
+        400,
+        'CONTACT_DETAILS_NOT_ALLOWED',
+        'Nhận xét không được chứa số điện thoại, email hoặc liên kết.',
+      );
+    }
+  }
+
+  /**
+   * Saves the review once per order and reviewer, adds the toy rating to the toy's average and,
+   * for an Owner rating a Renter only, recomputes the Renter's Trust Score.
+   */
+  private async saveReview(params: {
+    orderType: ReviewOrderType;
+    orderId: mongoose.Types.ObjectId;
+    toyId: mongoose.Types.ObjectId;
+    actor: RequestActor;
+    direction: ReviewDirection;
+    revieweeId: mongoose.Types.ObjectId;
+    input: SubmitReviewInput;
+    alreadyReviewed: string;
+  }): Promise<IReview> {
+    const { orderType, orderId, toyId, actor, direction, revieweeId, input } = params;
+    const alreadyReviewed = () => new AppError(409, 'ALREADY_REVIEWED', params.alreadyReviewed);
+
+    const existing = await this.reviewModel.exists({ orderType, orderId, reviewerId: actor.userId });
+    if (existing) throw alreadyReviewed();
+
+    try {
+      return await withTransaction(async (session) => {
+        const [review] = await this.reviewModel.create(
+          [
+            {
+              orderType,
+              orderId,
+              direction,
+              reviewerId: new mongoose.Types.ObjectId(actor.userId),
+              revieweeId,
+              toyId,
+              userRating: input.userRating,
+              ...(input.toyRating !== undefined ? { toyRating: input.toyRating } : {}),
+              ...(input.comment ? { comment: input.comment } : {}),
+            },
+          ],
+          { session },
+        );
+        if (input.toyRating !== undefined) {
+          await this.toyModel.updateOne(
+            { _id: toyId },
+            { $inc: { 'rating.sum': input.toyRating, 'rating.count': 1 } },
+            { session },
+          );
+        }
+        if (direction === 'OWNER_TO_RENTER') {
+          await this.recomputeTrustScore(revieweeId, session);
+        }
+        return review as IReview;
+      });
+    } catch (err) {
+      if (isDuplicateKeyError(err)) throw alreadyReviewed();
+      throw err;
+    }
+  }
+
   /** GB-29, UC24: the Renter's Trust Score follows every rating they receive as a Renter. */
   private async recomputeTrustScore(
     renterId: mongoose.Types.ObjectId,
@@ -252,6 +390,18 @@ export class ReviewService {
       fullName: user?.fullName ?? '',
       ...(user?.avatar ? { avatar: user.avatar } : {}),
     };
+  }
+
+  private async loadPurchaseForParty(actor: RequestActor, orderId: string): Promise<IPurchaseOrder> {
+    if (!mongoose.Types.ObjectId.isValid(orderId)) {
+      throw new AppError(400, 'INVALID_ORDER_ID', 'Mã đơn hàng không hợp lệ.');
+    }
+    const order = await this.purchaseOrderModel.findById(orderId);
+    if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
+    if (order.buyerId.toString() !== actor.userId && order.sellerId.toString() !== actor.userId) {
+      throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền truy cập đơn hàng này.');
+    }
+    return order;
   }
 
   private async loadForParty(actor: RequestActor, orderId: string): Promise<IRentalOrder> {

@@ -1,10 +1,13 @@
 import mongoose, { type Model, Schema, type Types } from 'mongoose';
 
-export type ReviewDirection = 'RENTER_TO_OWNER' | 'OWNER_TO_RENTER';
+/** BUYER_TO_SELLER: the Buyer of a completed purchase rates the Seller and the toy (UC24). */
+export type ReviewDirection = 'RENTER_TO_OWNER' | 'OWNER_TO_RENTER' | 'BUYER_TO_SELLER';
+
+export type ReviewOrderType = 'rental_order' | 'purchase_order';
 
 export interface IReview {
   _id: Types.ObjectId;
-  orderType: 'rental_order';
+  orderType: ReviewOrderType;
   orderId: Types.ObjectId;
   direction: ReviewDirection;
   reviewerId: Types.ObjectId;
@@ -26,9 +29,9 @@ const ratingField = {
 
 const reviewSchema = new Schema<IReview>(
   {
-    orderType: { type: String, required: true, enum: ['rental_order'] },
+    orderType: { type: String, required: true, enum: ['rental_order', 'purchase_order'] },
     orderId: { type: Schema.Types.ObjectId, required: true },
-    direction: { type: String, required: true, enum: ['RENTER_TO_OWNER', 'OWNER_TO_RENTER'] },
+    direction: { type: String, required: true, enum: ['RENTER_TO_OWNER', 'OWNER_TO_RENTER', 'BUYER_TO_SELLER'] },
     reviewerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     revieweeId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     toyId: { type: Schema.Types.ObjectId, ref: 'Toy', required: true },
