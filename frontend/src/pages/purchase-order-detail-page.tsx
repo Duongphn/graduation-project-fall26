@@ -95,8 +95,8 @@ function WaitingNote({ order, role }: { order: PurchaseOrder; role: PurchaseRole
     text = dueAt
       ? `Đang chờ người bán gửi hàng (hạn ${dueAt}). Quá hạn, đơn tự huỷ và ToyFlow hoàn tiền vào ví của bạn.`
       : 'Đang chờ người bán gửi hàng.'
-  } else if (order.status === 'SHIPPING' && role === 'seller') {
-    text = `Đã gửi hàng. Tiền về ví khi người mua xác nhận đã nhận và hài lòng${dueAt ? `, hoặc tự động lúc ${dueAt} nếu người mua không xác nhận hay khiếu nại` : ''}.`
+  } else if ((order.status === 'SHIPPING' || order.status === 'DELIVERED') && role === 'seller') {
+    text = `${order.status === 'DELIVERED' ? 'Người mua đã nhận hàng. ' : 'Đã gửi hàng. '}Tiền về ví khi người mua xác nhận đã nhận và hài lòng${dueAt ? `, hoặc tự động lúc ${dueAt} nếu người mua không xác nhận hay khiếu nại` : ''}.`
   } else if (order.status === 'COMPLETED') {
     const auto = order.settlement?.autoSettled
       ? `tự hoàn tất sau ${policyOf(order).autoCompleteDays} ngày kể từ khi gửi hàng`
@@ -215,7 +215,7 @@ export function PurchaseOrderDetailPage() {
                   <ShipOrderForm order={order} />
                 </div>
               )}
-              {role === 'buyer' && order.status === 'SHIPPING' && (
+              {role === 'buyer' && (order.status === 'SHIPPING' || order.status === 'DELIVERED') && (
                 <div className="rounded-2xl border border-tf-primary/30 bg-white p-5">
                   <ReceiveOrderPanel order={order} />
                 </div>

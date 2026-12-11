@@ -5,6 +5,7 @@ import type { AdvisorCatalogPort, AdvisorUsageLogPort } from '../interfaces/ai-a
 import { AiRequest } from '../models/ai-request.model.js';
 import { Category } from '../models/category.model.js';
 import { type IToy, Toy } from '../models/toy.model.js';
+import { User } from '../models/user.model.js';
 import type {
   AdvisorCategory,
   AdvisorLogEntry,
@@ -52,12 +53,16 @@ export class MongoAiAdvisorRepository implements AdvisorCatalogPort, AdvisorUsag
   }
 
   public async findActive(query: AdvisorToyQuery): Promise<AdvisorToyRecord[]> {
-    // BR-01: tin đã được Admin duyệt (active), chưa bán, không phải tin của người hỏi;
+    // BR-01: tin đã được Admin duyệt (active), chưa bán, chủ đồ không bị khoá, không phải tin của người hỏi;
     // chỉ tin cho thuê hoặc đang bán, không gợi ý đồ tặng.
-    const soldIds = await this.catalogPorts.getSoldToyIds();
+    const [soldIds, lockedOwnerIds] = await Promise.all([
+      this.catalogPorts.getSoldToyIds(),
+      User.find({ status: { $ne: 'ACTIVE' } }).distinct('_id'),
+    ]);
     const filter: FilterQuery<IToy> = {
       status: 'active',
-      ownerId: { $ne: toObjectId(query.excludeOwnerId) },
+      quantity: { $gte: 1 },
+      ownerId: { $nin: [toObjectId(query.excludeOwnerId), ...lockedOwnerIds] },
     };
     if (soldIds.length > 0) filter._id = { $nin: soldIds.map(toObjectId) };
     filter.listingType = query.listingType ?? { $in: [...ADVISOR_LISTING_TYPES] };

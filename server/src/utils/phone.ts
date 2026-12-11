@@ -3,7 +3,7 @@
 /** "0912 345 678", "84912345678" or "+84912345678" -> "+84912345678"; otherwise undefined. */
 export const normalizeVietnamPhone = (value: string): string | undefined => {
   const compact = value.replace(/[\s.\-()]/g, '');
-  const match = /^(?:\+84|84|0)([1-9]\d{8})$/.exec(compact);
+  const match = /^(?:\+84|84|0)([35789]\d{8})$/.exec(compact);
   return match ? `+84${match[1]}` : undefined;
 };
 

@@ -8,8 +8,8 @@ import type { Paginated } from '../../types/api'
 
 export type DeliveryMethod = 'DELIVERY' | 'LOCAL_PICKUP'
 
-/** PENDING/CANCELLED/DISPUTING có trong backend nhưng luồng hiện tại chỉ dùng PAID → SHIPPING → COMPLETED */
-export type PurchaseStatus = 'PENDING' | 'PAID' | 'SHIPPING' | 'COMPLETED' | 'CANCELLED' | 'DISPUTING'
+/** PENDING/CANCELLED/DISPUTING có trong backend; luồng chính: PAID → SHIPPING → DELIVERED → COMPLETED */
+export type PurchaseStatus = 'PENDING' | 'PAID' | 'SHIPPING' | 'DELIVERED' | 'COMPLETED' | 'CANCELLED' | 'DISPUTING'
 
 /** POST /purchase-orders/quote: giá món + phí giao trước khi thanh toán */
 export interface PurchaseQuote {
@@ -68,6 +68,9 @@ export interface PurchaseOrder {
   status: PurchaseStatus
   paidAt?: string
   shippedAt?: string
+  deliveredAt?: string
+  receiptPhotos?: PurchasePhoto[]
+  receiptNote?: string
   completedAt?: string
   /** CANCELLED: lúc đơn tự huỷ vì người bán không gửi hàng trong 48 giờ */
   cancelledAt?: string
@@ -91,6 +94,11 @@ export interface BuyNowInput {
 export interface ShipInput {
   carrierName: string
   trackingCode?: string
+  photos: PurchasePhoto[]
+  note?: string
+}
+
+export interface DeliverInput {
   photos: PurchasePhoto[]
   note?: string
 }
@@ -128,5 +136,6 @@ export const purchaseApi = {
     toPaginated(await apiGet<OrderPage>(`/purchase-orders/${role === 'buyer' ? 'mine' : 'sold'}`, { page, limit })),
   detail: (orderId: string) => apiGet<PurchaseOrder>(`/purchase-orders/${orderId}`),
   ship: (orderId: string, input: ShipInput) => apiPost<PurchaseOrder>(`/purchase-orders/${orderId}/ship`, input),
+  deliver: (orderId: string, input: DeliverInput) => apiPost<PurchaseOrder>(`/purchase-orders/${orderId}/deliver`, input),
   receive: (orderId: string) => apiPost<PurchaseOrder>(`/purchase-orders/${orderId}/receive`, {}),
 }

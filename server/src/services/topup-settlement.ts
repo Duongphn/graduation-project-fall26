@@ -1,6 +1,7 @@
 import type { WalletLedgerPort } from '../interfaces/wallet.ports.js';
 import type { PaymentRecord, PaymentRepository } from '../repositories/payment.repository.js';
 import { withTransaction } from '../repositories/transaction.js';
+import { notify } from '../utils/notify.js';
 
 /** gatewayResponseCode of a payment the user cancelled (PayOS link status) */
 const CANCELLED_CODE = 'CANCELLED';
@@ -74,7 +75,7 @@ export class TopupSettlement {
       this.ledger.getOrCreateSystemWallet('external'),
     ]);
 
-    return withTransaction(async (session) => {
+    const settled = await withTransaction(async (session) => {
       const claimed = await this.payments.claimPending(
         payment.code,
         {
@@ -98,6 +99,18 @@ export class TopupSettlement {
       );
       return claimed;
     });
+
+    if (settled) {
+      notify({
+        type: 'WALLET',
+        to: [payment.userId.toString()],
+        title: 'Nạp tiền vào ví thành công',
+        body: `Bạn đã nạp thành công ${payment.amount.toLocaleString('vi-VN')} đ vào ví ToyFlow (Mã GD: ${payment.code}).`,
+        link: '/wallet',
+      });
+    }
+
+    return settled;
   }
 
   /** Marks it failed (cancelled, declined, expired); null when it was already settled */

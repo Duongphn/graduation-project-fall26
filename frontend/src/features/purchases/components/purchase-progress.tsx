@@ -6,17 +6,18 @@ import { formatDateTime } from '../../rentals/rental-display'
 const STEPS = [
   { key: 'PAID', label: 'Đã thanh toán', at: (order: PurchaseOrder) => order.paidAt },
   { key: 'SHIPPING', label: 'Đang giao', at: (order: PurchaseOrder) => order.shippedAt },
+  { key: 'DELIVERED', label: 'Đã giao', at: (order: PurchaseOrder) => order.deliveredAt },
   { key: 'COMPLETED', label: 'Hoàn tất', at: (order: PurchaseOrder) => order.completedAt },
 ] as const
 
-const REACHED: Record<string, number> = { PAID: 0, SHIPPING: 1, COMPLETED: 2 }
+const REACHED: Record<string, number> = { PAID: 0, SHIPPING: 1, DELIVERED: 2, COMPLETED: 3 }
 
-/** Thanh tiến độ PAID → SHIPPING → COMPLETED, kèm thời điểm từng bước */
+/** Thanh tiến độ PAID → SHIPPING → DELIVERED → COMPLETED, kèm thời điểm từng bước */
 export function PurchaseProgress({ order }: { order: PurchaseOrder }) {
   const reached = REACHED[order.status] ?? -1
 
   return (
-    <ol aria-label="Tiến độ đơn hàng" className="grid grid-cols-3 gap-2">
+    <ol aria-label="Tiến độ đơn hàng" className="grid grid-cols-4 gap-2">
       {STEPS.map((step, index) => {
         const done = index <= reached
         const at = step.at(order)

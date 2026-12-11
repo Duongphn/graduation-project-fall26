@@ -1,4 +1,5 @@
 import mongoose, { type Model } from 'mongoose';
+import { Address, type IAddress } from '../models/address.model.js';
 import { Category, type ICategory } from '../models/category.model.js';
 import {
   PurchaseOrder,
@@ -12,6 +13,7 @@ import { Toy, type IToy } from '../models/toy.model.js';
 import { User, type IUser } from '../models/user.model.js';
 import { toRatingSummary } from '../services/review.mapper.js';
 import { AppError } from '../utils/app-error.js';
+import { provinceNamePattern } from '../utils/text.js';
 import type {
   OccupiedRentalPeriod,
   ToyCardDto,
@@ -26,6 +28,7 @@ export interface AtlasToyCatalogRepositoryDependencies {
   toyModel?: Model<IToy>;
   categoryModel?: Model<ICategory>;
   userModel?: Model<IUser>;
+  addressModel?: Model<IAddress>;
   purchaseOrderModel?: Model<IPurchaseOrder>;
   rentalOrderModel?: Model<IRentalOrder>;
 }
@@ -36,7 +39,7 @@ interface AggregationToyDoc {
   _id: mongoose.Types.ObjectId;
   title: string;
   images?: Array<{ url: string; publicId: string }>;
-  listingType: 'rent' | 'sell';
+  listingType: 'rent' | 'sell' | 'donate';
   priceOrRate: number;
   depositPrice?: number;
   categoryId: mongoose.Types.ObjectId;
@@ -62,6 +65,7 @@ export class AtlasToyCatalogRepository implements ToyCatalogReadPort {
   private readonly toyModel: Model<IToy>;
   private readonly categoryModel: Model<ICategory>;
   private readonly userModel: Model<IUser>;
+  private readonly addressModel: Model<IAddress>;
   private readonly purchaseOrderModel: Model<IPurchaseOrder>;
   private readonly rentalOrderModel: Model<IRentalOrder>;
 
@@ -69,6 +73,7 @@ export class AtlasToyCatalogRepository implements ToyCatalogReadPort {
     this.toyModel = deps.toyModel ?? Toy;
     this.categoryModel = deps.categoryModel ?? Category;
     this.userModel = deps.userModel ?? User;
+    this.addressModel = deps.addressModel ?? Address;
     this.purchaseOrderModel = deps.purchaseOrderModel ?? PurchaseOrder;
     this.rentalOrderModel = deps.rentalOrderModel ?? RentalOrder;
   }
@@ -203,6 +208,9 @@ export class AtlasToyCatalogRepository implements ToyCatalogReadPort {
       case 'price_desc':
         sortStage = { $sort: { priceOrRate: -1, _id: -1 } };
         break;
+      case 'rating':
+        sortStage = { $sort: { ratingAverage: -1, 'rating.count': -1, _id: -1 } };
+        break;
       case 'distance':
       case 'relevance':
       default:
@@ -212,6 +220,48 @@ export class AtlasToyCatalogRepository implements ToyCatalogReadPort {
 
     const purchaseCollectionName = this.purchaseOrderModel.collection.name;
     const categoryCollectionName = this.categoryModel.collection.name;
+    const addressCollectionName = this.addressModel.collection.name;
+    const userCollectionName = this.userModel.collection.name;
+
+    const provinceFilterStages: mongoose.PipelineStage[] = [];
+    if (query.province) {
+      const provinceRegex = new RegExp(provinceNamePattern(query.province), 'i');
+      provinceFilterStages.push(
+        {
+          $lookup: {
+            from: addressCollectionName,
+            let: { ownerId: '$ownerId' },
+            pipeline: [
+              { $match: { $expr: { $eq: ['$userId', '$$ownerId'] } } },
+              { $sort: { isDefault: -1, createdAt: 1 } },
+              { $limit: 1 },
+            ],
+            as: 'ownerAddresses',
+          },
+        },
+        {
+          $lookup: {
+            from: userCollectionName,
+            localField: 'ownerId',
+            foreignField: '_id',
+            as: 'ownerDoc',
+          },
+        },
+        {
+          $match: {
+            $or: [
+              { 'ownerAddresses.0.province': provinceRegex },
+              {
+                $and: [
+                  { ownerAddresses: { $size: 0 } },
+                  { 'ownerDoc.0.address.province': provinceRegex },
+                ],
+              },
+            ],
+          },
+        },
+      );
+    }
 
     const pipeline: mongoose.PipelineStage[] = [
       searchStage as unknown as mongoose.PipelineStage,
@@ -245,6 +295,22 @@ export class AtlasToyCatalogRepository implements ToyCatalogReadPort {
           completedPurchases: { $size: 0 },
         },
       },
+      ...provinceFilterStages,
+      ...(query.sort === 'rating'
+        ? [
+            {
+              $addFields: {
+                ratingAverage: {
+                  $cond: [
+                    { $gt: ['$rating.count', 0] },
+                    { $divide: ['$rating.sum', '$rating.count'] },
+                    0,
+                  ],
+                },
+              },
+            } as mongoose.PipelineStage,
+          ]
+        : []),
       sortStage as unknown as mongoose.PipelineStage,
       {
         $lookup: {

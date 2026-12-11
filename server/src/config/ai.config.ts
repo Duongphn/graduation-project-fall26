@@ -13,11 +13,12 @@ const positiveInteger = (name: string, fallback: number): number => {
   return value;
 };
 
-/** Để trống hoặc 0: không giới hạn (null). Có giá trị thì phải là số nguyên dương (ms). */
-const optionalTimeout = (name: string): number | null => {
+/** 0: không giới hạn (null); để trống: mặc định 20 giây (BR-06, MSG48). */
+const optionalTimeout = (name: string, fallbackMs: number): number | null => {
   const raw = process.env[name]?.trim();
-  if (!raw || raw === '0') return null;
-  return positiveInteger(name, 0);
+  if (raw === '0') return null;
+  if (!raw) return fallbackMs;
+  return positiveInteger(name, fallbackMs);
 };
 
 /** 0: không giới hạn (null); để trống: mặc định 15 request/phút như gói miễn phí của Gemini. */
@@ -69,7 +70,7 @@ const advisor: AiAdvisorSettings = Object.freeze({
   // Chỉ bật khi AI_ADVISOR_ENABLED=true, và không bao giờ khi chạy test (test bật qua override).
   enabled: env.nodeEnv !== 'test' && process.env.AI_ADVISOR_ENABLED === 'true',
   modelName: process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL,
-  timeoutMs: optionalTimeout('GEMINI_TIMEOUT_MS'),
+  timeoutMs: optionalTimeout('GEMINI_TIMEOUT_MS', 20_000),
   requestsPerMinute: requestsPerMinute('GEMINI_RPM'),
   dailyLimit: positiveInteger('AI_ADVISOR_DAILY_LIMIT', 20),
 });

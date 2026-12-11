@@ -23,7 +23,10 @@ export function createPurchaseOrderRouter(service: PurchaseOrderService): Router
   // Seller xác nhận gửi hàng, cung cấp mã vận đơn và ảnh (PAID -> SHIPPING)
   router.post('/:orderId/ship', authenticate, requireActor, controller.ship);
 
-  // Buyer xác nhận đã nhận hàng & hài lòng (SHIPPING -> COMPLETED, quyết toán Escrow)
+  // Buyer xác nhận đã giao hàng và tải ảnh nhận hàng (SHIPPING -> DELIVERED)
+  router.post('/:orderId/deliver', authenticate, requireActor, controller.deliver);
+
+  // Buyer xác nhận đã nhận hàng & hài lòng (SHIPPING | DELIVERED -> COMPLETED, quyết toán Escrow)
   router.post('/:orderId/receive', authenticate, requireActor, controller.receive);
 
   // Xem chi tiết đơn mua

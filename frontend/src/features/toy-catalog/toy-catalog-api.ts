@@ -4,17 +4,18 @@ import type { ListingType, ToyImage } from '../toy-listings/toy-listing-api'
 
 /** GET /toys, /toys/:id, /toys/:id/availability: JSON thô, không bọc envelope (xem server toy-catalog.controller) */
 
-export type CatalogSort = 'relevance' | 'newest' | 'price_asc' | 'price_desc' | 'distance'
+export type CatalogSort = 'relevance' | 'newest' | 'price_asc' | 'price_desc' | 'distance' | 'rating'
 
 /** Bộ lọc tìm kiếm, khớp tham số query của GET /toys */
 export interface CatalogFilters {
   q?: string
-  type?: ListingType
+  type?: ListingType | 'donate'
   categoryId?: string
   ageMin?: number
   ageMax?: number
   minPrice?: number
   maxPrice?: number
+  province?: string
   lat?: number
   lng?: number
   radiusKm?: number

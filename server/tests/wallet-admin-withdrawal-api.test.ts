@@ -21,8 +21,11 @@ describe('Admin withdrawal API', () => {
 
   const admin = () => authHeader(adminId, 'ADMIN');
   const balanceOf = async (filter: Record<string, unknown>) => (await Wallet.findOne(filter).lean())?.balance ?? 0;
-  const requestWithdrawal = async (id = userId, amount = 300_000) => {
-    const res = await request(app).post('/api/v1/wallets/withdrawals').set(authHeader(id)).send({ amount, bankInfo });
+  const requestWithdrawal = async (id = userId, amount = 300_000, accountHolderName = bankInfo.accountHolderName) => {
+    const res = await request(app)
+      .post('/api/v1/wallets/withdrawals')
+      .set(authHeader(id))
+      .send({ amount, bankInfo: { ...bankInfo, accountHolderName } });
     expect(res.status).toBe(201);
     return res.body.data.id as string;
   };
@@ -53,7 +56,7 @@ describe('Admin withdrawal API', () => {
     const other = (await createUser({ fullName: 'Trần Thị B' }))._id.toString();
     await fund(other, 500_000);
     const first = await requestWithdrawal(userId, 300_000);
-    await requestWithdrawal(other, 200_000);
+    await requestWithdrawal(other, 200_000, 'Trần Thị B');
     await processRequest(first, { status: 'rejected', notes: 'Sai tên chủ tài khoản' }).expect(200);
 
     const pending = await request(app).get(BASE).query({ status: 'pending' }).set(admin());
@@ -64,7 +67,7 @@ describe('Admin withdrawal API', () => {
       status: 'pending',
       user: { id: other, fullName: 'Trần Thị B' },
       // The Admin needs the full account number to transfer the money
-      bankInfo: { bankName: 'Vietcombank', accountNumber: '0123456789', accountHolderName: 'NGUYEN VAN A' },
+      bankInfo: { bankName: 'Vietcombank', accountNumber: '0123456789', accountHolderName: 'TRẦN THỊ B' },
     });
 
     const all = await request(app).get(BASE).query({ status: 'all' }).set(admin());

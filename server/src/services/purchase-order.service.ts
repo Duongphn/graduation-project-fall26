@@ -16,6 +16,7 @@ import {
 } from '../constants/system-settings.js';
 import { SystemSettingService } from './system-setting.service.js';
 import {
+  type ConfirmDeliveredInput,
   type ConfirmShippingInput,
   type CreateBuyNowInput,
   type QuotePurchasePricingInput,
@@ -78,6 +79,9 @@ export interface PurchaseOrderDto {
   status: string;
   paidAt?: string | undefined;
   shippedAt?: string | undefined;
+  deliveredAt?: string | undefined;
+  receiptPhotos?: Array<{ url: string; publicId?: string | undefined }> | undefined;
+  receiptNote?: string | undefined;
   completedAt?: string | undefined;
   cancelledAt?: string | undefined;
   settlement?: {
@@ -556,7 +560,69 @@ export class PurchaseOrderService {
   }
 
   /**
-   * Buyer bấm "Đã nhận & Hài lòng" (SHIPPING -> COMPLETED)
+   * Buyer xác nhận đã nhận được hàng (tải ảnh nhận hàng): SHIPPING -> DELIVERED
+   */
+  public async confirmDelivered(
+    actor: RequestActor,
+    orderId: string,
+    input: ConfirmDeliveredInput = { photos: [] },
+  ): Promise<PurchaseOrderDto> {
+    if (!Types.ObjectId.isValid(orderId)) {
+      throw new AppError(400, 'INVALID_ORDER_ID', 'Mã đơn hàng không hợp lệ.');
+    }
+
+    const order = await this.purchaseOrderModel.findById(orderId);
+    if (!order) {
+      throw new AppError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
+    }
+
+    if (order.buyerId.toString() !== actor.userId && actor.actorType !== 'ADMIN') {
+      throw new AppError(403, 'FORBIDDEN', 'Chỉ người mua mới có quyền xác nhận đã giao hàng.');
+    }
+
+    if (order.status !== 'SHIPPING') {
+      throw new AppError(
+        400,
+        'INVALID_ORDER_STATUS',
+        `Chỉ có thể xác nhận đã giao khi đơn đang ở trạng thái SHIPPING (hiện tại: ${order.status}).`,
+      );
+    }
+
+    const now = new Date();
+    const delivered = await this.purchaseOrderModel.findOneAndUpdate(
+      { _id: order._id, status: 'SHIPPING' },
+      {
+        $set: {
+          status: 'DELIVERED',
+          deliveredAt: now,
+          receiptPhotos: input.photos ?? [],
+          ...(input.note !== undefined ? { receiptNote: input.note } : {}),
+        },
+      },
+      { new: true },
+    );
+    if (!delivered) {
+      throw new AppError(
+        409,
+        'ORDER_STATUS_CHANGED',
+        'Đơn hàng vừa thay đổi trạng thái. Vui lòng tải lại trang.',
+      );
+    }
+
+    notify({
+      type: 'PURCHASE_ORDER',
+      to: [delivered.sellerId.toString()],
+      title: 'Người mua đã nhận được hàng',
+      body: `Đơn hàng ${delivered.code} đã được giao tới người mua và đang chờ xác nhận hài lòng.`,
+      link: `/purchases/${delivered._id.toString()}`,
+      actorId: actor.userId,
+    });
+
+    return this.toDto(delivered);
+  }
+
+  /**
+   * Buyer bấm "Đã nhận & Hài lòng" (SHIPPING | DELIVERED -> COMPLETED)
    * Chuyển tiền từ Escrow cho Seller (tiền hàng + phí giao, trừ 5% hoa hồng) + Đánh dấu tin Sold
    */
   public async confirmReceived(actor: RequestActor, orderId: string): Promise<PurchaseOrderDto> {
@@ -576,11 +642,11 @@ export class PurchaseOrderService {
         throw new AppError(403, 'FORBIDDEN', 'Chỉ người mua mới có quyền xác nhận đã nhận hàng.');
       }
 
-      if (order.status !== 'SHIPPING') {
+      if (order.status !== 'SHIPPING' && order.status !== 'DELIVERED') {
         throw new AppError(
           400,
           'INVALID_ORDER_STATUS',
-          `Chỉ có thể xác nhận nhận hàng khi đơn đang ở trạng thái SHIPPING (hiện tại: ${order.status}).`,
+          `Chỉ có thể xác nhận nhận hàng khi đơn đang ở trạng thái SHIPPING hoặc DELIVERED (hiện tại: ${order.status}).`,
         );
       }
 
@@ -624,7 +690,7 @@ export class PurchaseOrderService {
     limit = 100,
   ): Promise<{ cancelled: number; autoCompleted: number; failed: number }> {
     const due = await this.purchaseOrderModel
-      .find({ status: { $in: ['PAID', 'SHIPPING'] }, 'timer.dueAt': { $lte: now } })
+      .find({ status: { $in: ['PAID', 'SHIPPING', 'DELIVERED'] }, 'timer.dueAt': { $lte: now } })
       .sort({ 'timer.dueAt': 1 })
       .limit(limit)
       .select({ _id: 1, status: 1 })
@@ -705,11 +771,11 @@ export class PurchaseOrderService {
     return true;
   }
 
-  /** SHIPPING quá 7 ngày không xác nhận, không khiếu nại: tự hoàn tất và trả tiền người bán. */
+  /** SHIPPING / DELIVERED quá 7 ngày không xác nhận, không khiếu nại: tự hoàn tất và trả tiền người bán. */
   private async autoComplete(orderId: Types.ObjectId, now: Date): Promise<boolean> {
     const completed = await withTransaction(async (session: ClientSession) => {
       const order = await this.purchaseOrderModel
-        .findOne({ _id: orderId, status: 'SHIPPING', 'timer.dueAt': { $lte: now } })
+        .findOne({ _id: orderId, status: { $in: ['SHIPPING', 'DELIVERED'] }, 'timer.dueAt': { $lte: now } })
         .session(session);
       if (!order) return null; // Người mua vừa xác nhận, hoặc đơn đang khiếu nại
       await this.settleToSeller(order, session, now, true);
@@ -857,6 +923,9 @@ export class PurchaseOrderService {
       status: doc.status,
       paidAt: doc.paidAt?.toISOString(),
       shippedAt: doc.shippedAt?.toISOString(),
+      deliveredAt: doc.deliveredAt?.toISOString(),
+      receiptPhotos: doc.receiptPhotos?.map((p) => ({ url: p.url, publicId: p.publicId })),
+      receiptNote: doc.receiptNote,
       completedAt: doc.completedAt?.toISOString(),
       cancelledAt: doc.cancelledAt?.toISOString(),
       settlement,
