@@ -5,6 +5,7 @@ import type {
   AdvisorLlm,
   AdvisorUsageLogPort,
   LlmJsonRequest,
+  LlmJsonResult,
 } from '../interfaces/ai-advisor.ports.js';
 import {
   ANY_FILTER,
@@ -137,9 +138,38 @@ export const mergeExtractedFilters = (
   return next;
 };
 
-const parseJsonObject = (text: string): Record<string, unknown> => {
-  const parsed: unknown = JSON.parse(text);
-  if (!isRecord(parsed)) throw new Error('Gemini trả về JSON không phải object.');
+/** Gemini trả lời được nhưng nội dung không dùng được (rỗng, bị cắt, bị chặn, JSON hỏng). */
+export class LlmOutputError extends Error {
+  public override readonly name = 'LlmOutputError';
+}
+
+/**
+ * Đọc JSON object từ câu trả lời của Gemini. Text rỗng hoặc bị cắt thì báo rõ lý do
+ * (blockReason, finishReason, số token suy nghĩ) thay vì "Unexpected end of JSON input".
+ */
+export const parseLlmJson = (result: LlmJsonResult): Record<string, unknown> => {
+  const finish = result.finishReason ?? 'không rõ';
+  if (result.blockReason) {
+    throw new LlmOutputError(`Gemini chặn câu hỏi (blockReason=${result.blockReason}).`);
+  }
+  if (!result.text.trim()) {
+    throw new LlmOutputError(
+      `Gemini trả về rỗng (finishReason=${finish}, thoughts=${result.usage.thoughts} token).`,
+    );
+  }
+  if (result.finishReason === 'MAX_TOKENS') {
+    throw new LlmOutputError(
+      `Gemini bị cắt do hết maxOutputTokens (thoughts=${result.usage.thoughts}, output=${result.usage.output} token).`,
+    );
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(result.text);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new LlmOutputError(`Gemini trả JSON hỏng (finishReason=${finish}): ${reason}`);
+  }
+  if (!isRecord(parsed)) throw new LlmOutputError('Gemini trả về JSON không phải object.');
   return parsed;
 };
 
@@ -247,12 +277,16 @@ export class AiAssistanceService {
     let aiFailed = false;
     if (!input.filtersFromButtons) {
       try {
-        const extracted = await this.callJson(turn, {
-          systemInstruction: buildExtractSystemPrompt([...slugs]),
-          prompt: buildExtractPrompt({ message, filters, history: recentHistory(input.history) }),
-          responseJsonSchema: EXTRACT_JSON_SCHEMA,
-          maxOutputTokens: ADVISOR_LIMITS.extractMaxOutputTokens,
-        });
+        const extracted = await this.callJsonWithRetry(
+          turn,
+          {
+            systemInstruction: buildExtractSystemPrompt([...slugs]),
+            prompt: buildExtractPrompt({ message, filters, history: recentHistory(input.history) }),
+            responseJsonSchema: EXTRACT_JSON_SCHEMA,
+            maxOutputTokens: ADVISOR_LIMITS.extractMaxOutputTokens,
+          },
+          'trích bộ lọc',
+        );
         if (extracted.isToyRelated === false) {
           return this.finish(turn, 'off_topic', REPLIES.offTopic, filters);
         }
@@ -388,7 +422,26 @@ export class AiAssistanceService {
     turn.usage.input += result.usage.input;
     turn.usage.output += result.usage.output;
     turn.usage.thoughts += result.usage.thoughts;
-    return parseJsonObject(result.text);
+    return parseLlmJson(result);
+  }
+
+  /**
+   * Bước trích bộ lọc: nếu Gemini trả rỗng, bị cắt hoặc JSON hỏng thì thử lại đúng 1 lần với
+   * suy nghĩ MINIMAL (để phần suy nghĩ không ăn hết maxOutputTokens). Lỗi mạng, timeout, 503
+   * không thử lại: phải về fallback ngay.
+   */
+  private async callJsonWithRetry(
+    turn: TurnContext,
+    request: LlmJsonRequest,
+    step: string,
+  ): Promise<Record<string, unknown>> {
+    try {
+      return await this.callJson(turn, request);
+    } catch (error) {
+      if (!(error instanceof LlmOutputError)) throw error;
+      this.logger.warn(`[ai-advisor] Gemini lỗi ở bước ${step}, thử lại 1 lần: ${error.message}`);
+      return this.callJson(turn, { ...request, thinking: 'minimal' });
+    }
   }
 
   /** US-07: mỗi lượt hỏi đúng 1 bản ghi AiRequest; lỗi ghi log không làm hỏng câu trả lời. */

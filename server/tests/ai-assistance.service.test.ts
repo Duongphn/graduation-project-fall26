@@ -6,7 +6,12 @@ import type {
   AdvisorUsageLogPort,
 } from '../src/interfaces/ai-advisor.ports.js';
 import { ADVISE_SYSTEM_PROMPT } from '../src/services/ai-advisor.prompts.js';
-import { AiAssistanceService, startOfVietnamDay } from '../src/services/ai-assistance.service.js';
+import {
+  AiAssistanceService,
+  LlmOutputError,
+  parseLlmJson,
+  startOfVietnamDay,
+} from '../src/services/ai-assistance.service.js';
 import type {
   AdvisorAskInput,
   AdvisorCategory,
@@ -15,7 +20,7 @@ import type {
   AdvisorToyRecord,
 } from '../src/types/ai-advisor.types.js';
 import { AppError } from '../src/utils/app-error.js';
-import { FakeAdvisorLlm } from './support/fake-advisor-llm.js';
+import { FakeAdvisorLlm, RawLlmReply } from './support/fake-advisor-llm.js';
 
 const USER_ID = '66b000000000000000000001';
 
@@ -90,7 +95,11 @@ const SETTINGS: AiAdvisorSettings = {
 
 const silentLogger = { warn: () => undefined, error: () => undefined };
 
-const setup = (llm: FakeAdvisorLlm, toys: CatalogToy[] = [toy(1), toy(2), toy(3)]) => {
+const setup = (
+  llm: FakeAdvisorLlm,
+  toys: CatalogToy[] = [toy(1), toy(2), toy(3)],
+  logger: Pick<Console, 'warn' | 'error'> = silentLogger,
+) => {
   const catalog = new FakeCatalog(toys);
   const usageLog = new FakeUsageLog();
   const service = new AiAssistanceService({
@@ -98,7 +107,7 @@ const setup = (llm: FakeAdvisorLlm, toys: CatalogToy[] = [toy(1), toy(2), toy(3)
     catalog,
     usageLog,
     settings: SETTINGS,
-    logger: silentLogger,
+    logger,
   });
   return { service, catalog, usageLog };
 };
@@ -243,6 +252,87 @@ describe('AiAssistanceService', () => {
     expect(usageLog.entries[0]?.status).toBe('fallback');
   });
 
+  // TC-074: lượt nối tiếp {ageYears:17} + "Vậy tìm cho bé 5 tuổi cũng được" từng luôn rơi fallback
+  // vì Gemini trả text rỗng ("Unexpected end of JSON input"). Giờ thử lại 1 lần với suy nghĩ MINIMAL.
+  const FOLLOW_UP_5 = {
+    message: 'Vậy tìm cho bé 5 tuổi cũng được',
+    filters: { ageYears: 17 },
+    history: [
+      { role: 'user' as const, text: 'Bé 17 tuổi thích lego' },
+      { role: 'assistant' as const, text: 'Chưa có món phù hợp.' },
+    ],
+  };
+
+  it.each([
+    ['empty text', new RawLlmReply('', { finishReason: 'STOP' })],
+    [
+      'thinking ran out of tokens',
+      new RawLlmReply('', { finishReason: 'MAX_TOKENS', thoughts: 800 }),
+    ],
+    ['a cut JSON', new RawLlmReply('{"isToyRelated":tr', { finishReason: 'MAX_TOKENS' })],
+    ['broken JSON', '{"isToyRelated": tru'],
+  ])(
+    'retries the filter call once with minimal thinking after %s (TC-074)',
+    async (_label, bad) => {
+      const llm = new FakeAdvisorLlm([
+        bad,
+        { isToyRelated: true, ageYears: 5 },
+        { intro: 'Gợi ý cho bé 5 tuổi.', picks: [{ toyId: toy(1).id, reason: 'Hợp tuổi.' }] },
+      ]);
+      const warnings: string[] = [];
+      const { service, catalog, usageLog } = setup(llm, undefined, {
+        warn: (message: string) => warnings.push(message),
+        error: () => undefined,
+      });
+
+      const result = await service.getToyAdvice(ask(FOLLOW_UP_5));
+
+      expect(result.source).toBe('ai');
+      expect(result.filters.ageYears).toBe(5);
+      expect(catalog.searches[0]).toMatchObject({ ageYears: 5 });
+      expect(llm.calls).toBe(3);
+      expect(llm.requests[0]?.thinking).toBeUndefined();
+      expect(llm.requests[1]?.thinking).toBe('minimal');
+      expect(llm.requests[2]?.thinking).toBeUndefined();
+      expect(usageLog.entries[0]?.tokenUsage.calls).toBe(3);
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain('thử lại 1 lần');
+    },
+  );
+
+  it('falls back with a clear reason when the retry is empty too', async () => {
+    const llm = new FakeAdvisorLlm([
+      new RawLlmReply('', { finishReason: 'MAX_TOKENS', thoughts: 800 }),
+      new RawLlmReply('', { finishReason: 'SAFETY' }),
+    ]);
+    const warnings: string[] = [];
+    const { service } = setup(llm, undefined, {
+      warn: (message: string) => warnings.push(message),
+      error: () => undefined,
+    });
+
+    const result = await service.getToyAdvice(ask(FOLLOW_UP_5));
+
+    expect(result.source).toBe('fallback');
+    // Luật đọc tuổi từ câu hỏi vẫn chạy: fallback tìm cho bé 5 tuổi, không phải 17.
+    expect(result.filters.ageYears).toBe(5);
+    expect(llm.calls).toBe(2);
+    expect(warnings[0]).toContain('finishReason=MAX_TOKENS, thoughts=800 token');
+    expect(warnings[1]).toContain('chuyển sang fallback');
+    expect(warnings[1]).toContain('finishReason=SAFETY');
+    expect(warnings.join(' ')).not.toContain('Unexpected end of JSON input');
+  });
+
+  it('does not retry the filter call on a network error or timeout', async () => {
+    const llm = new FakeAdvisorLlm([new Error('503 UNAVAILABLE')]);
+    const { service } = setup(llm);
+
+    const result = await service.getToyAdvice(ask(FOLLOW_UP_5));
+
+    expect(result.source).toBe('fallback');
+    expect(llm.calls).toBe(1);
+  });
+
   // TC-EVAL-011/013: trích bộ lọc lỗi thì vẫn giữ tuổi, hình thức, ngân sách đọc được từ câu hỏi.
   it('keeps age, listing type and budget from the message when the filter call fails', async () => {
     const llm = new FakeAdvisorLlm([new Error('503 UNAVAILABLE')]);
@@ -257,7 +347,11 @@ describe('AiAssistanceService', () => {
 
     expect(result.source).toBe('fallback');
     expect(result.filters).toMatchObject({ ageYears: 4, listingType: 'rent', maxPrice: 150_000 });
-    expect(catalog.searches[0]).toMatchObject({ ageYears: 4, listingType: 'rent', maxPrice: 150_000 });
+    expect(catalog.searches[0]).toMatchObject({
+      ageYears: 4,
+      listingType: 'rent',
+      maxPrice: 150_000,
+    });
     expect(result.listings.map((item) => item.id)).toEqual([toy(4).id]);
     expect(llm.calls).toBe(1);
   });
@@ -283,7 +377,12 @@ describe('AiAssistanceService', () => {
     const result = await service.getToyAdvice(
       ask({
         message: 'Có món nào rẻ hơn, dưới 80k không?',
-        filters: { ageYears: 5, listingType: 'rent', category: 'lap-rap-xep-hinh', maxPrice: 150_000 },
+        filters: {
+          ageYears: 5,
+          listingType: 'rent',
+          category: 'lap-rap-xep-hinh',
+          maxPrice: 150_000,
+        },
       }),
     );
 
@@ -422,6 +521,29 @@ describe('AiAssistanceService', () => {
     });
 
     await expect(service.getToyAdvice(ask())).rejects.toMatchObject({ statusCode: 503 });
+  });
+});
+
+describe('parseLlmJson', () => {
+  const usage = { input: 1, output: 2, thoughts: 3 };
+
+  it('reads a JSON object', () => {
+    expect(parseLlmJson({ text: '{"a":1}', usage, finishReason: 'STOP' })).toEqual({ a: 1 });
+  });
+
+  it.each([
+    [{ text: '', usage, blockReason: 'PROHIBITED_CONTENT' }, 'blockReason=PROHIBITED_CONTENT'],
+    [
+      { text: '  ', usage, finishReason: 'STOP' },
+      'Gemini trả về rỗng (finishReason=STOP, thoughts=3 token)',
+    ],
+    [{ text: '', usage }, 'finishReason=không rõ'],
+    [{ text: '{"a":', usage, finishReason: 'MAX_TOKENS' }, 'hết maxOutputTokens'],
+    [{ text: '{"a":', usage, finishReason: 'STOP' }, 'JSON hỏng (finishReason=STOP)'],
+    [{ text: '[1]', usage }, 'không phải object'],
+  ])('throws LlmOutputError with the reason for %o', (result, reason) => {
+    expect(() => parseLlmJson(result)).toThrow(LlmOutputError);
+    expect(() => parseLlmJson(result)).toThrow(reason);
   });
 });
 
