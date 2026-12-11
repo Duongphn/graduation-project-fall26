@@ -84,7 +84,7 @@ export const buildExtractSystemPrompt = (categorySlugs: readonly string[]): stri
     '- listingType: rent (thuê), sell (mua), any (also for free or donated toys, which are not suggested here). Always update when switching between thuê and mua.',
     '- maxPrice: VND integer ("150k" = 150000, "80k" = 80000, "1tr" = 1000000); 0 when the parent drops the price limit; "cheaper" = about 30% below the current maxPrice. Always output maxPrice when a new price cap is stated.',
     '- area: district or city if mentioned.',
-    'Example: Current filters {"ageYears":17} + "Vậy tìm cho bé 5 tuổi cũng được" -> {"isToyRelated":true,"ageYears":5}.',
+    'Example: Current filters {"ageYears":8} + "Vậy tìm cho bé 5 tuổi cũng được" -> {"isToyRelated":true,"ageYears":5}.',
   ].join('\n');
 
 export const EXTRACT_JSON_SCHEMA: Record<string, unknown> = {
@@ -100,13 +100,24 @@ export const EXTRACT_JSON_SCHEMA: Record<string, unknown> = {
   required: ['isToyRelated'],
 };
 
+/**
+ * Tuổi cũ lớn hơn mức này không gửi cho Gemini ở bước trích bộ lọc: câu có "17 tuổi" cùng
+ * chữ "bé" bị Gemini chặn nhầm (blockReason=PROHIBITED_CONTENT, TC-EVAL-074). Bỏ đi không mất
+ * dữ liệu vì server giữ bộ lọc cũ khi Gemini không trả lại trường đó.
+ */
+export const EXTRACT_PROMPT_MAX_AGE = 12;
+
 export const buildExtractPrompt = (input: {
   message: string;
   filters: AdvisorFilters;
   history: readonly AdvisorHistoryItem[];
 }): string =>
   [
-    `Current filters: ${compactFilters(input.filters)}`,
+    `Current filters: ${compactFilters(
+      input.filters.ageYears !== null && input.filters.ageYears > EXTRACT_PROMPT_MAX_AGE
+        ? { ...input.filters, ageYears: null }
+        : input.filters,
+    )}`,
     ...historyLines(input.history),
     `Latest message: ${input.message}`,
   ].join('\n');
