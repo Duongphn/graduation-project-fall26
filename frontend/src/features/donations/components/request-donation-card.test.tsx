@@ -64,6 +64,10 @@ describe('RequestDonationCard', () => {
     const { user } = renderCard('verified')
     expect(screen.queryByText('Vui lòng xác minh danh tính trước khi tiếp tục.')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Gửi yêu cầu nhận/ }))
+    // Hộp xác nhận hiện trước, chưa gửi gì cho tới khi bấm "Xác nhận"
+    expect(await screen.findAllByText('Xác nhận gửi yêu cầu xin nhận?')).not.toHaveLength(0)
+    expect(post).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Xác nhận' }))
     expect(await screen.findByText('Vui lòng xác minh danh tính trước khi tiếp tục.')).toBeInTheDocument()
     expect(post).toHaveBeenCalledWith('/donation-requests', { toyId: TOY_ID })
   })

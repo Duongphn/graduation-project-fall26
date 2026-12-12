@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 
-import { FormField, FormModal } from '../../../components/common'
+import { FormField, FormModal, useConfirmAction } from '../../../components/common'
 import { myDonationPath } from '../../../routes/paths'
 import { ApiError, getErrorMessage } from '../../../services/api-error'
 import { useCategoryNames } from '../../organizations/hooks'
@@ -111,13 +111,27 @@ export function SendToOrganizationModal({ open, onClose, toy }: SendToOrganizati
     },
   })
 
+  const confirmAction = useConfirmAction()
   const submit = handleSubmit((values) => {
     setFailure(null)
-    send.mutate({
-      toyId: toy.id,
-      organizationId: values.organizationId,
-      handoverMethod: handoverMethodValues[values.handoverMethod],
-      ...(values.note ? { message: values.note } : {}),
+    confirmAction({
+      title: 'Xác nhận gửi tới tổ chức?',
+      content: (
+        <div className="flex flex-col gap-1">
+          <p>
+            “<strong>{toy.title}</strong>” → <strong>{chosen?.name}</strong>
+          </p>
+          <p>Cách bàn giao: {handoverMethodLabels[values.handoverMethod]}</p>
+          <p>ToyFlow sẽ chấp nhận hoặc từ chối thay tổ chức.</p>
+        </div>
+      ),
+      onOk: () =>
+        send.mutate({
+          toyId: toy.id,
+          organizationId: values.organizationId,
+          handoverMethod: handoverMethodValues[values.handoverMethod],
+          ...(values.note ? { message: values.note } : {}),
+        }),
     })
   })
 

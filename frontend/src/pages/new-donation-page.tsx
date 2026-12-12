@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router-dom'
 
+import { useConfirmAction } from '../components/common'
 import { ALL_PROVINCES, DonationReceiverSection } from '../features/donations/components/donation-receiver-section'
 import { DonationPostSummary } from '../features/donations/components/donation-post-summary'
 import { DonationSafetySection } from '../features/donations/components/donation-safety-section'
@@ -165,33 +166,43 @@ export function NewDonationPage() {
     return ok
   }
 
+  const confirmAction = useConfirmAction()
   const submit = handleSubmit(
     (values) => {
       if (!checkPhotos()) return
       const organizationId = values.receiver === AUTO_MATCH ? undefined : values.receiver
-      create.mutate({
-        title: values.title,
-        categoryId: values.categoryId,
-        condition: values.condition,
-        minAge: values.minAge,
-        maxAge: values.maxAge,
-        description: values.description,
-        images: photos.newFiles,
-        // Schema đã bắt tick đủ 4 cam kết; server kiểm lại (BUG-01)
-        safetyDeclaration: Object.values(values.safety).every(Boolean),
-        // UC33 bước 4–5: tổ chức, cách bàn giao và ghi chú lưu cùng tin; Admin duyệt tin thì yêu cầu
-        // được tạo
-        ...(organizationId
-          ? {
-              organizationId,
-              handoverMethod: handoverMethodValues[values.handoverMethod],
-              ...(values.note ? { note: values.note } : {}),
-            }
-          : {}),
+      confirmAction({
+        title: 'Xác nhận gửi phiếu quyên góp?',
+        content: organizationId
+          ? 'Tin được gửi Quản trị viên duyệt; khi được duyệt, yêu cầu quyên góp được gửi tới tổ chức đã chọn.'
+          : 'Tin được gửi Quản trị viên duyệt; khi được duyệt, người khác có thể xin nhận đồ chơi.',
+        onOk: () => send(values, organizationId),
       })
     },
     () => void checkPhotos(),
   )
+
+  const send = (values: DonationPostValues, organizationId: string | undefined) =>
+    create.mutate({
+      title: values.title,
+      categoryId: values.categoryId,
+      condition: values.condition,
+      minAge: values.minAge,
+      maxAge: values.maxAge,
+      description: values.description,
+      images: photos.newFiles,
+      // Schema đã bắt tick đủ 4 cam kết; server kiểm lại (BUG-01)
+      safetyDeclaration: Object.values(values.safety).every(Boolean),
+      // UC33 bước 4–5: tổ chức, cách bàn giao và ghi chú lưu cùng tin; Admin duyệt tin thì yêu cầu
+      // được tạo
+      ...(organizationId
+        ? {
+            organizationId,
+            handoverMethod: handoverMethodValues[values.handoverMethod],
+            ...(values.note ? { note: values.note } : {}),
+          }
+        : {}),
+    })
 
   if (create.isSuccess) {
     return (

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Building2, Eye, EyeOff, ImageOff, Loader2, MessageSquareWarning, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useConfirmAction } from '../../../components/common'
 import { PATHS, toyListingEditPath } from '../../../routes/paths'
 import { formatVnd } from '../format-vnd'
 import { displayCode, formatDate, isRejected, REJECTED_LABEL, STATUS_LABELS } from '../listing-display'
@@ -27,6 +28,7 @@ export function MyListingRow({ listing, categoryName, donationState }: MyListing
   const queryClient = useQueryClient()
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [showingReason, setShowingReason] = useState(false)
+  const confirmAction = useConfirmAction()
   // Bị Admin từ chối: hiện nhãn riêng và lý do, sửa tin là gửi duyệt lại (R03 III.3.2.1, BF-02 1a)
   const rejected = isRejected(listing)
   const reasonId = `listing-reason-${listing.id}`
@@ -162,7 +164,18 @@ export function MyListingRow({ listing, categoryName, donationState }: MyListing
               </button>
             )}
             {canHide && (
-              <button type="button" className="row-btn" onClick={() => hideMutation.mutate()} disabled={isBusy}>
+              <button
+                type="button"
+                className="row-btn"
+                onClick={() =>
+                  confirmAction({
+                    title: 'Xác nhận ẩn tin?',
+                    content: 'Tin không còn hiện với người khác cho tới khi bạn bấm Hiện lại.',
+                    onOk: () => hideMutation.mutate(),
+                  })
+                }
+                disabled={isBusy}
+              >
                 {hideMutation.isPending ? <Loader2 aria-hidden className="animate-spin" /> : <EyeOff aria-hidden />}
                 Ẩn tin
               </button>

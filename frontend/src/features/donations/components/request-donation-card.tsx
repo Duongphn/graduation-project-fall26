@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 
-import { FormField } from '../../../components/common'
+import { FormField, useConfirmAction } from '../../../components/common'
 import { useIsSignedIn } from '../../../hooks/use-is-signed-in'
 import { useIsAdminAccount } from '../../../hooks/use-is-admin-account'
 import { myDonationRequestPath, PATHS } from '../../../routes/paths'
@@ -28,6 +28,7 @@ export function RequestDonationCard({ toyId, ownerId }: RequestDonationCardProps
   const location = useLocation()
   const navigate = useNavigate()
   const [failure, setFailure] = useState<string | null>(null)
+  const confirmAction = useConfirmAction()
   const loginPath = `${PATHS.login}?redirect=${encodeURIComponent(location.pathname + location.search)}`
 
   const { control, handleSubmit } = useForm<RequestToyValues>({
@@ -52,7 +53,17 @@ export function RequestDonationCard({ toyId, ownerId }: RequestDonationCardProps
       return
     }
     setFailure(null)
-    create.mutate({ toyId, ...(message ? { message } : {}) })
+    // Chỉ gửi yêu cầu sau khi người dùng bấm "Xác nhận" trong hộp xác nhận
+    confirmAction({
+      title: 'Xác nhận gửi yêu cầu xin nhận?',
+      content: (
+        <div className="flex flex-col gap-1">
+          {message && <p className="whitespace-pre-line">Lời nhắn: “{message}”</p>}
+          <p>Yêu cầu được gửi tới người tặng; số điện thoại hai bên chỉ hiện sau khi người tặng đồng ý.</p>
+        </div>
+      ),
+      onOk: () => create.mutate({ toyId, ...(message ? { message } : {}) }),
+    })
   })
 
   return (

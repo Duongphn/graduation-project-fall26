@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ImagePlus, Truck, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 
+import { useConfirmAction } from '../../../components/common'
 import { getErrorMessage } from '../../../services/api-error'
 import { uploadImage, UploadTooLargeError } from '../../../services/upload'
 import { purchaseApi, type PurchaseOrder } from '../purchase-api'
@@ -39,6 +40,7 @@ export function ShipOrderForm({ order }: { order: PurchaseOrder }) {
   const [photos, setPhotos] = useState<PickedPhoto[]>([])
   const [errors, setErrors] = useState<ShipFieldErrors>({})
   const [progress, setProgress] = useState<string>()
+  const confirmAction = useConfirmAction()
 
   // Thu hồi ảnh xem trước khi rời trang
   const photosRef = useRef(photos)
@@ -102,7 +104,12 @@ export function ShipOrderForm({ order }: { order: PurchaseOrder }) {
     event.preventDefault()
     const found = validateShip({ carrierName, trackingCode, photoCount: photos.length, note }, order.deliveryMethod)
     setErrors(found)
-    if (Object.keys(found).length === 0) ship.mutate()
+    if (Object.keys(found).length > 0) return
+    confirmAction({
+      title: 'Xác nhận đã gửi hàng?',
+      content: `Đơn ${order.code} chuyển sang Đang giao và người mua được thông báo; không hoàn tác được.`,
+      onOk: () => ship.mutate(),
+    })
   }
 
   const needsTracking = !pickup && carrierName !== HAND_DELIVERY

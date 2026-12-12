@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { OpenChatButton } from '../features/chat/components/open-chat-button'
 
-import { QueryErrorAlert, ReasonModal } from '../components/common'
+import { QueryErrorAlert, ReasonModal, useConfirmAction } from '../components/common'
 import { profileQuery } from '../features/profile/profile-queries'
 import { RentalFinancialBreakdown } from '../features/rentals/components/rental-financial-breakdown'
 import { RentalPeriod, RentalStatusBadge, RentalThumb } from '../features/rentals/components/rental-parts'
@@ -103,10 +103,18 @@ interface DecisionPanelProps {
 function DecisionPanel({ order, isOwner, isRenter, now }: DecisionPanelProps) {
   const [rejectOpen, setRejectOpen] = useState(false)
   const { accept, reject } = useOwnerRentalDecision(order.id, order.toyId)
+  const confirmAction = useConfirmAction()
   const busy = accept.isPending || reject.isPending
   const remaining = order.timer ? formatRemaining(order.timer.dueAt, now) : null
   // Cùng query với RentalDisputePanel nên không gọi API thêm; cần để biết bên kia đã phản hồi chưa
   const dispute = useQuery({ ...rentalDisputeQuery(order.id), enabled: order.status === 'DISPUTING' })
+
+  const confirmAccept = () =>
+    confirmAction({
+      title: 'Xác nhận chấp nhận yêu cầu thuê?',
+      content: 'Người thuê được báo và phải thanh toán tiền thuê cùng tiền cọc trong thời hạn.',
+      onOk: () => accept.mutate(),
+    })
 
   if (order.status === 'PENDING' && isOwner && remaining && order.timer) {
     return (
@@ -123,7 +131,7 @@ function DecisionPanel({ order, isOwner, isRenter, now }: DecisionPanelProps) {
           không đơn tự huỷ. Từ chối: bạn cần nêu lý do, lịch của món đồ được mở lại ngay.
         </p>
         <div className="rental-decision__actions">
-          <button type="button" className="rental-btn rental-btn--primary" disabled={busy} onClick={() => accept.mutate()}>
+          <button type="button" className="rental-btn rental-btn--primary" disabled={busy} onClick={confirmAccept}>
             <Check aria-hidden /> {accept.isPending ? 'Đang chấp nhận…' : 'Chấp nhận'}
           </button>
           <button

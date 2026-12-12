@@ -106,6 +106,15 @@ const pickCategory = async (user: ReturnType<typeof userEvent.setup>, name: stri
 const submit = (user: ReturnType<typeof userEvent.setup>) =>
   user.click(screen.getByRole('button', { name: 'Xác nhận & tạo phiếu quyên góp' }))
 
+// A valid form opens the confirmation dialog first: nothing is sent until "Xác nhận".
+const submitAndConfirm = async (user: ReturnType<typeof userEvent.setup>) => {
+  const sent = post.mock.calls.length
+  await submit(user)
+  expect(await screen.findAllByText('Xác nhận gửi phiếu quyên góp?')).not.toHaveLength(0)
+  expect(post).toHaveBeenCalledTimes(sent)
+  await user.click(screen.getByRole('button', { name: 'Xác nhận' }))
+}
+
 beforeAll(() => {
   // jsdom has no object URLs; the photo uploader previews the chosen files with them.
   URL.createObjectURL = () => 'blob:toy-photo'
@@ -141,7 +150,7 @@ describe('NewDonationPage', () => {
       new File(['3'], '3.jpg', { type: 'image/jpeg' }),
     ])
     for (const box of screen.getAllByRole('checkbox')) await user.click(box)
-    await submit(user)
+    await submitAndConfirm(user)
 
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
     expect((post.mock.calls[0]?.[1] as FormData).get('categoryId')).toBe(CARS.id)
@@ -175,7 +184,7 @@ describe('NewDonationPage', () => {
     post.mockResolvedValueOnce({
       data: { success: true, data: { id: '64c000000000000000000001', title: 'Bộ xe điều khiển địa hình' } },
     })
-    await submit(user)
+    await submitAndConfirm(user)
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
     expect((post.mock.calls[1]?.[1] as FormData).get('categoryId')).toBe(WOOD.id)
     expect(await screen.findByText('Đã gửi phiếu quyên góp')).toBeInTheDocument()
@@ -227,7 +236,7 @@ describe('NewDonationPage', () => {
     await user.clear(description)
     await user.click(description)
     await user.paste('Xe chạy tốt, đủ điều khiển và bộ sạc, đã lau sạch, vỏ không nứt vỡ hay trầy xước.')
-    await submit(user)
+    await submitAndConfirm(user)
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
     expect(
       await within(descriptionField()).findByText('Không được ghi số điện thoại, email hoặc đường link trong mô tả.'),
@@ -273,7 +282,7 @@ describe('NewDonationPage', () => {
     expect(note).toHaveAttribute('maxlength', '300')
     await user.click(note)
     await user.paste('  Thiếu 1 bánh xe sau  ')
-    await submit(user)
+    await submitAndConfirm(user)
 
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
     const form = post.mock.calls[0]?.[1] as FormData

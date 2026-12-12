@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { App } from 'antd'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -34,12 +35,15 @@ const renderAt = (url = `/wallet/topup/payos/${CODE}`) =>
     // AccountLayout có nút đổi giao diện (cần ThemeProvider như ở main.tsx)
     <ThemeProvider>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter initialEntries={[url]}>
-          <Routes>
-            <Route path="/wallet/topup/payos/:code" element={<WalletPayosCheckoutPage />} />
-            <Route path="/wallet/topup/payos-result" element={<ResultProbe />} />
-          </Routes>
-        </MemoryRouter>
+        {/* antd App: hộp xác nhận (modal.confirm) như ở App.tsx */}
+        <App>
+          <MemoryRouter initialEntries={[url]}>
+            <Routes>
+              <Route path="/wallet/topup/payos/:code" element={<WalletPayosCheckoutPage />} />
+              <Route path="/wallet/topup/payos-result" element={<ResultProbe />} />
+            </Routes>
+          </MemoryRouter>
+        </App>
       </QueryClientProvider>
     </ThemeProvider>,
   )
@@ -109,6 +113,10 @@ describe('WalletPayosCheckoutPage', () => {
     renderAt()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Huỷ giao dịch' }))
+    // Hộp xác nhận hiện trước; chưa huỷ cho tới khi bấm "Xác nhận"
+    expect(await screen.findAllByText('Xác nhận huỷ giao dịch nạp tiền?')).not.toHaveLength(0)
+    expect(cancel).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
 
     expect(cancel).toHaveBeenCalledWith(CODE)
     expect(await screen.findByText(/Trang kết quả \/wallet\/topup\/payos-result/)).toBeInTheDocument()

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { App } from 'antd'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -43,11 +44,14 @@ const renderAs = (userId: string, data: PurchaseOrder, { tokenOnly = false } = {
     // AccountLayout có nút đổi giao diện (cần ThemeProvider như ở main.tsx)
     <ThemeProvider>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter initialEntries={['/purchases/o1']}>
-          <Routes>
-            <Route path="/purchases/:orderId" element={<PurchaseOrderDetailPage />} />
-          </Routes>
-        </MemoryRouter>
+        {/* antd App: hộp xác nhận (modal.confirm) như ở App.tsx */}
+        <App>
+          <MemoryRouter initialEntries={['/purchases/o1']}>
+            <Routes>
+              <Route path="/purchases/:orderId" element={<PurchaseOrderDetailPage />} />
+            </Routes>
+          </MemoryRouter>
+        </App>
       </QueryClientProvider>
     </ThemeProvider>,
   )
@@ -98,6 +102,10 @@ describe('PurchaseOrderDetailPage', () => {
     await userEvent.type(screen.getByLabelText(/Mã vận đơn/), 'VTP123')
     await userEvent.upload(screen.getByLabelText('Chọn ảnh đóng gói'), new File(['x'], 'pack.jpg', { type: 'image/jpeg' }))
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận đã gửi hàng' }))
+    // Hộp xác nhận hiện trước; chưa gửi gì cho tới khi bấm "Xác nhận"
+    expect(await screen.findAllByText('Xác nhận đã gửi hàng?')).not.toHaveLength(0)
+    expect(ship).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }))
 
     expect(uploadImage).toHaveBeenCalledWith(expect.any(File), 'TOY_PHOTO')
     expect(ship).toHaveBeenCalledWith('o1', {

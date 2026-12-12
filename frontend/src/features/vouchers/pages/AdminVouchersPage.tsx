@@ -57,13 +57,22 @@ function VoucherRowActions({ voucher, onEdit }: { voucher: Voucher; onEdit: (vou
       onOk: () => toggle.mutateAsync({ id: voucher.id, active: false }),
     })
 
+  const confirmEnable = () =>
+    modal.confirm({
+      title: `Bật lại voucher ${voucher.code}?`,
+      content: 'Người thuê dùng lại được mã này khi thanh toán, trong thời gian hiệu lực.',
+      okText: 'Xác nhận',
+      cancelText: 'Huỷ',
+      onOk: () => toggle.mutateAsync({ id: voucher.id, active: true }),
+    })
+
   return (
     <div className="flex gap-1">
       <Button size="small" onClick={() => onEdit(voucher)}>
         Sửa
       </Button>
       {voucher.status === 'disabled' ? (
-        <Button size="small" loading={toggle.isPending} onClick={() => toggle.mutate({ id: voucher.id, active: true })}>
+        <Button size="small" loading={toggle.isPending} onClick={confirmEnable}>
           Bật lại
         </Button>
       ) : (

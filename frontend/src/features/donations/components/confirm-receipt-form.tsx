@@ -4,7 +4,7 @@ import { Info, PackageCheck } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 
-import { FormField, ImageUploader } from '../../../components/common'
+import { FormField, ImageUploader, useConfirmAction } from '../../../components/common'
 import { confirmReceiptSchema, type ConfirmReceiptValues } from '../schemas'
 import type { HandoverInput } from '../types'
 
@@ -22,10 +22,16 @@ export function ConfirmReceiptForm({ donorName, loading, onSubmit }: ConfirmRece
     defaultValues: { photos: [], note: '' },
   })
 
+  const confirmAction = useConfirmAction()
   const submit = handleSubmit(({ photos, note }) =>
-    onSubmit({
-      photos: photos.map(({ publicId, format }) => ({ publicId, format })),
-      ...(note ? { note } : {}),
+    confirmAction({
+      title: 'Xác nhận đã nhận đồ chơi?',
+      content: 'Phiếu quyên góp sẽ hoàn tất và không hoàn tác được.',
+      onOk: () =>
+        onSubmit({
+          photos: photos.map(({ publicId, format }) => ({ publicId, format })),
+          ...(note ? { note } : {}),
+        }),
     }),
   )
 

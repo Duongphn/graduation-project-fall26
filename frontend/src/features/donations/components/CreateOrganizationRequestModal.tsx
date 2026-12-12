@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 
-import { FormField, FormModal } from '../../../components/common'
+import { FormField, FormModal, useConfirmAction } from '../../../components/common'
 import { useApiMutation } from '../../../hooks/useApiMutation'
 import { adminPaths } from '../../../routes/paths'
 import { organizationsApi } from '../../organizations/api'
@@ -76,6 +76,7 @@ export function CreateOrganizationRequestModal({ open, onClose }: CreateOrganiza
     onClose()
   }
 
+  const confirmAction = useConfirmAction()
   const create = useApiMutation({
     mutationFn: ({ toyId, organizationId, message }: CreateOrganizationRequestValues) =>
       donationRequestsApi.create({ toyId, organizationId, ...(message ? { message } : {}) }),
@@ -95,7 +96,13 @@ export function CreateOrganizationRequestModal({ open, onClose }: CreateOrganiza
       loading={create.isPending}
       width={560}
       onCancel={close}
-      onSubmit={handleSubmit((values) => create.mutate(values))}
+      onSubmit={handleSubmit((values) =>
+        confirmAction({
+          title: 'Xác nhận tạo yêu cầu cho tổ chức?',
+          content: 'Yêu cầu nhận đồ được gửi tới người tặng thay cho tổ chức.',
+          onOk: () => create.mutate(values),
+        }),
+      )}
     >
       <FormField control={control} name="toyId" label="Đồ chơi quyên góp đang hiển thị" required>
         {(field) => (

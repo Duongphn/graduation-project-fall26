@@ -1,7 +1,7 @@
 import { Check, X } from 'lucide-react'
 import { useState } from 'react'
 
-import { ReasonModal } from '../../../components/common'
+import { ReasonModal, useConfirmAction } from '../../../components/common'
 import { donorRejectReasonPresets } from '../constants'
 
 interface DonationDecisionCardProps {
@@ -24,7 +24,15 @@ export function DonationDecisionCard({
   onReject,
 }: DonationDecisionCardProps) {
   const [rejectOpen, setRejectOpen] = useState(false)
+  const confirmAction = useConfirmAction()
   const busy = accepting || rejecting
+
+  const confirmAccept = () =>
+    confirmAction({
+      title: `Xác nhận đồng ý tặng cho ${requesterName}?`,
+      content: 'Đồ chơi được giữ cho bên nhận và các yêu cầu khác của đồ chơi này tự động bị từ chối.',
+      onOk: onAccept,
+    })
 
   return (
     <section aria-labelledby="decision-title" className="rounded-xl border border-tf-surface bg-white p-5 sm:p-6">
@@ -42,7 +50,7 @@ export function DonationDecisionCard({
       <div className="mt-4 flex flex-col gap-3 sm:flex-row">
         <button
           type="button"
-          onClick={onAccept}
+          onClick={confirmAccept}
           disabled={busy}
           className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-tf-primary px-5 text-sm font-bold text-white hover:bg-tf-primary-container disabled:opacity-60"
         >

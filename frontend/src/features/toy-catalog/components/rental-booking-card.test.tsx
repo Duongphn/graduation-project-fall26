@@ -86,6 +86,11 @@ describe('RentalBookingCard after overlapping dates (409)', () => {
     const submit = screen.getByRole('button', { name: 'Gửi yêu cầu thuê' })
     await vi.waitFor(() => expect(submit).toBeEnabled())
     await user.click(submit)
+    // Hộp xác nhận tóm tắt yêu cầu; chưa tạo đơn cho tới khi bấm "Xác nhận"
+    expect(await screen.findAllByText('Xác nhận gửi yêu cầu thuê?')).not.toHaveLength(0)
+    expect(screen.getByText(/Gửi yêu cầu chưa bị trừ tiền; bạn chỉ thanh toán sau khi chủ đồ chấp nhận/)).toBeInTheDocument()
+    expect(post.mock.calls.filter(([url]) => url === '/rentals')).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Xác nhận' }))
 
     const suggestion = await screen.findByRole('button', { name: /Chọn khoảng trống gần nhất: 30.11 → 01.12/ })
     await vi.waitFor(() => expect(post.mock.calls.filter(([url]) => url === '/rentals/quote')).toHaveLength(2))

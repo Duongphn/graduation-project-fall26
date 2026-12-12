@@ -119,6 +119,10 @@ describe('Gửi tới tổ chức (UC33)', () => {
     expect(within(dialog).getByRole('radio', { name: /Tự mang đến tận nơi/ })).toBeChecked()
     await user.type(within(dialog).getByLabelText('Ghi chú cho tổ chức'), 'Thiếu một bánh xe nhỏ')
     await user.click(within(dialog).getByRole('button', { name: 'Gửi tới tổ chức' }))
+    // Hộp xác nhận hiện trước; chưa gửi gì cho tới khi bấm "Xác nhận"
+    expect(await screen.findAllByText('Xác nhận gửi tới tổ chức?')).not.toHaveLength(0)
+    expect(post).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Xác nhận' }))
 
     expect(await screen.findByRole('heading', { name: 'Chi tiết phiếu quyên góp' })).toBeInTheDocument()
     expect(post).toHaveBeenCalledWith('/donation-requests/to-organization', {
@@ -154,6 +158,7 @@ describe('Gửi tới tổ chức (UC33)', () => {
     const dialog = await screen.findByRole('dialog')
     await user.click(await within(dialog).findByRole('radio', { name: new RegExp(both.name) }))
     await user.click(within(dialog).getByRole('button', { name: 'Gửi tới tổ chức' }))
+    await user.click(await screen.findByRole('button', { name: 'Xác nhận' }))
 
     expect(
       await within(dialog).findByText('Tổ chức này hiện không nhận đồ chơi. Vui lòng chọn tổ chức khác.'),
