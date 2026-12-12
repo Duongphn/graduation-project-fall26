@@ -17,6 +17,16 @@ describe('review window days', () => {
   const publicSettings = (reviewWindowDays?: number) =>
     vi.spyOn(systemSettingsApi, 'publicSettings').mockResolvedValue({
       withdrawal: { minAmount: 50_000, maxAmount: 20_000_000 },
+      rental: {
+        ownerResponseHours: 24,
+        paymentHours: 12,
+        maxDays: 30,
+        receiptAutoConfirmHours: 48,
+        renterComplaintHours: 24,
+        settlementHours: 72,
+        lateFeeMultiplier: 1.5,
+        cancelFeeRate: 0.2,
+      },
       ...(reviewWindowDays === undefined ? {} : { reviewWindowDays }),
     })
 

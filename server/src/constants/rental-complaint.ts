@@ -9,6 +9,12 @@ export const renterComplaintReasons = [
 ] as const;
 export type RenterComplaintReason = (typeof renterComplaintReasons)[number];
 
+/** Lý do bắt buộc người thuê liệt kê các bộ phận bị thiếu */
+export const MISSING_PARTS_REASON: RenterComplaintReason = 'MISSING_PARTS';
+/** Danh sách bộ phận bị thiếu: mỗi dòng một bộ phận */
+export const MISSING_PARTS_MAX_ITEMS = 10;
+export const MISSING_PART_MAX_LENGTH = 60;
+
 export const COMPLAINT_DESCRIPTION_MIN = 10;
 export const COMPLAINT_DESCRIPTION_MAX = 1000;
 export const DISPUTE_RESPONSE_MIN = 10;

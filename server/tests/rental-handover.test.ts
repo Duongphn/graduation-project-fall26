@@ -160,6 +160,53 @@ describe('UC09: Rental Handover (Ship and Receive)', () => {
     expect(ownerNotif).toBeDefined();
   });
 
+  it('records "complete as described" or what is missing at ship, receipt and return (GB-41, GB-42)', async () => {
+    const shipped = await request(app)
+      .post(`/api/v1/rentals/${orderId}/ship`)
+      .set(ownerAuth)
+      .field('complete', 'true')
+      .attach('photos', JPEG, 's.jpg');
+    expect(unwrap(shipped).handover.ownerCheck).toEqual({ complete: true });
+
+    const noNote = await request(app)
+      .post(`/api/v1/rentals/${orderId}/receive`)
+      .set(renterAuth)
+      .field('complete', 'false')
+      .attach('photos', JPEG, 'r.jpg');
+    expect(noNote.status).toBe(400);
+    expect(errorOf(noNote).code).toBe('VALIDATION_ERROR');
+    expect((await RentalOrder.findById(orderId))?.status).toBe('SHIPPING');
+
+    const received = await request(app)
+      .post(`/api/v1/rentals/${orderId}/receive`)
+      .set(renterAuth)
+      .field('complete', 'false')
+      .field('missingNote', '  Thiếu điều khiển từ xa ')
+      .attach('photos', JPEG, 'r.jpg');
+    expect(received.status).toBe(200);
+    expect(unwrap(received).handover.renterCheck).toEqual({ complete: false, missingNote: 'Thiếu điều khiển từ xa' });
+    const toOwner = notifier.sent.find((n: any) => n.userId === ownerId && n.title === 'Người thuê đã nhận được đồ chơi');
+    expect(toOwner.body).toContain('Người thuê báo thiếu chi tiết: Thiếu điều khiển từ xa.');
+
+    const returned = await request(app)
+      .post(`/api/v1/rentals/${orderId}/return`)
+      .set(renterAuth)
+      .field('complete', 'false')
+      .field('missingNote', 'Vẫn thiếu điều khiển như lúc nhận')
+      .attach('photos', JPEG, 't.jpg');
+    expect(unwrap(returned).returnInfo.check).toEqual({ complete: false, missingNote: 'Vẫn thiếu điều khiển như lúc nhận' });
+  });
+
+  it('refuses an unknown answer to the handover check', async () => {
+    const res = await request(app)
+      .post(`/api/v1/rentals/${orderId}/ship`)
+      .set(ownerAuth)
+      .field('complete', 'maybe')
+      .attach('photos', JPEG, 's.jpg');
+    expect(res.status).toBe(400);
+    expect((await RentalOrder.findById(orderId))?.status).toBe('PAID');
+  });
+
   it('wrong role uploads nothing', async () => {
     const res = await request(app)
       .post(`/api/v1/rentals/${orderId}/ship`)

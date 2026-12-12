@@ -7,6 +7,12 @@ import { type DisputeRuling } from '../constants/dispute-ruling.js';
 import { type ToyImage } from '../interfaces/toy-listing.ports.js';
 import { type RentalCancelActor } from './order-cancel.types.js';
 
+/** Kiểm tra lúc bàn giao (GB-41, GB-42): đủ như mô tả, hoặc thiếu kèm ghi chú */
+export interface HandoverCheckDto {
+  complete: boolean;
+  missingNote?: string | undefined;
+}
+
 export interface RentalSettings {
   ownerResponseHours: number;
   paymentHours: number;
@@ -160,8 +166,10 @@ export interface RentalOrderDto {
   handover?: {
     ownerPhotos: ToyImage[];
     shippedAt?: Date | undefined;
+    ownerCheck?: HandoverCheckDto | undefined;
     renterPhotos: ToyImage[];
     receivedAt?: Date | undefined;
+    renterCheck?: HandoverCheckDto | undefined;
     autoConfirmed?: boolean | undefined;
   } | undefined;
   rentalStartedAt?: Date | undefined;
@@ -171,6 +179,7 @@ export interface RentalOrderDto {
     requestedAt: Date;
     lateDays: number;
     lateFee: number;
+    check?: HandoverCheckDto | undefined;
   } | undefined;
   /** Có khi chủ đồ quyết toán, hoặc chỉ có `resolution` khi Admin phán quyết khiếu nại của người thuê */
   settlement?: {

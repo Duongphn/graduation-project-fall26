@@ -6,6 +6,8 @@ import { useListingPhotos } from '../../toy-listings/hooks/use-listing-photos'
 import type { ToyImage } from '../../toy-listings/toy-listing-api'
 import { useRentalHandover, type HandoverStep, type RentalOrderDetail } from '../rental-orders-api'
 import { formatDateTime, formatFullDate } from '../rental-display'
+import { HandoverCheckField, HandoverCheckNote } from './handover-check-field'
+import { handoverCheckSummary, useHandoverCheck } from './use-handover-check'
 import { RentalPhotoPicker } from './rental-photo-picker'
 
 const NO_PHOTOS: ToyImage[] = []
@@ -41,24 +43,26 @@ export function RentalHandoverPanel({ order, step, remaining }: RentalHandoverPa
   const photos = useListingPhotos(NO_PHOTOS)
   const [missing, setMissing] = useState(false)
   const handover = useRentalHandover(order.id, step)
+  const check = useHandoverCheck()
   const isShip = step === 'ship'
   const ownerPhotos = order.handover?.ownerPhotos ?? []
 
   const confirm = () => {
     const files = photos.newFiles
-    if (files.length === 0) {
-      setMissing(true)
-      return
-    }
+    const result = check.validate()
+    if (files.length === 0) setMissing(true)
+    if (files.length === 0 || !result) return
     modal.confirm({
       title: isShip ? 'Xác nhận đã giao đồ chơi?' : 'Xác nhận đã nhận đồ chơi?',
       content: isShip
-        ? `Đơn chuyển sang “Đang giao” kèm ${files.length} ảnh tình trạng. Người thuê kiểm tra rồi xác nhận khi nhận được; ảnh không sửa được sau bước này.`
-        : `Thời gian thuê bắt đầu tính ngay khi bạn xác nhận, hạn trả hết ngày ${formatFullDate(order.period.endDate)}. ${files.length} ảnh của bạn được lưu làm bằng chứng tình trạng lúc nhận.`,
+        ? `Đơn chuyển sang “Đang giao” kèm ${files.length} ảnh tình trạng. Người thuê kiểm tra rồi xác nhận khi nhận được; ảnh không sửa được sau bước này. ${handoverCheckSummary(result)}`
+        : `Thời gian thuê bắt đầu tính ngay khi bạn xác nhận, hạn trả hết ngày ${formatFullDate(order.period.endDate)}. ${files.length} ảnh của bạn được lưu làm bằng chứng tình trạng lúc nhận.${
+            result.complete ? '' : ' Sau khi xác nhận, bạn có thể gửi khiếu nại thiếu bộ phận trong 24 giờ.'
+          }`,
       okText: isShip ? 'Đã giao' : 'Đã nhận',
       cancelText: 'Xem lại',
       // Giữ hộp thoại ở trạng thái chờ trong lúc tải ảnh; lỗi đã được useApiMutation báo
-      onOk: () => handover.mutateAsync(files).catch(() => undefined),
+      onOk: () => handover.mutateAsync({ photos: files, check: result }).catch(() => undefined),
     })
   }
 
@@ -114,6 +118,8 @@ export function RentalHandoverPanel({ order, step, remaining }: RentalHandoverPa
         onRemove={photos.removePhoto}
       />
 
+      <HandoverCheckField state={check} disabled={handover.isPending} />
+
       <button
         type="button"
         className="rental-btn rental-btn--primary rental-handover__submit"
@@ -155,6 +161,7 @@ export function RentalHandoverRecord({ order }: { order: RentalOrderDetail }) {
             </time>
           )}
           <ImageGallery images={handover.ownerPhotos.map((photo) => ({ url: photo.url, key: photo.publicId }))} size={72} />
+          <HandoverCheckNote check={handover.ownerCheck} />
         </div>
 
         <div className="rental-handover-record__side">
@@ -170,6 +177,7 @@ export function RentalHandoverRecord({ order }: { order: RentalOrderDetail }) {
                 images={handover.renterPhotos.map((photo) => ({ url: photo.url, key: photo.publicId }))}
                 size={72}
               />
+              <HandoverCheckNote check={handover.renterCheck} />
             </>
           ) : handover.autoConfirmed ? (
             <p className="rental-handover-record__empty">

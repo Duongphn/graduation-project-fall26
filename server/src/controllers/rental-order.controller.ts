@@ -5,6 +5,7 @@ import {
   validateRejectRentalInput,
   validateRentalListQuery,
   validateRentalPeriodInput,
+  validateHandoverCheckInput,
   validateReturnRentalInput,
   validateSettleRentalInput,
 } from '../validations/rental-order.validation.js';
@@ -179,7 +180,7 @@ export class RentalOrderController {
     try {
       const orderId = req.params.id as string;
       const files = (req.files as Express.Multer.File[]) ?? [];
-      const data = await this.service.ship(req.auth!, orderId, files);
+      const data = await this.service.ship(req.auth!, orderId, files, req.body);
       res.status(200).json({ success: true, data });
     } catch (err) {
       next(err);
@@ -194,7 +195,7 @@ export class RentalOrderController {
     try {
       const orderId = req.params.id as string;
       const files = (req.files as Express.Multer.File[]) ?? [];
-      const data = await this.service.receive(req.auth!, orderId, files);
+      const data = await this.service.receive(req.auth!, orderId, files, req.body);
       res.status(200).json({ success: true, data });
     } catch (err) {
       next(err);
@@ -210,7 +211,8 @@ export class RentalOrderController {
       const orderId = req.params.id as string;
       const files = (req.files as Express.Multer.File[]) ?? [];
       const { note } = validateReturnRentalInput(req.body);
-      const data = await this.service.requestReturn(req.auth!, orderId, files, note);
+      const check = validateHandoverCheckInput(req.body);
+      const data = await this.service.requestReturn(req.auth!, orderId, files, note, check);
       res.status(200).json({ success: true, data });
     } catch (err) {
       next(err);

@@ -7,8 +7,11 @@ import {
   COMPLAINT_DESCRIPTION_MAX,
   COMPLAINT_DESCRIPTION_MIN,
   COMPLAINT_REASONS,
+  MISSING_PART_MAX_LENGTH,
+  MISSING_PARTS_MAX_ITEMS,
   useOpenRentalComplaint,
   type ComplaintReason,
+  type HandoverCheck,
   type RentalOrderDetail,
 } from '../rental-orders-api'
 import { COMPLAINT_REASON_META, formatDateTime, formatRemaining, renterComplaintDueAt } from '../rental-display'
@@ -16,12 +19,34 @@ import { RentalPhotoPicker } from './rental-photo-picker'
 
 const NO_PHOTOS: ToyImage[] = []
 
+/** Mỗi dòng một bộ phận; bỏ dòng trống và dòng trùng (không phân biệt hoa thường), như server */
+const parseMissingParts = (text: string): string[] => {
+  const seen = new Set<string>()
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => {
+      const key = line.toLowerCase()
+      if (!line || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+}
+
+const missingPartsErrorOf = (parts: string[]): string | null => {
+  if (parts.length === 0) return 'Liệt kê ít nhất một bộ phận bị thiếu.'
+  if (parts.length > MISSING_PARTS_MAX_ITEMS) return `Chỉ liệt kê tối đa ${MISSING_PARTS_MAX_ITEMS} bộ phận.`
+  if (parts.some((part) => part.length > MISSING_PART_MAX_LENGTH))
+    return `Mỗi bộ phận tối đa ${MISSING_PART_MAX_LENGTH} ký tự.`
+  return null
+}
+
 /**
  * UC17: người thuê thấy đồ chơi có vấn đề khi nhận thì khiếu nại trong 24 giờ đầu. Thu gọn mặc định để
  * không lấn nút trả đồ; hết hạn thì ẩn hẳn.
  */
 export function RentalComplaintPanel({ order, now }: { order: RentalOrderDetail; now: number }) {
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(order.handover?.renterCheck?.complete === false)
   const dueAt = renterComplaintDueAt(order.rentalStartedAt)
   const remaining = dueAt ? formatRemaining(dueAt, now) : null
   if (!dueAt || !remaining) return null
@@ -40,7 +65,7 @@ export function RentalComplaintPanel({ order, now }: { order: RentalOrderDetail;
         báo để phản hồi, quản trị viên ToyFlow quyết định phần tiền.
       </p>
       {expanded ? (
-        <ComplaintForm orderId={order.id} />
+        <ComplaintForm orderId={order.id} receiptCheck={order.handover?.renterCheck} />
       ) : (
         <button type="button" className="rental-btn rental-btn--ghost" onClick={() => setExpanded(true)}>
           <ShieldAlert aria-hidden /> Gửi khiếu nại
@@ -51,14 +76,17 @@ export function RentalComplaintPanel({ order, now }: { order: RentalOrderDetail;
 }
 
 /**
- * Lý do, 1–10 ảnh bằng chứng và mô tả 10–1000 ký tự. Hỏi lại một lần trước khi gửi, vì sau khi gửi đơn
+ * Lý do, 1–10 ảnh bằng chứng và mô tả 10–1000 ký tự; lý do "Thiếu bộ phận" thêm danh sách bộ phận thiếu. Hỏi lại một lần trước khi gửi, vì sau khi gửi đơn
  * khoá ở Đang khiếu nại và mỗi đơn chỉ khiếu nại được một lần.
  */
-function ComplaintForm({ orderId }: { orderId: string }) {
+function ComplaintForm({ orderId, receiptCheck }: { orderId: string; receiptCheck?: HandoverCheck | undefined }) {
   const { modal } = App.useApp()
   const formId = useId()
-  const [reason, setReason] = useState<ComplaintReason | null>(null)
+  // Người thuê đã báo thiếu lúc nhận (GB-42): chọn sẵn "Thiếu bộ phận" và điền sẵn điều đã khai
+  const reportedMissing = receiptCheck?.complete === false ? (receiptCheck.missingNote ?? '') : null
+  const [reason, setReason] = useState<ComplaintReason | null>(reportedMissing !== null ? 'MISSING_PARTS' : null)
   const [description, setDescription] = useState('')
+  const [missingText, setMissingText] = useState(reportedMissing ?? '')
   const [touched, setTouched] = useState(false)
   const photos = useListingPhotos(NO_PHOTOS)
   const open = useOpenRentalComplaint(orderId)
@@ -69,18 +97,26 @@ function ComplaintForm({ orderId }: { orderId: string }) {
     touched && descriptionLength < COMPLAINT_DESCRIPTION_MIN
       ? `Mô tả rõ vấn đề, ít nhất ${COMPLAINT_DESCRIPTION_MIN} ký tự.`
       : null
+  const asksMissingParts = reason === 'MISSING_PARTS'
+  const missingParts = parseMissingParts(missingText)
+  const missingPartsInvalid = asksMissingParts ? missingPartsErrorOf(missingParts) : null
+  const missingPartsError = touched ? missingPartsInvalid : null
 
   const submit = () => {
     setTouched(true)
     const files = photos.newFiles
-    if (!reason || files.length === 0 || descriptionLength < COMPLAINT_DESCRIPTION_MIN) return
+    if (!reason || files.length === 0 || descriptionLength < COMPLAINT_DESCRIPTION_MIN || missingPartsInvalid) return
+    const partsNote = asksMissingParts ? ` Bộ phận bị thiếu: ${missingParts.join(', ')}.` : ''
     modal.confirm({
       title: 'Gửi khiếu nại?',
-      content: `Đơn chuyển sang Đang khiếu nại, tiền thuê và tiền cọc được ToyFlow giữ cho đến khi quản trị viên phán quyết. ${files.length} ảnh và mô tả của bạn được gửi cho chủ đồ để phản hồi. Mỗi đơn chỉ gửi khiếu nại được một lần.`,
+      content: `Đơn chuyển sang Đang khiếu nại, tiền thuê và tiền cọc được ToyFlow giữ cho đến khi quản trị viên phán quyết. ${files.length} ảnh và mô tả của bạn được gửi cho chủ đồ để phản hồi. Mỗi đơn chỉ gửi khiếu nại được một lần.${partsNote}`,
       okText: 'Gửi khiếu nại',
       okButtonProps: { danger: true },
       cancelText: 'Xem lại',
-      onOk: () => open.mutateAsync({ reason, description, photos: files }).catch(() => undefined),
+      onOk: () =>
+        open
+          .mutateAsync({ reason, description, missingParts: asksMissingParts ? missingParts : [], photos: files })
+          .catch(() => undefined),
     })
   }
 
@@ -114,6 +150,31 @@ function ComplaintForm({ orderId }: { orderId: string }) {
           </p>
         )}
       </fieldset>
+
+      {asksMissingParts && (
+        <div className="rental-return__note">
+          <label htmlFor={`${formId}-missing`}>Bộ phận bị thiếu</label>
+          <Input.TextArea
+            id={`${formId}-missing`}
+            value={missingText}
+            onChange={(event) => setMissingText(event.target.value)}
+            autoSize={{ minRows: 2, maxRows: 6 }}
+            status={missingPartsError ? 'error' : undefined}
+            aria-invalid={Boolean(missingPartsError)}
+            aria-describedby={`${formId}-missing-hint${missingPartsError ? ` ${formId}-missing-error` : ''}`}
+            disabled={open.isPending}
+            placeholder={'VD:\nĐiều khiển từ xa\nPin sạc'}
+          />
+          <p id={`${formId}-missing-hint`} className="rental-complaint__hint">
+            Mỗi dòng một bộ phận, tối đa {MISSING_PARTS_MAX_ITEMS} bộ phận.
+          </p>
+          {missingPartsError && (
+            <p id={`${formId}-missing-error`} className="rental-photos__errors">
+              {missingPartsError}
+            </p>
+          )}
+        </div>
+      )}
 
       <RentalPhotoPicker
         label="Ảnh bằng chứng"

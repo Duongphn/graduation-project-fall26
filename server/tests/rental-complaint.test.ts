@@ -117,6 +117,50 @@ describe('UC17–UC18: renter complaint and the reply of the other party', () =>
     expect((await RentalOrder.findById(orderId))?.status).toBe('IN_USE');
   });
 
+  it('requires the missing parts for a MISSING_PARTS complaint and shows them to the owner', async () => {
+    const orderId = await inUseOrder();
+    const missing = (parts: string[]) => {
+      let req = request(app)
+        .post(`/api/v1/rentals/${orderId}/complaints`)
+        .set(renterAuth)
+        .field('reason', 'MISSING_PARTS')
+        .field('description', COMPLAINT);
+      for (const part of parts) req = req.field('missingParts', part);
+      return req.attach('photos', JPEG, 'e.jpg');
+    };
+
+    const none = await missing([]);
+    expect(none.status).toBe(400);
+    expect(none.body.error.message).toBe('Vui lòng liệt kê ít nhất một bộ phận bị thiếu.');
+    expect((await missing(['x'.repeat(61)])).body.error.code).toBe('VALIDATION_ERROR');
+    const tooMany = Array.from({ length: 11 }, (_, i) => `Bộ phận ${i + 1}`);
+    expect((await missing(tooMany)).body.error.code).toBe('VALIDATION_ERROR');
+    expect((await RentalOrder.findById(orderId))?.status).toBe('IN_USE');
+
+    const ok = await missing([' Điều khiển từ xa ', '', 'Pin sạc', 'pin sạc']);
+    expect(ok.status).toBe(201);
+    const dispute = await Dispute.findOne({ orderId });
+    expect(dispute?.missingParts).toEqual(['Điều khiển từ xa', 'Pin sạc']);
+
+    const seen = await request(app).get(`/api/v1/rentals/${orderId}/dispute`).set(ownerAuth);
+    expect(seen.body.data.missingParts).toEqual(['Điều khiển từ xa', 'Pin sạc']);
+    const toOwner = notifier.sent.find((n: any) => n.userId === ownerId && n.type === 'DISPUTE');
+    expect(toOwner.body).toContain('thiếu: Điều khiển từ xa, Pin sạc');
+  });
+
+  it('keeps no missing parts for other reasons', async () => {
+    const orderId = await inUseOrder();
+    const res = await request(app)
+      .post(`/api/v1/rentals/${orderId}/complaints`)
+      .set(renterAuth)
+      .field('reason', 'NOT_AS_DESCRIBED')
+      .field('description', COMPLAINT)
+      .field('missingParts', 'Pin sạc')
+      .attach('photos', JPEG, 'e.jpg');
+    expect(res.status).toBe(201);
+    expect((await Dispute.findOne({ orderId }))?.missingParts).toBeUndefined();
+  });
+
   it('shows the complaint to both parties, and only the respondent may reply, once', async () => {
     const orderId = await inUseOrder();
     await complain(orderId);
