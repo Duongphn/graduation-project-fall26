@@ -3,7 +3,7 @@ import { Alert, Checkbox, Input, Radio } from 'antd'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 
-import { FormField, FormModal, ImageUploader } from '../../../components/common'
+import { FormField, FormModal, ImageUploader, useConfirmAction } from '../../../components/common'
 import { unsafeIssues } from '../../../constants/domain'
 import type { ReportTargetKind } from '../../../constants/domain'
 import { reportReasonLabels, unsafeIssueLabels } from '../../../constants/labels'
@@ -83,9 +83,15 @@ export function ReportViolationModal({ open, target, onClose }: ReportViolationM
     },
   })
 
+  const confirmAction = useConfirmAction()
   const submit = handleSubmit((values) => {
     setServerError(null)
-    create.mutate(toCreateReportInput(target, values))
+    confirmAction({
+      title: 'Xác nhận gửi báo cáo vi phạm?',
+      content: 'Báo cáo được gửi tới Quản trị viên xem xét và không rút lại được.',
+      danger: true,
+      onOk: () => create.mutate(toCreateReportInput(target, values)),
+    })
   })
 
   return (

@@ -145,6 +145,23 @@ describe('MyListingsPage', () => {
     expect(within(rows[1]!).getByRole('button', { name: 'Xoá' })).toBeInTheDocument()
   })
 
+  it('hides a listing only after "Xác nhận" in the confirmation dialog', async () => {
+    answer([inWood])
+    post.mockImplementation(async () => {
+      answer([{ ...inWood, status: 'hidden' }])
+      return { data: { ...inWood, status: 'hidden' } }
+    })
+    const { user } = await renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Ẩn tin' }))
+    expect(await screen.findAllByText('Xác nhận ẩn tin?')).not.toHaveLength(0)
+    expect(post).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Xác nhận' }))
+
+    expect(post).toHaveBeenCalledWith(`/toys/${inWood.id}/hide`)
+    expect(await screen.findByRole('button', { name: 'Hiện lại' })).toBeInTheDocument()
+  })
+
   it('shows a hidden listing again with "Hiện lại" and reloads the list', async () => {
     const hidden: ToyListing = { ...inWood, status: 'hidden' }
     answer([hidden])

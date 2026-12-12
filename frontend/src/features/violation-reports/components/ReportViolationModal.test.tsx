@@ -26,6 +26,14 @@ const renderModal = (target: ReportTarget) => {
 const send = (user: ReturnType<typeof userEvent.setup>) =>
   user.click(screen.getByRole('button', { name: 'Gửi báo cáo' }))
 
+// A valid form opens the confirmation dialog first: nothing is sent until "Xác nhận".
+const sendAndConfirm = async (user: ReturnType<typeof userEvent.setup>) => {
+  await send(user)
+  expect(await screen.findAllByText('Xác nhận gửi báo cáo vi phạm?')).not.toHaveLength(0)
+  expect(create).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Xác nhận' }))
+}
+
 beforeEach(() => {
   create.mockReset()
   create.mockResolvedValue({ id: 'r1', status: 'pending' })
@@ -49,7 +57,7 @@ describe('ReportViolationModal (UC28)', () => {
 
     await user.click(screen.getByRole('radio', { name: 'Giao dịch ngoài ToyFlow' }))
     await user.type(screen.getByRole('textbox', { name: /Mô tả/ }), DESCRIPTION)
-    await send(user)
+    await sendAndConfirm(user)
 
     await waitFor(() => expect(onClose).toHaveBeenCalled())
     expect(create).toHaveBeenCalledWith({
@@ -70,7 +78,7 @@ describe('ReportViolationModal (UC28)', () => {
     expect(create).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('checkbox', { name: 'Bị vỡ hoặc có cạnh sắc' }))
-    await send(user)
+    await sendAndConfirm(user)
 
     await waitFor(() =>
       expect(create).toHaveBeenCalledWith({
@@ -92,7 +100,7 @@ describe('ReportViolationModal (UC28)', () => {
 
     await user.click(screen.getByRole('radio', { name: 'Spam, quảng cáo' }))
     await user.type(screen.getByRole('textbox', { name: /Mô tả/ }), DESCRIPTION)
-    await send(user)
+    await sendAndConfirm(user)
 
     expect(await screen.findByRole('alert')).toHaveTextContent(text)
     expect(onClose).not.toHaveBeenCalled()
@@ -109,7 +117,7 @@ describe('ReportViolationModal (UC28)', () => {
 
     await user.click(screen.getByRole('radio', { name: 'Spam, quảng cáo' }))
     await user.type(screen.getByRole('textbox', { name: /Mô tả/ }), DESCRIPTION)
-    await send(user)
+    await sendAndConfirm(user)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Dữ liệu không hợp lệ.')
     expect(onClose).not.toHaveBeenCalled()

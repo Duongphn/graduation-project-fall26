@@ -4,6 +4,7 @@ import { Check, ChevronRight, CircleCheck, Home, Phone, ShieldCheck, ShieldX } f
 import { useEffect, useState, type ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { Link, useLocation } from 'react-router-dom'
+import { useConfirmAction } from '../components/common'
 import { subscribeNotificationSocket } from '../features/notifications/notification-socket'
 import { IdentityImageSlot } from '../features/profile/components/identity-image-slot'
 import { pickTitle } from '../features/profile/identity-image-title'
@@ -88,6 +89,7 @@ export function IdentityVerificationPage() {
     name: ['phone', 'idCardNumber'],
   })
 
+  const confirmAction = useConfirmAction()
   const submitMutation = useMutation({
     mutationFn: submitIdentityVerification,
     onSuccess: () => {
@@ -140,7 +142,11 @@ export function IdentityVerificationPage() {
   const submitForm = handleSubmit((values) => {
     const { frontImage, backImage, selfie } = files
     if (!frontImage || !backImage || !selfie || !consented) return
-    submitMutation.mutate({ ...values, frontImage, backImage, selfie })
+    confirmAction({
+      title: 'Xác nhận gửi hồ sơ xác minh?',
+      content: 'Hồ sơ được gửi tới Quản trị viên duyệt; bạn không sửa được hồ sơ trong lúc chờ duyệt.',
+      onOk: () => submitMutation.mutate({ ...values, frontImage, backImage, selfie }),
+    })
   })
 
   const isSaving = submitMutation.isPending
