@@ -77,6 +77,26 @@ export type AdminSettingItem = z.infer<typeof adminSettingSchema>;
 export const publicSettingsSchema = z
   .object({
     withdrawal: z.object({ minAmount: z.number().int(), maxAmount: z.number().int() }),
+    rental: z
+      .object({
+        ownerResponseHours: z.number().describe('The Owner answers a rental request within these hours'),
+        paymentHours: z.number().describe('The Renter pays an accepted request within these hours'),
+        maxDays: z.number().describe('Longest rental period, in days'),
+        receiptAutoConfirmHours: z
+          .number()
+          .describe('A shipped toy counts as received after these hours without confirmation'),
+        renterComplaintHours: z
+          .number()
+          .describe('The Renter reports a problem within these hours of receiving the toy'),
+        settlementHours: z
+          .number()
+          .describe('The Owner inspects the returned toy within these hours, or the deposit is refunded'),
+        lateFeeMultiplier: z.number().describe('Late fee per late day = daily rate × this multiplier'),
+        cancelFeeRate: z
+          .number()
+          .describe('Fraction of the rental fee kept when the Renter cancels a paid order before the start'),
+      })
+      .describe('Rental time limits and fees now in force (UC30)'),
     reviewWindowDays: z
       .number()
       .openapi({ example: 14, description: 'UC24: days to review after completion.' }),

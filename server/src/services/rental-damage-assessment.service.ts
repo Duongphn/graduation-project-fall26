@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
 import mongoose, { type Model } from 'mongoose';
-import { InvalidDamageAssessmentResponseError } from '../integrations/ai/gemini-damage-assessment.client.js';
-import type { DamageAssessmentAi, DamageImageLoader } from '../interfaces/damage-assessment.ports.js';
+import {
+  type DamageAssessmentAi,
+  type DamageImageLoader,
+  InvalidDamageAssessmentResponseError,
+} from '../interfaces/damage-assessment.ports.js';
 import {
   AiDamageAssessment,
   type IAiDamageAssessment,

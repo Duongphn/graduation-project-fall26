@@ -1,5 +1,8 @@
 import { type GenerateContentParameters, GoogleGenAI, ThinkingLevel, type Part } from '@google/genai';
-import type { DamageAssessmentAi } from '../../interfaces/damage-assessment.ports.js';
+import {
+  type DamageAssessmentAi,
+  InvalidDamageAssessmentResponseError,
+} from '../../interfaces/damage-assessment.ports.js';
 import {
   DAMAGE_ASSESSMENTS,
   DAMAGE_CATEGORIES,
@@ -14,13 +17,6 @@ import {
   DAMAGE_ASSESSMENT_SYSTEM_INSTRUCTION,
 } from '../../services/damage-assessment.prompts.js';
 import type { RequestLimiter } from './request-limiter.js';
-
-export class InvalidDamageAssessmentResponseError extends Error {
-  public constructor(message: string) {
-    super(message);
-    this.name = 'InvalidDamageAssessmentResponseError';
-  }
-}
 
 interface GeminiResponseLike {
   text?: string | undefined;

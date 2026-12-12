@@ -248,6 +248,69 @@
     color: var(--pl-ink);
   }
 
+  /* ---------- Tab chính sách thuê & cọc ---------- */
+  .rental-policy__list {
+    display: grid;
+    gap: 20px;
+  }
+
+  .rental-policy__item {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+
+  .rental-policy__icon {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    color: var(--pl-navy);
+    background: var(--pl-sunken);
+  }
+
+  .rental-policy__icon svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .rental-policy__title {
+    margin-bottom: 4px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--pl-ink);
+  }
+
+  .rental-policy__text {
+    font-size: 15px;
+    line-height: 1.65;
+    color: var(--pl-muted);
+  }
+
+  .rental-policy__text strong {
+    font-weight: 600;
+    color: var(--pl-ink);
+  }
+
+  .rental-policy__note {
+    margin-top: 20px;
+    padding-top: 14px;
+    border-top: 1px solid var(--pl-rule);
+    font-size: 13px;
+    color: var(--pl-muted);
+  }
+
+  .rental-policy__skeleton {
+    display: block;
+    height: 56px;
+    margin-bottom: 12px;
+    border-radius: 12px;
+    background: var(--pl-sunken);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+
   /* ---------- Cột phải: tiêu đề, chủ đồ chơi, đặt thuê ---------- */
   .toy-detail__head {
     display: flex;
