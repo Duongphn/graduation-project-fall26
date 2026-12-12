@@ -147,4 +147,22 @@ describe('Admin quản lý voucher đơn thuê (UC36)', () => {
     expect(await within(dialog).findByText(/Ngày kết thúc đã qua nên voucher sẽ không dùng được/)).toBeInTheDocument()
     expect(post).not.toHaveBeenCalled()
   }, 15_000)
+  it('mức giảm 150%: báo lỗi 1–100%, không tự sửa thành 100 và không gửi', async () => {
+    const user = renderPage()
+
+    await screen.findByText('GIAM20')
+    await user.click(screen.getByRole('button', { name: /Tạo voucher/ }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(/Mã voucher/), 'giam150')
+    const percent = within(dialog).getByLabelText(/Mức giảm \(%\)/)
+    await user.clear(percent)
+    await user.type(percent, '150')
+    await user.tab()
+    expect(percent).toHaveValue('150')
+    await user.click(within(dialog).getByRole('button', { name: 'Tạo voucher' }))
+
+    expect(await within(dialog).findByText('Mức giảm theo phần trăm phải từ 1% đến 100%.')).toBeInTheDocument()
+    expect(post).not.toHaveBeenCalled()
+  }, 15_000)
+
 })

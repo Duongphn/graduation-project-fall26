@@ -156,7 +156,8 @@ export function VoucherFormModal({ open, voucher, onClose }: VoucherFormModalPro
         >
           {(field) =>
             discountType === 'percentage' ? (
-              <InputNumber {...field} min={1} max={100} className="w-full" />
+              // No min/max here: antd would silently clamp 150 to 100; the schema shows the 1–100% error instead
+              <InputNumber {...field} precision={0} className="w-full" />
             ) : (
               <InputNumber {...field} min={1} step={10_000} formatter={vnd} parser={parseVnd} className="w-full" />
             )
@@ -187,6 +188,8 @@ export function VoucherFormModal({ open, voucher, onClose }: VoucherFormModalPro
 
       <FormField control={control} name="period" label="Thời gian hiệu lực" required>
         {(field) => (
+          // Enter confirms the typed date in the picker; it must not also submit the whole form
+          <div onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}>
           <DatePicker.RangePicker
             id={field.name}
             ref={field.ref}
@@ -201,6 +204,7 @@ export function VoucherFormModal({ open, voucher, onClose }: VoucherFormModalPro
               )
             }
           />
+          </div>
         )}
       </FormField>
 
