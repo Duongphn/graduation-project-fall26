@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { toAdvisorHistory } from '../advisor-filters'
 import {
   getToyAdvice,
@@ -69,11 +69,12 @@ export function useAdvisorChat() {
   const applyFilters = (next: AdvisorFilters, label: string) =>
     request(label, { message: '', filters: next, filtersFromButtons: true })
 
-  const reset = () => {
-    advisor.reset()
+  const resetMutation = advisor.reset
+  const reset = useCallback(() => {
+    resetMutation()
     setMessages([])
     setFilters(undefined)
-  }
+  }, [resetMutation])
 
   return {
     messages,

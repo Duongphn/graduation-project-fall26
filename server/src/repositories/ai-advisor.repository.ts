@@ -1,9 +1,11 @@
 import mongoose, { type FilterQuery, type Types } from 'mongoose';
 
 import { ADVISOR_LISTING_TYPES } from '../constants/ai-advisor.js';
+import { TERMINAL_RENTAL_STATUSES } from '../constants/rental-order-status.js';
 import type { AdvisorCatalogPort, AdvisorUsageLogPort } from '../interfaces/ai-advisor.ports.js';
 import { AiRequest } from '../models/ai-request.model.js';
 import { Category } from '../models/category.model.js';
+import { RentalOrder } from '../models/rental-order.model.js';
 import { type IToy, Toy } from '../models/toy.model.js';
 import { User } from '../models/user.model.js';
 import type {
@@ -53,18 +55,27 @@ export class MongoAiAdvisorRepository implements AdvisorCatalogPort, AdvisorUsag
   }
 
   public async findActive(query: AdvisorToyQuery): Promise<AdvisorToyRecord[]> {
-    // BR-01: tin đã được Admin duyệt (active), chưa bán, chủ đồ không bị khoá, không phải tin của người hỏi;
-    // chỉ tin cho thuê hoặc đang bán, không gợi ý đồ tặng.
-    const [soldIds, lockedOwnerIds] = await Promise.all([
+    // BR-01: tin đã được Admin duyệt (active), chưa bán, chưa có đơn thuê đang chiếm lịch hiện tại,
+    // chủ đồ không bị khoá, không phải tin của người hỏi; chỉ tin cho thuê hoặc đang bán, không gợi ý đồ tặng.
+    const now = new Date();
+    const [soldIds, rentedIds, lockedOwnerIds] = await Promise.all([
       this.catalogPorts.getSoldToyIds(),
+      RentalOrder.distinct('toyId', {
+        status: { $nin: TERMINAL_RENTAL_STATUSES },
+        'period.startDate': { $lte: now },
+        'period.endDate': { $gte: now },
+      }),
       User.find({ status: { $ne: 'ACTIVE' } }).distinct('_id'),
     ]);
+    const excludedToyIds = [
+      ...new Set([...soldIds, ...rentedIds.map((id) => id.toString())]),
+    ].map(toObjectId);
     const filter: FilterQuery<IToy> = {
       status: 'active',
       quantity: { $gte: 1 },
       ownerId: { $nin: [toObjectId(query.excludeOwnerId), ...lockedOwnerIds] },
     };
-    if (soldIds.length > 0) filter._id = { $nin: soldIds.map(toObjectId) };
+    if (excludedToyIds.length > 0) filter._id = { $nin: excludedToyIds };
     filter.listingType = query.listingType ?? { $in: [...ADVISOR_LISTING_TYPES] };
     if (query.categoryId) filter.categoryId = toObjectId(query.categoryId);
     if (query.ageYears !== null) {

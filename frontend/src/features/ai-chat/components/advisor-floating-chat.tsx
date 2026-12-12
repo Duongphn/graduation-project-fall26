@@ -56,6 +56,17 @@ export function AdvisorFloatingChat() {
     if (log) log.scrollTop = log.scrollHeight
   }, [chat.messages, chat.isPending, open])
 
+  // Xóa hội thoại khi người dùng đăng xuất để không lộ ngữ cảnh giữa các phiên
+  const wasSignedIn = useRef(isSignedIn)
+  const { reset: resetChat } = chat
+  useEffect(() => {
+    if (wasSignedIn.current && !isSignedIn) {
+      resetChat()
+      setShowFilters(false)
+    }
+    wasSignedIn.current = isSignedIn
+  }, [isSignedIn, resetChat])
+
   const close = () => {
     setOpen(false)
     setShowFilters(false)

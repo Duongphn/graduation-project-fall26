@@ -11,6 +11,8 @@ describe('extractFiltersByRules', () => {
     ['thuê xe cho bé 5 tuổi giá 150.000đ/ngày', { ageYears: 5, listingType: 'rent', maxPrice: 150_000 }],
     ['ngân sách 200000 vnd', { maxPrice: 200_000 }],
     ['thuê dưới 1tr', { listingType: 'rent', maxPrice: 1_000_000 }],
+    ['thuê xe dưới 100000', { listingType: 'rent', maxPrice: 100_000 }],
+    ['tầm 150.000 cho bé 4 tuổi', { ageYears: 4, maxPrice: 150_000 }],
     ['bé 18 tháng tuổi', { ageYears: 1 }],
     ['bé 8 tháng thích xúc xắc', { ageYears: 0 }],
   ])('reads "%s"', (message, expected) => {
@@ -22,6 +24,9 @@ describe('extractFiltersByRules', () => {
       ageYears: 2,
       listingType: 'rent',
     });
+    expect(extractFiltersByRules('Bé 2 tuổi, cọc dưới 200000')).toEqual({
+      ageYears: 2,
+    });
   });
 
   it('leaves the listing type out when the parent mentions both or neither', () => {
@@ -31,5 +36,12 @@ describe('extractFiltersByRules', () => {
 
   it('returns nothing for a message without filters', () => {
     expect(extractFiltersByRules('Bé nhà mình thích âm nhạc, gợi ý giúp với')).toEqual({});
+  });
+
+  it('reduces maxPrice by ~30% when the parent asks for cheaper options', () => {
+    expect(extractFiltersByRules('Có món nào rẻ hơn không?', 100_000)).toEqual({
+      maxPrice: 70_000,
+    });
+    expect(extractFiltersByRules('Có món nào rẻ hơn không?', null)).toEqual({});
   });
 });

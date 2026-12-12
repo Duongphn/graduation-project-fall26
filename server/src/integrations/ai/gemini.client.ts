@@ -54,7 +54,10 @@ export class GeminiAdvisorClient implements AdvisorLlm {
     const models = this.getModels();
     // Đủ lượt trong phút này thì xếp hàng (tối đa 30 giây); hàng quá dài thì ném lỗi → fallback.
     await this.options.limiter?.acquire();
-    const { timeoutMs } = this.options;
+    const timeoutMs =
+      this.options.timeoutMs !== null && request.timeoutMs != null
+        ? Math.min(this.options.timeoutMs, request.timeoutMs)
+        : (request.timeoutMs ?? this.options.timeoutMs);
     const controller = new AbortController();
     let timer: NodeJS.Timeout | undefined;
     const call = models.generateContent({
