@@ -9,6 +9,7 @@ import { AiRequest } from '../src/models/ai-request.model.js';
 import { Category } from '../src/models/category.model.js';
 import { RentalOrder } from '../src/models/rental-order.model.js';
 import { Toy } from '../src/models/toy.model.js';
+import { User } from '../src/models/user.model.js';
 import { FakeAdvisorLlm } from './support/fake-advisor-llm.js';
 import { newId, useTestDatabase } from './support/test-database.js';
 
@@ -356,5 +357,50 @@ describe('POST /api/v1/ai/toy-advice', () => {
 
     const ids = (res.body.data.listings as Array<{ id: string }>).map((item) => item.id);
     expect(ids).not.toContain(rentedToy._id.toString());
+  });
+
+  it('reports when a toy asked for by name is unavailable (DEF-ST-134 / STC_AI_06)', async () => {
+    const lockedOwner = await User.create({
+      phone: '0909000999',
+      email: 'locked-owner@test.vn',
+      passwordHash: 'hashed',
+      fullName: 'Locked Owner',
+      status: 'LOCKED',
+    });
+    await Toy.create([
+      {
+        ...baseToy(),
+        categoryId: buildingId,
+        title: 'Tàu hỏa gỗ Thomas',
+        status: 'pending',
+      },
+      {
+        ...baseToy(),
+        categoryId: buildingId,
+        title: 'Đoàn tàu xếp hình ẩn',
+        status: 'hidden',
+      },
+      {
+        ...baseToy(),
+        ownerId: lockedOwner._id,
+        categoryId: buildingId,
+        title: 'Xe buýt trường học',
+      },
+    ]);
+
+    for (const title of ['Tàu hỏa gỗ Thomas', 'Đoàn tàu xếp hình ẩn', 'Xe buýt trường học']) {
+      const llm = new FakeAdvisorLlm();
+      const res = await request(appWith(llm))
+        .post('/api/v1/ai/toy-advice')
+        .set(auth())
+        .send({ message: `Cho tôi xem tin ${title}` })
+        .expect(200);
+
+      expect(res.body.data.source).toBe('no_result');
+      expect(res.body.data.listings).toEqual([]);
+      expect(res.body.data.advice).toContain('không còn khả dụng');
+      expect(res.body.data.advice).not.toContain(title);
+      expect(llm.calls).toBe(0);
+    }
   });
 });

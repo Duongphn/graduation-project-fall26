@@ -20,7 +20,14 @@ function AdvisorToyCard({ toy }: { toy: AdvisorToy }) {
         </span>
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-sm font-semibold">{toy.name}</span>
+        <span className="flex items-center gap-1.5">
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{toy.name}</span>
+          {toy.overBudget && (
+            <span className="shrink-0 rounded-full border border-tf-tertiary-fixed/50 bg-tf-accent/20 px-2 py-0.5 text-[10px] font-semibold text-tf-tertiary-fixed">
+              Vượt ngân sách
+            </span>
+          )}
+        </span>
         <span className="text-xs text-white/70">
           <span className="font-semibold text-site-highlight-bright">{advisorPriceLabel(toy)}</span> · {toy.condition}
         </span>

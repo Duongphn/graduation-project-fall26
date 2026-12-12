@@ -8,6 +8,7 @@ import { Category } from '../models/category.model.js';
 import { RentalOrder } from '../models/rental-order.model.js';
 import { type IToy, Toy } from '../models/toy.model.js';
 import { User } from '../models/user.model.js';
+import { normalizeVietnamese } from '../services/ai-advisor.faq.js';
 import type {
   AdvisorCategory,
   AdvisorLogEntry,
@@ -100,6 +101,63 @@ export class MongoAiAdvisorRepository implements AdvisorCatalogPort, AdvisorUsag
       ageRange: { minAge: doc.ageRange.minAge, maxAge: doc.ageRange.maxAge },
       image: doc.images?.[0]?.url ?? '',
     }));
+  }
+
+  public async hasUnavailableNamedToy(message: string): Promise<boolean> {
+    const normalizedMessage = normalizeVietnamese(message);
+    if (normalizedMessage.length < 4) return false;
+
+    const now = new Date();
+    const [soldIds, rentedIds, lockedOwnerIds] = await Promise.all([
+      this.catalogPorts.getSoldToyIds(),
+      RentalOrder.distinct('toyId', {
+        status: { $nin: TERMINAL_RENTAL_STATUSES },
+        'period.startDate': { $lte: now },
+        'period.endDate': { $gte: now },
+      }),
+      User.find({ status: { $ne: 'ACTIVE' } }).distinct('_id'),
+    ]);
+    const excludedToyIds = [
+      ...new Set([...soldIds, ...rentedIds.map((id) => id.toString())]),
+    ].map(toObjectId);
+
+    const unavailableOrClauses: FilterQuery<IToy>[] = [
+      { status: { $ne: 'active' } },
+      { quantity: { $lt: 1 } },
+    ];
+    if (excludedToyIds.length > 0) unavailableOrClauses.push({ _id: { $in: excludedToyIds } });
+    if (lockedOwnerIds.length > 0) unavailableOrClauses.push({ ownerId: { $in: lockedOwnerIds } });
+
+    const unavailableDocs = await Toy.find(
+      {
+        listingType: { $in: [...ADVISOR_LISTING_TYPES] },
+        $or: unavailableOrClauses,
+      },
+      { title: 1 },
+    ).lean<Array<{ title: string }>>();
+
+    const matchedUnavailable = new Set<string>();
+    for (const doc of unavailableDocs) {
+      const normalizedTitle = normalizeVietnamese(doc.title);
+      if (normalizedTitle.length >= 4 && normalizedMessage.includes(normalizedTitle)) {
+        matchedUnavailable.add(normalizedTitle);
+      }
+    }
+    if (matchedUnavailable.size === 0) return false;
+
+    const availableFilter: FilterQuery<IToy> = {
+      status: 'active',
+      quantity: { $gte: 1 },
+      listingType: { $in: [...ADVISOR_LISTING_TYPES] },
+    };
+    if (excludedToyIds.length > 0) availableFilter._id = { $nin: excludedToyIds };
+    if (lockedOwnerIds.length > 0) availableFilter.ownerId = { $nin: lockedOwnerIds };
+
+    const availableDocs = await Toy.find(availableFilter, { title: 1 }).lean<
+      Array<{ title: string }>
+    >();
+    const availableTitles = new Set(availableDocs.map((doc) => normalizeVietnamese(doc.title)));
+    return [...matchedUnavailable].some((title) => !availableTitles.has(title));
   }
 
   public async countSince(userId: string, since: Date): Promise<number> {
