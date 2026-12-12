@@ -39,6 +39,7 @@ import { PATHS } from './paths'
 import { GuestOnly } from './guest-only'
 import { RequireAuth } from './require-auth'
 import { lazyPage } from './lazy-page'
+import { AppRouteError } from './app-route-error'
 import { RootRoute } from './root-route'
 import {
   completedDonationsQuery,
@@ -523,4 +524,6 @@ const appRoutes: RouteObject[] = [
 ]
 
 // Mọi trang nằm dưới RootRoute để vị trí cuộn được đặt lại khi chuyển trang
-export const router = createBrowserRouter([{ element: <RootRoute />, children: appRoutes }])
+export const router = createBrowserRouter([
+  { element: <RootRoute />, errorElement: <AppRouteError />, children: appRoutes },
+])
