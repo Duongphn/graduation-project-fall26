@@ -254,13 +254,17 @@ describe('POST /api/v1/ai/toy-advice', () => {
     expect(res.status).toBe(401);
   });
 
-  it('is only for users, not admins', async () => {
-    const res = await request(appWith(new FakeAdvisorLlm()))
+  it('allows signed-in admins to use the advisor', async () => {
+    const llm = new FakeAdvisorLlm([
+      EXTRACTED,
+      { intro: 'Ok.', picks: [{ toyId: newestId(), reason: 'Hợp tuổi.' }] },
+    ]);
+    const res = await request(appWith(llm))
       .post('/api/v1/ai/toy-advice')
       .set(auth(newId().toString(), 'ADMIN'))
       .send({ message: 'Bé 4 tuổi chơi gì?' });
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
   });
 
   it('returns 503 when AI_ADVISOR_ENABLED is false, before checking sign-in (case 12)', async () => {
