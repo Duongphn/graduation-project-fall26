@@ -3,6 +3,7 @@ import { AlertTriangle, ChevronRight, Clock, Download, ExternalLink, Home, Loade
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
+import { useConfirmAction } from '../components/common'
 import { formatVnd } from '../features/toy-listings/format-vnd'
 import { bankOfBin } from '../features/wallet/bank-bins'
 import { CopyField } from '../features/wallet/components/copy-field'
@@ -46,6 +47,7 @@ export function WalletPayosCheckoutPage() {
   })
 
   const cancel = useMutation({ mutationFn: () => walletApi.cancelPayosTopup(code) })
+  const confirmAction = useConfirmAction()
   const [saveFailed, setSaveFailed] = useState(false)
   const saveQr = (qrCode: string) => {
     setSaveFailed(false)
@@ -230,7 +232,14 @@ export function WalletPayosCheckoutPage() {
                 {waiting && (
                   <button
                     type="button"
-                    onClick={() => cancel.mutate()}
+                    onClick={() =>
+                      confirmAction({
+                        title: 'Xác nhận huỷ giao dịch nạp tiền?',
+                        content: 'Mã QR này sẽ không dùng được nữa. Nếu bạn đã chuyển khoản, đừng huỷ mà hãy chờ xác nhận.',
+                        danger: true,
+                        onOk: () => cancel.mutate(),
+                      })
+                    }
                     disabled={cancel.isPending}
                     className="inline-flex h-9 items-center rounded-full border border-tf-surface bg-white px-4 text-sm font-semibold text-tf-ink hover:border-red-300 hover:text-red-700 disabled:opacity-60"
                   >
