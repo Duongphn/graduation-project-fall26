@@ -18,6 +18,9 @@ const AGE_MONTHS = /(?:\bbe\s*(\d{1,2})\s*thang|(\d{1,2})\s*thang\s*tuoi)/;
 
 // Số tiền: "150k", "150 nghìn", "1tr", "1,5 triệu", "150.000đ", "150000 vnd".
 const AMOUNT = /(\d+(?:[.,]\d+)*)\s*(k|nghin|ngan|tr|trieu|d|dong|vnd)\b/g;
+// Số tiền không kèm đơn vị khi đứng sau từ khóa giá: "dưới 100000", "tầm 150.000".
+const PLAIN_AMOUNT =
+  /(?:\b(?:duoi|tam|khoang|gia|toi da|ngan sach)\s*|<=?\s*)(\d{1,3}(?:[.,]\d{3})+|\d{4,9})(?!\s*(?:tuoi|thang|nam|cm|kg|chi tiet))\b/g;
 const UNIT_FACTOR: Record<string, number> = {
   k: 1_000,
   nghin: 1_000,
@@ -50,12 +53,20 @@ const toNumber = (raw: string, unit: string): number => {
 
 /** Số tiền đầu tiên không nói về tiền cọc ("cọc dưới 200k" không phải giá thuê/giá bán). */
 const parseMaxPrice = (text: string): number | undefined => {
+  const isDepositClause = (index: number) => {
+    const clauseStart = Math.max(text.lastIndexOf(',', index), text.lastIndexOf('.', index - 1));
+    const before = text.slice(Math.max(clauseStart + 1, index - 20), index);
+    return /\bcoc\b/.test(before);
+  };
   for (const match of text.matchAll(AMOUNT)) {
-    const clauseStart = Math.max(text.lastIndexOf(',', match.index), text.lastIndexOf('.', match.index - 1));
-    const before = text.slice(Math.max(clauseStart + 1, match.index - 20), match.index);
-    if (/\bcoc\b/.test(before)) continue;
+    if (isDepositClause(match.index)) continue;
     const amount = toNumber(match[1] ?? '', match[2] ?? '');
     if (Number.isFinite(amount) && amount > 0) return amount;
+  }
+  for (const match of text.matchAll(PLAIN_AMOUNT)) {
+    if (isDepositClause(match.index)) continue;
+    const amount = Number((match[1] ?? '').replace(/[.,]/g, ''));
+    if (Number.isFinite(amount) && amount >= 1000) return Math.round(amount);
   }
   return undefined;
 };
@@ -68,7 +79,10 @@ const parseListingType = (text: string): AdvisorToyListingType | undefined => {
 };
 
 /** Tuổi, hình thức, giá tối đa đọc được từ câu hỏi; trường không đọc được thì không có trong kết quả. */
-export const extractFiltersByRules = (message: string): RuleExtractedFilters => {
+export const extractFiltersByRules = (
+  message: string,
+  currentMaxPrice?: number | null,
+): RuleExtractedFilters => {
   const text = normalizeVietnamese(message);
   const result: RuleExtractedFilters = {};
   const ageYears = parseAge(text);
@@ -76,6 +90,10 @@ export const extractFiltersByRules = (message: string): RuleExtractedFilters => 
   const listingType = parseListingType(text);
   if (listingType) result.listingType = listingType;
   const maxPrice = parseMaxPrice(text);
-  if (maxPrice !== undefined) result.maxPrice = maxPrice;
+  if (maxPrice !== undefined) {
+    result.maxPrice = maxPrice;
+  } else if (currentMaxPrice && currentMaxPrice > 0 && /\bre hon\b/.test(text)) {
+    result.maxPrice = Math.max(1_000, Math.round(currentMaxPrice * 0.7));
+  }
   return result;
 };

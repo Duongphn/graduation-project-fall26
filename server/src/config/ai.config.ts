@@ -52,7 +52,7 @@ export interface AiAdvisorSettings {
   dailyLimit: number;
 }
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 export interface AiDamageAssessmentSettings {
   enabled: boolean;

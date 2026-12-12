@@ -7,6 +7,7 @@ import type { AiAdvisorSettings } from '../src/config/ai.config.js';
 import { env } from '../src/config/env.js';
 import { AiRequest } from '../src/models/ai-request.model.js';
 import { Category } from '../src/models/category.model.js';
+import { RentalOrder } from '../src/models/rental-order.model.js';
 import { Toy } from '../src/models/toy.model.js';
 import { FakeAdvisorLlm } from './support/fake-advisor-llm.js';
 import { newId, useTestDatabase } from './support/test-database.js';
@@ -312,5 +313,44 @@ describe('POST /api/v1/ai/toy-advice', () => {
     });
     expect(logs[0]?.latency_ms).toBeGreaterThanOrEqual(0);
     expect(logs[0]?.response).toContain('Ok.');
+  });
+
+  it('excludes toys that currently have an active overlapping RentalOrder (DEF-ST-134)', async () => {
+    const rentedToy = await Toy.create({
+      ...baseToy(),
+      categoryId: buildingId,
+      title: 'Đồ chơi đang được thuê',
+    });
+    const now = Date.now();
+    await RentalOrder.create({
+      code: 'RENT-TEST-01',
+      renterId: newId(),
+      ownerId: owner,
+      toyId: rentedToy._id,
+      period: {
+        startDate: new Date(now - 24 * 60 * 60 * 1000),
+        endDate: new Date(now + 24 * 60 * 60 * 1000),
+      },
+      pricing: {
+        dailyRate: 50_000,
+        days: 3,
+        rentalFee: 150_000,
+        depositAmount: 100_000,
+        platformFeeRate: 0.1,
+        platformFee: 15_000,
+        totalPayable: 250_000,
+      },
+      status: 'IN_USE',
+    });
+
+    const llm = new FakeAdvisorLlm([new Error('force fallback to inspect filtered listings')]);
+    const res = await request(appWith(llm))
+      .post('/api/v1/ai/toy-advice')
+      .set(auth())
+      .send({ message: 'Bé 4 tuổi thích xếp hình' })
+      .expect(200);
+
+    const ids = (res.body.data.listings as Array<{ id: string }>).map((item) => item.id);
+    expect(ids).not.toContain(rentedToy._id.toString());
   });
 });

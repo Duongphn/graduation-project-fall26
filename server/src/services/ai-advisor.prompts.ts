@@ -33,7 +33,7 @@ export const truncate = (text: string, max: number): string => {
 
 const PHONE_PATTERN = /(?:\+?84|0)(?:[\s.-]?\d){8,10}/g;
 const EMAIL_PATTERN = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
-const URL_PATTERN = /(?:https?:\/\/|www\.)\S+/gi;
+const URL_PATTERN = /(?:https?:\/\/|www\.|(?:fb\.com|facebook\.com|zalo\.me|t\.me|bit\.ly)\/)\S+/gi;
 
 /** BR-09: che số điện thoại, email và liên kết trước khi gửi cho Gemini. */
 export const maskPersonalInfo = (text: string): string =>

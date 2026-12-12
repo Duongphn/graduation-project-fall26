@@ -20,6 +20,8 @@ export interface LlmJsonRequest {
   maxOutputTokens: number;
   /** Mức suy nghĩ; mặc định 'low'. 'minimal' dùng khi thử lại sau phản hồi rỗng hoặc bị cắt. */
   thinking?: 'low' | 'minimal';
+  /** Quỹ thời gian còn lại (ms) cho cả lượt hỏi; client lấy min với timeout cấu hình. */
+  timeoutMs?: number | null;
 }
 
 export interface LlmJsonResult {

@@ -216,6 +216,7 @@ interface TurnContext {
   userId: string;
   prompt: string;
   startedAt: number;
+  deadlineMs: number | null;
   usage: AdvisorTokenUsage;
 }
 
@@ -248,10 +249,13 @@ export class AiAssistanceService {
     const categories = await this.deps.catalog.listActiveCategories();
     const slugs = new Set(categories.map((category) => category.slug));
     let filters = sanitizeFilters(input.filters, slugs);
+    const startedAt = Date.now();
     const turn: TurnContext = {
       userId: input.userId,
       prompt: message || `[Bộ lọc] ${compactFilters(filters)}`,
-      startedAt: Date.now(),
+      startedAt,
+      deadlineMs:
+        this.deps.settings.timeoutMs !== null ? startedAt + this.deps.settings.timeoutMs : null,
       usage: { input: 0, output: 0, thoughts: 0, calls: 0 },
     };
 
@@ -297,7 +301,11 @@ export class AiAssistanceService {
         this.warn('trích bộ lọc', error);
         // US-05: Gemini lỗi thì vẫn giữ tuổi, hình thức, ngân sách đọc được từ câu hỏi bằng luật,
         // để fallback không gợi ý món sai tuổi hoặc vượt ngân sách.
-        filters = mergeExtractedFilters(filters, { ...extractFiltersByRules(message) }, slugs);
+        filters = mergeExtractedFilters(
+          filters,
+          { ...extractFiltersByRules(message, filters.maxPrice) },
+          slugs,
+        );
       }
     }
 
@@ -417,8 +425,17 @@ export class AiAssistanceService {
     turn: TurnContext,
     request: LlmJsonRequest,
   ): Promise<Record<string, unknown>> {
+    let remainingMs: number | undefined;
+    if (turn.deadlineMs !== null) {
+      remainingMs = turn.deadlineMs - Date.now();
+      if (remainingMs <= 0) {
+        throw new Error(`Gemini không phản hồi trong giới hạn ${this.deps.settings.timeoutMs} ms.`);
+      }
+    }
     turn.usage.calls += 1;
-    const result = await this.deps.llm.generateJson(request);
+    const result = await this.deps.llm.generateJson(
+      remainingMs !== undefined ? { ...request, timeoutMs: remainingMs } : request,
+    );
     turn.usage.input += result.usage.input;
     turn.usage.output += result.usage.output;
     turn.usage.thoughts += result.usage.thoughts;
