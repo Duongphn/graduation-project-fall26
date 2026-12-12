@@ -388,13 +388,19 @@ describe('an edit of a donation post (BUG-01)', () => {
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     const id = created.body.data.id as string;
 
-    for (const body of [
-      { title: 'Súng hơi bằng gỗ' },
-      { description: 'Gấu bông còn mới, đã giặt sạch và phơi khô, tặng kèm một hộp pháo nổ nhỏ.' },
-    ]) {
+    // NEW-03: details.field names the box holding the word
+    for (const [body, field] of [
+      [{ title: 'Súng hơi bằng gỗ' }, 'title'],
+      [
+        {
+          description: 'Gấu bông còn mới, đã giặt sạch và phơi khô, tặng kèm một hộp pháo nổ nhỏ.',
+        },
+        'description',
+      ],
+    ] as const) {
       const res = await patchToy(id, body);
       expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(res.body.error).toMatchObject({ code: 'BANNED_TOY_TERM', details: { field: 'title' } });
+      expect(res.body.error).toMatchObject({ code: 'BANNED_TOY_TERM', details: { field } });
     }
     expect((await ToyModel.findById(id).lean())?.title).toBe('Gấu bông');
 

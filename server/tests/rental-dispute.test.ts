@@ -189,6 +189,17 @@ describe('UC19: Admin resolves a rental dispute', () => {
     expect((await request(app).get('/api/v1/admin/disputes/000000000000000000000000').set(adminAuth)).status).toBe(404);
   });
 
+  it('trừ voucher khỏi tiền đang giữ của khiếu nại (BUG-01 test prod 11/12)', async () => {
+    const { orderId } = await disputedOrder();
+    await RentalOrder.updateOne(
+      { _id: orderId },
+      { $set: { 'pricing.voucher': { voucherId: 'v1', code: 'GIAM15K', discountAmount: 15_000 } } },
+    );
+
+    const list = await request(app).get('/api/v1/admin/disputes').set(adminAuth);
+    expect(list.body.data[0].frozenAmount).toBe(335_000);
+  });
+
   it('waits for the reply window, then pays out R + D as decided (R03 example 1b)', async () => {
     const { orderId, disputeId } = await disputedOrder();
     const body = { ruling: 'RENTER_AT_FAULT', compensationRate: 25, adminDecision: DECISION };

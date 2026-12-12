@@ -1,7 +1,21 @@
-﻿import { validateToyImage } from '../../utils/image-validation.js';
+import { validateToyImage } from '../../utils/image-validation.js';
 import type { DamageImageLoader } from '../../interfaces/damage-assessment.ports.js';
 
 const MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const CLOUDINARY_AI_TRANSFORM = 'w_1600,c_limit,q_auto:good,f_jpg';
+
+function withAiTransform(parsed: URL): URL {
+  const marker = '/image/upload/';
+  const index = parsed.pathname.indexOf(marker);
+  if (index === -1) return parsed;
+  const rest = parsed.pathname.slice(index + marker.length);
+  const firstSegment = rest.split('/')[0] ?? '';
+  // Skip if already transformed (e.g. w_1600,...)
+  if (!firstSegment || firstSegment.includes(',')) return parsed;
+  const transformed = new URL(parsed.toString());
+  transformed.pathname = `${parsed.pathname.slice(0, index + marker.length)}${CLOUDINARY_AI_TRANSFORM}/${rest}`;
+  return transformed;
+}
 
 export interface CloudinaryDamageImageLoaderOptions {
   cloudName: string;
@@ -28,10 +42,11 @@ export class CloudinaryDamageImageLoader implements DamageImageLoader {
       throw new Error('Ảnh đối soát không thuộc Cloudinary đã cấu hình.');
     }
 
+    const fetchUrl = withAiTransform(parsed);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.options.timeoutMs ?? 5_000);
     try {
-      const response = await fetch(parsed, { signal: controller.signal, redirect: 'error' });
+      const response = await fetch(fetchUrl, { signal: controller.signal, redirect: 'error' });
       if (!response.ok) throw new Error(`Không tải được ảnh đối soát (${response.status}).`);
       const rawMime = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
       const mimeType = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;

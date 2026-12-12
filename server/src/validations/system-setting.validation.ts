@@ -97,5 +97,8 @@ export const publicSettingsSchema = z
           .describe('Fraction of the rental fee kept when the Renter cancels a paid order before the start'),
       })
       .describe('Rental time limits and fees now in force (UC30)'),
+    reviewWindowDays: z
+      .number()
+      .openapi({ example: 14, description: 'UC24: days to review after completion.' }),
   })
   .openapi('PublicSystemSettings');

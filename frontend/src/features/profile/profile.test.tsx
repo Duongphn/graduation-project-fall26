@@ -241,7 +241,23 @@ describe('Sổ địa chỉ (R03 III.6.1.1 (9)–(11))', () => {
     await user.clear(phone)
     await user.type(phone, '091234')
     await user.click(within(dialog).getByRole('button', { name: 'Lưu địa chỉ' }))
-    expect(await within(dialog).findByText('Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.')).toBeInTheDocument()
+    expect(
+      await within(dialog).findByText('Số điện thoại di động gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09.'),
+    ).toBeInTheDocument()
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('không nhận số cố định 0212345678 mà Mua ngay sẽ từ chối (NEW-02)', async () => {
+    const { user } = renderBook([])
+    await user.click(screen.getByRole('button', { name: 'Thêm địa chỉ' }))
+    const dialog = await screen.findByRole('dialog')
+    const phone = within(dialog).getByLabelText(/Số điện thoại/)
+    await user.clear(phone)
+    await user.type(phone, '0212345678')
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu địa chỉ' }))
+    expect(
+      await within(dialog).findByText('Số điện thoại di động gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09.'),
+    ).toBeInTheDocument()
     expect(post).not.toHaveBeenCalled()
   })
 })

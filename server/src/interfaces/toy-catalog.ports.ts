@@ -2,25 +2,26 @@ import type { RatingSummary } from '../services/review.mapper.js';
 
 export interface ToySearchQuery {
   q?: string;
-  type?: 'rent' | 'sell';
+  type?: 'rent' | 'sell' | 'donate';
   ageMin?: number;
   ageMax?: number;
   categoryId?: string;
   minPrice?: number;
   maxPrice?: number;
+  province?: string;
   lat?: number;
   lng?: number;
   radiusKm?: number;
   page: number;
   limit: number;
-  sort: 'relevance' | 'newest' | 'price_asc' | 'price_desc' | 'distance';
+  sort: 'relevance' | 'newest' | 'price_asc' | 'price_desc' | 'distance' | 'rating';
 }
 
 export interface ToyCardDto {
   id: string;
   title: string;
   primaryImage: { url: string; publicId: string } | null;
-  listingType: 'rent' | 'sell';
+  listingType: 'rent' | 'sell' | 'donate';
   priceOrRate: number;
   depositPrice: number | null;
   category: {
@@ -46,7 +47,7 @@ export interface ToyDetailDto {
   title: string;
   description: string;
   images: Array<{ url: string; publicId: string }>;
-  listingType: 'rent' | 'sell';
+  listingType: 'rent' | 'sell' | 'donate';
   priceOrRate: number;
   depositPrice: number | null;
   category: {
@@ -78,7 +79,7 @@ export interface ToyDetailDto {
 }
 
 export type SearchSuggestionFilter =
-  'keyword' | 'category' | 'type' | 'ageRange' | 'priceRange' | 'area';
+  'keyword' | 'category' | 'type' | 'ageRange' | 'priceRange' | 'area' | 'province';
 
 export type SearchSuggestionAction = 'remove' | 'widen' | 'increaseRadius';
 

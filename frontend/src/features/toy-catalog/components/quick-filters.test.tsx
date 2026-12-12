@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
-import { PATHS } from '../../../routes/paths'
 import type { CatalogFilters } from '../toy-catalog-api'
 import { AgeChips, TypeSwitch } from './quick-filters'
 
@@ -47,8 +46,10 @@ describe('TypeSwitch', () => {
     expect(params.has('page')).toBe(false)
   })
 
-  it('sends "Đồ tặng" to the donated toys on the home page', () => {
-    renderSwitch({ page: 1 })
-    expect(screen.getByRole('link', { name: 'Đồ tặng' })).toHaveAttribute('href', PATHS.donations)
+  it('filters "Đồ tặng" with ?type=donate', () => {
+    renderSwitch({ page: 1, type: 'donate' })
+    const donateLink = screen.getByRole('link', { name: 'Đồ tặng' })
+    expect(donateLink).toHaveAttribute('aria-current', 'page')
+    expect(donateLink.getAttribute('href')).toContain('type=donate')
   })
 })

@@ -56,4 +56,6 @@ export interface PublicRentalPolicy {
 export interface PublicSettings {
   withdrawal: { minAmount: number; maxAmount: number }
   rental: PublicRentalPolicy
+  /** UC24: số ngày mỗi bên được đánh giá sau khi đơn hoàn tất (server cũ có thể chưa trả) */
+  reviewWindowDays?: number
 }

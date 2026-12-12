@@ -7,7 +7,12 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { QueryErrorAlert } from '../components/common'
 import { profileQuery } from '../features/profile/profile-queries'
 import { ReviewItem, ReviewListSkeleton } from '../features/reviews/components/review-item'
-import { REVIEWS_PAGE_SIZE, userReviewsQuery, type ReceivedRole } from '../features/reviews/reviews-api'
+import {
+  REVIEWS_PAGE_SIZE,
+  useReviewWindowDays,
+  userReviewsQuery,
+  type ReceivedRole,
+} from '../features/reviews/reviews-api'
 import { AccountLayout } from '../layouts/account/account-layout'
 import { PATHS } from '../routes/paths'
 
@@ -15,6 +20,7 @@ const ROLE_TABS: { key: ReceivedRole | undefined; label: string }[] = [
   { key: undefined, label: 'Tất cả' },
   { key: 'owner', label: 'Khi cho thuê' },
   { key: 'renter', label: 'Khi đi thuê' },
+  { key: 'seller', label: 'Khi bán' },
 ]
 
 /** Việc người dùng làm được để nhận đánh giá tốt; hiển thị ở cột bên phải */
@@ -24,18 +30,18 @@ const REVIEW_TIPS = [
   { icon: MessageCircle, title: 'Trả lời tin nhắn nhanh', hint: 'Bên kia yên tâm hơn khi được phản hồi sớm.' },
 ]
 
-/** Nhãn vai của người viết: đánh giá nhận khi cho thuê là do người thuê viết, và ngược lại */
-const WRITER_ROLE = { RENTER_TO_OWNER: 'Người thuê', OWNER_TO_RENTER: 'Chủ đồ' } as const
+/** Nhãn vai của người viết: đánh giá nhận khi cho thuê là do người thuê viết, khi bán là do người mua viết */
+const WRITER_ROLE = { RENTER_TO_OWNER: 'Người thuê', OWNER_TO_RENTER: 'Chủ đồ', BUYER_TO_SELLER: 'Người mua' } as const
 
 const parseRole = (value: string | null): ReceivedRole | undefined =>
-  value === 'owner' || value === 'renter' ? value : undefined
+  value === 'owner' || value === 'renter' || value === 'seller' ? value : undefined
 
 const parsePage = (value: string | null) => {
   const n = Number(value)
   return Number.isInteger(n) && n > 0 ? n : 1
 }
 
-/** Đánh giá người khác để lại cho mình sau các đơn thuê (GET /users/:id/reviews), lọc theo vai */
+/** Đánh giá người khác để lại cho mình sau các đơn thuê và đơn bán (GET /users/:id/reviews), lọc theo vai */
 export function MyReviewsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const role = parseRole(searchParams.get('role'))
@@ -43,6 +49,7 @@ export function MyReviewsPage() {
   const profile = useQuery(profileQuery)
   const userId = profile.data?.id ?? ''
   const list = useQuery({ ...userReviewsQuery(userId, role, page), enabled: Boolean(userId) })
+  const windowDays = useReviewWindowDays()
 
   useEffect(() => {
     document.title = 'Đánh giá nhận được | ToyFlow'
@@ -74,7 +81,7 @@ export function MyReviewsPage() {
         <header className="listings-header">
           <div className="listings-header__text">
             <h1 className="listings-header__title">Đánh giá nhận được</h1>
-            <p className="listings-header__lead">Những gì người thuê và chủ đồ nói về bạn sau mỗi đơn thuê hoàn tất.</p>
+            <p className="listings-header__lead">Những gì người thuê, chủ đồ và người mua nói về bạn sau mỗi đơn thuê, đơn bán hoàn tất.</p>
           </div>
         </header>
 
@@ -160,10 +167,10 @@ export function MyReviewsPage() {
             <section className="tf-card tf-card--side" aria-labelledby="review-window-title">
               <h2 id="review-window-title" className="reviews-page__note-title">
                 <CalendarClock aria-hidden />
-                Hạn đánh giá 14 ngày
+                Hạn đánh giá {windowDays} ngày
               </h2>
               <p className="reviews-page__note-text">
-                Sau khi đơn hoàn tất, mỗi bên có 14 ngày để đánh giá nhau. Đánh giá đã gửi không sửa hay xoá được.
+                Sau khi đơn hoàn tất, mỗi bên có {windowDays} ngày để đánh giá nhau. Đánh giá đã gửi không sửa hay xoá được.
               </p>
             </section>
           </aside>

@@ -274,6 +274,7 @@ describe('Admin system settings (UC30)', () => {
         lateFeeMultiplier: 1,
         cancelFeeRate: 0.2,
       },
+      reviewWindowDays: 14,
     });
   });
 
@@ -281,6 +282,14 @@ describe('Admin system settings (UC30)', () => {
     const response = await request(app).get('/api/v1/settings/public');
     expect(response.body.data.rental).not.toHaveProperty('minTrustScore');
     expect(response.body.data.rental).not.toHaveProperty('trustDepositLimit');
+  });
+
+  it('serves the review window the review service uses (BUG-05)', async () => {
+    await SystemSetting.collection.insertOne({ key: 'rental.reviewWindowDays', value: '10' });
+    const response = await request(app).get('/api/v1/settings/public');
+    expect(response.status).toBe(200);
+    expect(response.body.data.reviewWindowDays).toBe(10);
+    expect((await new SystemSettingService().getRentalSettings()).reviewWindowDays).toBe(10);
   });
 
   it('is documented in the OpenAPI document', () => {

@@ -1,5 +1,12 @@
+import { useState } from 'react'
 import { Bot, CheckCircle2, RotateCcw, Search, TriangleAlert } from 'lucide-react'
-import { useRentalDamageAssessment, type DamageAssessmentFinding } from '../rental-orders-api'
+import {
+  useLatestRentalDamageAssessment,
+  useRentalDamageAssessment,
+  type DamageAssessmentFinding,
+  type DamageAssessmentManualReason,
+} from '../rental-orders-api'
+import './ai-damage-assessment-card.css'
 
 const CATEGORY_LABELS: Record<DamageAssessmentFinding['category'], string> = {
   CRACK: 'Nứt',
@@ -18,10 +25,39 @@ const SEVERITY_LABELS: Record<DamageAssessmentFinding['severity'], string> = {
   HIGH: 'Nặng',
 }
 
-export function AiDamageAssessmentCard({ orderId }: { orderId: string }) {
+const PERMANENT_MANUAL_REASONS = new Set<DamageAssessmentManualReason>([
+  'MISSING_PHOTOS',
+  'LOW_CONFIDENCE',
+  'POOR_IMAGE_QUALITY',
+  'NOT_SAME_TOY',
+  'NOT_COMPARABLE',
+])
+
+const DEFAULT_MAX_RETRIES = 3
+
+export function AiDamageAssessmentCard({ orderId, readOnly = false }: { orderId: string; readOnly?: boolean }) {
+  const latest = useLatestRentalDamageAssessment(orderId)
   const assessment = useRentalDamageAssessment(orderId)
-  const result = assessment.data
+  const [localErrorAttempts, setLocalErrorAttempts] = useState(0)
+
+  const result = assessment.data ?? latest.data ?? undefined
   const needsManualReview = assessment.isError || result?.status === 'NEEDS_MANUAL_REVIEW'
+  const isPermanentManual =
+    result?.status === 'NEEDS_MANUAL_REVIEW' &&
+    result.reason != null &&
+    PERMANENT_MANUAL_REASONS.has(result.reason)
+  const attemptsExhausted =
+    (result?.status === 'NEEDS_MANUAL_REVIEW' && Boolean(result.attemptsExhausted)) ||
+    localErrorAttempts >= DEFAULT_MAX_RETRIES
+  const canRetry = !readOnly && needsManualReview && !isPermanentManual && !attemptsExhausted
+
+  const handleAnalyze = () => {
+    if (assessment.isPending) return
+    if (assessment.isError) {
+      setLocalErrorAttempts((prev) => prev + 1)
+    }
+    assessment.mutate()
+  }
 
   return (
     <section className="ai-damage-card" aria-labelledby="ai-damage-title">
@@ -33,30 +69,48 @@ export function AiDamageAssessmentCard({ orderId }: { orderId: string }) {
         </div>
       </div>
 
-      {!result && !assessment.isError && (
+      {!result && !assessment.isError && !readOnly && (
         <button
           type="button"
           className="rental-btn ai-damage-card__button"
-          disabled={assessment.isPending}
-          onClick={() => assessment.mutate()}
+          disabled={assessment.isPending || latest.isLoading}
+          onClick={handleAnalyze}
         >
           <Search aria-hidden />
-          {assessment.isPending ? 'Đang đối chiếu ảnh…' : 'Phân tích ảnh bằng AI'}
+          {assessment.isPending
+            ? 'Đang đối chiếu ảnh…'
+            : latest.isLoading
+              ? 'Đang tải kết quả…'
+              : 'Phân tích ảnh bằng AI'}
         </button>
+      )}
+
+      {!result && !assessment.isError && readOnly && !latest.isLoading && (
+        <p className="ai-damage-card__limit-note">Chưa có kết quả đối chiếu AI cho đơn này.</p>
       )}
 
       {needsManualReview && (
         <div className="ai-damage-card__manual-wrap">
           <p className="ai-damage-card__manual" role="status">cần kiểm tra bằng mắt</p>
-          <button
-            type="button"
-            className="rental-btn ai-damage-card__retry"
-            disabled={assessment.isPending}
-            onClick={() => assessment.mutate()}
-          >
-            <RotateCcw aria-hidden />
-            {assessment.isPending ? 'Đang thử lại…' : 'Thử lại'}
-          </button>
+          {result?.status === 'NEEDS_MANUAL_REVIEW' && result.confidence != null && result.threshold != null && (
+            <p className="ai-damage-card__confidence-note">
+              Độ tin cậy {Math.round(result.confidence * 100)}% (dưới ngưỡng {Math.round(result.threshold * 100)}%)
+            </p>
+          )}
+          {canRetry && (
+            <button
+              type="button"
+              className="rental-btn ai-damage-card__retry"
+              disabled={assessment.isPending}
+              onClick={handleAnalyze}
+            >
+              <RotateCcw aria-hidden />
+              {assessment.isPending ? 'Đang thử lại…' : 'Thử lại'}
+            </button>
+          )}
+          {attemptsExhausted && !isPermanentManual && (
+            <p className="ai-damage-card__limit-note">Đã hết lượt thử lại AI cho đơn này.</p>
+          )}
         </div>
       )}
 

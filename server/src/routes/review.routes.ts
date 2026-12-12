@@ -15,6 +15,17 @@ export function createRentalReviewRouter(service: ReviewService): Router {
   return router;
 }
 
+/** Review routes nested under a purchase order; mounted at `/purchase-orders` (UC24). */
+export function createPurchaseReviewRouter(service: ReviewService): Router {
+  const router = Router();
+  const controller = new ReviewController(service);
+
+  router.post('/:id/reviews', authenticate, requireActor, controller.submitPurchase);
+  router.get('/:id/reviews', authenticate, requireActor, controller.listPurchase);
+
+  return router;
+}
+
 /** Public: reviews of a toy. Mounted at `/toys` before the listing router. */
 export function createToyReviewsRouter(service: ReviewService): Router {
   const router = Router();

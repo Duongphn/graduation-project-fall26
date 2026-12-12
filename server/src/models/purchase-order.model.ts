@@ -130,6 +130,9 @@ const purchaseOrderSchema = new Schema(
     },
     paidAt: { type: Date },
     shippedAt: { type: Date },
+    deliveredAt: { type: Date },
+    receiptPhotos: { type: [photoSchema], default: [] },
+    receiptNote: { type: String },
     completedAt: { type: Date },
     cancelledAt: { type: Date },
     settlement: { type: settlementSchema },
@@ -166,6 +169,9 @@ export interface IPurchaseOrder {
   status: ResaleOrderStatus;
   paidAt?: Date;
   shippedAt?: Date;
+  deliveredAt?: Date;
+  receiptPhotos?: PurchasePhoto[];
+  receiptNote?: string;
   completedAt?: Date;
   cancelledAt?: Date;
   settlement?: PurchaseSettlement | undefined;

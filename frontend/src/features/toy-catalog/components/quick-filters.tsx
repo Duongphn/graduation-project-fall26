@@ -1,6 +1,5 @@
-import { ArrowUpRight, Baby } from 'lucide-react'
+import { Baby } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { PATHS } from '../../../routes/paths'
 import { AGE_OPTIONS } from '../../toy-listings/toy-listing-schema'
 import { AGE_CHIP_LABELS, findAgeOptionIndex, toCatalogSearch } from '../catalog-search-params'
 import type { CatalogFilters } from '../toy-catalog-api'
@@ -11,12 +10,12 @@ const TYPES: Array<{ label: string; type?: CatalogFilters['type'] }> = [
   { label: 'Tất cả' },
   { label: 'Thuê theo ngày', type: 'rent' },
   { label: 'Mua lại', type: 'sell' },
+  { label: 'Đồ tặng', type: 'donate' },
 ]
 
 /**
  * Loại tin dạng link (?type=…) để mở tab mới / chia sẻ được. Đổi loại tin thì bỏ khoảng giá vì giá thuê
- * theo ngày và giá bán không cùng thang. Đồ tặng không lọc được qua API tìm kiếm nên dẫn về mục quyên góp
- * trên trang chủ, giống menu "Quyên góp" ở header.
+ * theo ngày, giá bán và đồ tặng không cùng thang.
  */
 export function TypeSwitch({ filters }: { filters: CatalogFilters }) {
   return (
@@ -35,10 +34,6 @@ export function TypeSwitch({ filters }: { filters: CatalogFilters }) {
           </Link>
         )
       })}
-      <Link to={PATHS.donations} className="type-switch__option type-switch__option--out">
-        Đồ tặng
-        <ArrowUpRight aria-hidden="true" />
-      </Link>
     </nav>
   )
 }

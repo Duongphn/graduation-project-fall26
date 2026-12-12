@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 
 import { PageHeader, QueryErrorAlert, StatusTag } from '../../../components/common'
 import { adminHomeCrumb, adminPaths } from '../../../routes/paths'
+import { AiDamageAssessmentCard } from '../../rentals/components/ai-damage-assessment-card'
 import { DisputeCaseCard, DisputeEvidence, DisputeHistory } from '../components/DisputeCasePanels'
 import { DisputeDecisionPanel } from '../components/DisputeDecisionPanel'
 import { useDispute } from '../hooks'
@@ -36,6 +37,10 @@ export function DisputeDetailPage() {
           <DisputeHistory dispute={dispute} />
         </div>
         <DisputeEvidence dispute={dispute} />
+        <AiDamageAssessmentCard
+          orderId={dispute.order.id}
+          readOnly={dispute.status === 'resolved' || dispute.status === 'closed'}
+        />
         <DisputeDecisionPanel key={dispute.id} dispute={dispute} />
       </div>
     </>

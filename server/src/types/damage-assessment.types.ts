@@ -1,4 +1,4 @@
-﻿export const DAMAGE_ASSESSMENTS = [
+export const DAMAGE_ASSESSMENTS = [
   'NO_VISIBLE_DAMAGE',
   'POSSIBLE_DAMAGE',
   'INSUFFICIENT_EVIDENCE',
@@ -75,5 +75,11 @@ export type DamageAssessmentDto =
   | {
       status: 'NEEDS_MANUAL_REVIEW';
       message: 'cần kiểm tra bằng mắt';
+      reason?: DamageAssessmentManualReason;
+      confidence?: number;
+      threshold?: number;
+      attempts?: number;
+      maxAttempts?: number;
+      attemptsExhausted?: boolean;
       cached: boolean;
     };

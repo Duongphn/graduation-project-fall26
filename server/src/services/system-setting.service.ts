@@ -40,6 +40,8 @@ export type PublicRentalPolicy = Pick<RentalSettings, (typeof PUBLIC_RENTAL_POLI
 export interface PublicSettings {
   withdrawal: WithdrawalLimits;
   rental: PublicRentalPolicy;
+  /** Days after an order is completed during which each party may review the other (UC24). */
+  reviewWindowDays: number;
 }
 
 /**
@@ -192,6 +194,6 @@ export class SystemSettingService {
     const rental = Object.fromEntries(
       PUBLIC_RENTAL_POLICY_KEYS.map((key) => [key, rentalSettings[key]]),
     ) as PublicRentalPolicy;
-    return { withdrawal, rental };
+    return { withdrawal, rental, reviewWindowDays: rentalSettings.reviewWindowDays };
   }
 }

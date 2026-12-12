@@ -58,7 +58,7 @@ export function validateSubmitReviewInput(body: unknown): SubmitReviewInput {
 export interface ReviewListQuery {
   page: number;
   limit: number;
-  role?: 'owner' | 'renter';
+  role?: 'owner' | 'renter' | 'seller';
 }
 
 const MAX_LIMIT = 50;
@@ -72,7 +72,7 @@ function positiveInt(value: unknown, fallback: number, name: string, max?: numbe
   return n;
 }
 
-/** page >= 1, limit 1..50 (above 50 is refused, not clamped), role owner|renter. */
+/** page >= 1, limit 1..50 (above 50 is refused, not clamped), role owner|renter|seller. */
 export function validateReviewListQuery(query: unknown): ReviewListQuery {
   const q = (typeof query === 'object' && query !== null ? query : {}) as Record<string, unknown>;
   const result: ReviewListQuery = {
@@ -80,7 +80,7 @@ export function validateReviewListQuery(query: unknown): ReviewListQuery {
     limit: positiveInt(q.limit, 20, 'limit', MAX_LIMIT),
   };
   if (q.role !== undefined && q.role !== '') {
-    if (q.role !== 'owner' && q.role !== 'renter') {
+    if (q.role !== 'owner' && q.role !== 'renter' && q.role !== 'seller') {
       throw new AppError(400, 'VALIDATION_ERROR', 'Tham số role không hợp lệ.');
     }
     result.role = q.role;

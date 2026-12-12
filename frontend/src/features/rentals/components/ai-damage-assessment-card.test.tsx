@@ -3,22 +3,68 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AiDamageAssessmentCard } from './ai-damage-assessment-card'
 
 const useRentalDamageAssessment = vi.fn()
-vi.mock('../rental-orders-api', () => ({ useRentalDamageAssessment: (...args: unknown[]) => useRentalDamageAssessment(...args) }))
+const useLatestRentalDamageAssessment = vi.fn()
+vi.mock('../rental-orders-api', () => ({
+  useRentalDamageAssessment: (...args: unknown[]) => useRentalDamageAssessment(...args),
+  useLatestRentalDamageAssessment: (...args: unknown[]) => useLatestRentalDamageAssessment(...args),
+}))
 
 const mutationBase = { isPending: false, isError: false, mutate: vi.fn() }
+const queryBase = { isLoading: false, data: null }
 
 describe('AiDamageAssessmentCard', () => {
-  beforeEach(() => useRentalDamageAssessment.mockReset())
+  beforeEach(() => {
+    useRentalDamageAssessment.mockReset()
+    useLatestRentalDamageAssessment.mockReset()
+    useLatestRentalDamageAssessment.mockReturnValue({ ...queryBase })
+  })
 
-  it('khi cần xem bằng mắt không hiển thị confidence, summary hay finding', () => {
+  it('khi cần xem bằng mắt do lỗi hệ thống không hiển thị summary hay finding', () => {
     useRentalDamageAssessment.mockReturnValue({
       ...mutationBase,
-      data: { status: 'NEEDS_MANUAL_REVIEW', message: 'cần kiểm tra bằng mắt', cached: false },
+      data: { status: 'NEEDS_MANUAL_REVIEW', message: 'cần kiểm tra bằng mắt', reason: 'GEMINI_ERROR', cached: false },
     })
     render(<AiDamageAssessmentCard orderId="order-1" />)
     expect(screen.getByRole('status')).toHaveTextContent(/^cần kiểm tra bằng mắt$/)
     expect(screen.queryByText(/Độ tin cậy/)).not.toBeInTheDocument()
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Thử lại' })).toBeInTheDocument()
+  })
+
+  it('khi độ tin cậy dưới ngưỡng 80% hiển thị độ tin cậy và ngưỡng và ẩn nút Thử lại', () => {
+    useRentalDamageAssessment.mockReturnValue({
+      ...mutationBase,
+      data: {
+        status: 'NEEDS_MANUAL_REVIEW',
+        message: 'cần kiểm tra bằng mắt',
+        reason: 'LOW_CONFIDENCE',
+        confidence: 0.72,
+        threshold: 0.8,
+        cached: false,
+      },
+    })
+    render(<AiDamageAssessmentCard orderId="order-1" />)
+    expect(screen.getByRole('status')).toHaveTextContent(/^cần kiểm tra bằng mắt$/)
+    expect(screen.getByText('Độ tin cậy 72% (dưới ngưỡng 80%)')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Thử lại' })).not.toBeInTheDocument()
+  })
+
+  it('khi hết lượt thử lại thì ẩn nút Thử lại và hiện thông báo hết lượt', () => {
+    useRentalDamageAssessment.mockReturnValue({
+      ...mutationBase,
+      data: {
+        status: 'NEEDS_MANUAL_REVIEW',
+        message: 'cần kiểm tra bằng mắt',
+        reason: 'GEMINI_ERROR',
+        attempts: 3,
+        maxAttempts: 3,
+        attemptsExhausted: true,
+        cached: true,
+      },
+    })
+    render(<AiDamageAssessmentCard orderId="order-1" />)
+    expect(screen.queryByRole('button', { name: 'Thử lại' })).not.toBeInTheDocument()
+    expect(screen.getByText('Đã hết lượt thử lại AI cho đơn này.')).toBeInTheDocument()
   })
 
   it('khi request lỗi cũng chỉ hiện yêu cầu kiểm tra bằng mắt và có nút Thử lại', () => {
@@ -48,5 +94,24 @@ describe('AiDamageAssessmentCard', () => {
     expect(screen.getByText('Độ tin cậy 84%')).toBeInTheDocument()
     expect(screen.getByText('Vết trầy nhỏ.')).toBeInTheDocument()
     expect(screen.getByText('Kết quả AI chỉ mang tính gợi ý.')).toBeInTheDocument()
+  })
+
+  it('hiển thị kết quả đã lưu khi tải lại trang', () => {
+    useRentalDamageAssessment.mockReturnValue({ ...mutationBase, data: undefined })
+    useLatestRentalDamageAssessment.mockReturnValue({
+      isLoading: false,
+      data: {
+        status: 'COMPLETED',
+        assessment: 'NO_VISIBLE_DAMAGE',
+        confidence: 0.91,
+        summary: 'Đồ chơi nguyên vẹn.',
+        findings: [],
+        disclaimer: 'Kết quả AI chỉ mang tính gợi ý.',
+        cached: true,
+      },
+    })
+    render(<AiDamageAssessmentCard orderId="order-1" />)
+    expect(screen.getByText('Chưa thấy hư hỏng rõ ràng')).toBeInTheDocument()
+    expect(screen.getByText('Độ tin cậy 91%')).toBeInTheDocument()
   })
 })

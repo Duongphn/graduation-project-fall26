@@ -3,6 +3,7 @@ import {
   parseToyCatalogQuery,
   validateAvailabilityQuery,
   validateToyId,
+  validateToySearchQuery,
 } from '../../src/validations/toy-catalog.validation.js';
 import {
   assertListingFieldRules,
@@ -62,9 +63,18 @@ describe('Danh mục đồ chơi (toy-catalog.validation)', () => {
 
   it('UT-TC-08 validateAvailabilityQuery: từ chối thiếu tham số, ngày quá khứ, to < from, cửa sổ > 180 ngày', () => {
     expect(() => validateAvailabilityQuery({ from: '2099-01-01' })).toThrow(/"to"/);
-    expect(() => validateAvailabilityQuery({ from: '2020-01-01', to: '2020-01-05' })).toThrow(/future/);
-    expect(() => validateAvailabilityQuery({ from: '2099-02-01', to: '2099-01-01' })).toThrow(/precede/);
+    expect(() => validateAvailabilityQuery({ from: '2020-01-01', to: '2020-01-05' })).toThrow(/hôm nay/);
+    expect(() => validateAvailabilityQuery({ from: '2099-02-01', to: '2099-01-01' })).toThrow(/trước/);
     expect(() => validateAvailabilityQuery({ from: '2099-01-01', to: '2099-12-31' })).toThrow(/180/);
+  });
+
+  it('UT-TC-10 validateToySearchQuery: hỗ trợ lọc tin tặng, tỉnh/thành, sắp theo đánh giá và báo lỗi tiếng Việt', () => {
+    const parsed = validateToySearchQuery({ type: 'donate', province: 'Hà Nội', sort: 'rating' });
+    expect(parsed.type).toBe('donate');
+    expect(parsed.province).toBe('Hà Nội');
+    expect(parsed.sort).toBe('rating');
+    expect(() => validateToySearchQuery({ type: 'invalid' })).toThrow(/Loại tin/);
+    expect(() => validateToySearchQuery({ sort: 'invalid' })).toThrow(/Kiểu sắp xếp/);
   });
 
   it('UT-TC-09 validateAvailabilityQuery: từ chối ngày không tồn tại (30/02)', () => {

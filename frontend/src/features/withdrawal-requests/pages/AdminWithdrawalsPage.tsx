@@ -1,5 +1,5 @@
 import { CheckOutlined, CloseOutlined } from '@ant-design/icons'
-import { Alert, App, Button, Descriptions, Space, Typography } from 'antd'
+import { Alert, App, Button, Descriptions, Input, Space, Tag, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -44,8 +44,9 @@ export function AdminWithdrawalsPage() {
   const process = useProcessWithdrawal({ onSuccess: () => setRejecting(undefined) })
   const isPending = filters.status === 'pending'
 
-  const confirmTransferred = (item: AdminWithdrawal) =>
-    modal.confirm({
+  const confirmTransferred = (item: AdminWithdrawal) => {
+    let bankRef = ''
+    return modal.confirm({
       title: 'Xác nhận đã chuyển khoản?',
       width: 520,
       content: (
@@ -53,6 +54,19 @@ export function AdminWithdrawalsPage() {
           <Typography.Paragraph className="!mb-0">
             Chỉ bấm xác nhận sau khi đã chuyển tiền thành công từ tài khoản ToyFlow. Thao tác này không hoàn tác được.
           </Typography.Paragraph>
+          {item.checks && (
+            <div className="flex flex-wrap gap-1.5">
+              <Tag color={item.checks.isVerified ? 'green' : 'red'}>
+                {item.checks.isVerified ? 'Đã xác minh danh tính' : 'Chưa xác minh'}
+              </Tag>
+              <Tag color={item.checks.accountHolderMatched ? 'green' : 'red'}>
+                {item.checks.accountHolderMatched ? 'Chủ TK khớp hồ sơ' : 'Chủ TK không khớp'}
+              </Tag>
+              <Tag color={item.checks.hasOpenDispute ? 'red' : 'green'}>
+                {item.checks.hasOpenDispute ? 'Đang có khiếu nại mở' : 'Không có khiếu nại'}
+              </Tag>
+            </div>
+          )}
           <Descriptions size="small" column={1} bordered>
             <Descriptions.Item label="Số tiền">
               <Typography.Text strong>{formatMoney(item.amount)}</Typography.Text>
@@ -62,12 +76,31 @@ export function AdminWithdrawalsPage() {
             <Descriptions.Item label="Chủ tài khoản">{item.bankInfo.accountHolderName}</Descriptions.Item>
             {item.code && <Descriptions.Item label="Nội dung chuyển khoản">TOYFLOW {item.code}</Descriptions.Item>}
           </Descriptions>
+          <div>
+            <Typography.Text className="mb-1 block text-xs font-medium">
+              Mã giao dịch / tham chiếu ngân hàng
+            </Typography.Text>
+            <Input
+              placeholder="Nhập mã giao dịch ngân hàng (tùy chọn)"
+              maxLength={200}
+              onChange={(e) => {
+                bankRef = e.target.value
+              }}
+            />
+          </div>
         </div>
       ),
       okText: 'Đã chuyển khoản',
       cancelText: 'Xem lại',
-      onOk: () => process.mutateAsync({ id: item.id, input: { status: 'completed' } }).catch(() => undefined),
+      onOk: () =>
+        process
+          .mutateAsync({
+            id: item.id,
+            input: { status: 'completed', ...(bankRef.trim() ? { notes: bankRef.trim() } : {}) },
+          })
+          .catch(() => undefined),
     })
+  }
 
   const columns: TableColumnsType<AdminWithdrawal> = [
     {
@@ -92,6 +125,26 @@ export function AdminWithdrawalsPage() {
       ),
     },
     { title: 'Tài khoản nhận', key: 'bank', render: (_, item) => <BankDetails item={item} /> },
+    {
+      title: 'Kiểm tra',
+      key: 'checks',
+      render: (_, item) =>
+        item.checks ? (
+          <div className="flex flex-col gap-1">
+            <Tag color={item.checks.isVerified ? 'green' : 'red'}>
+              {item.checks.isVerified ? 'Đã xác minh' : 'Chưa xác minh'}
+            </Tag>
+            <Tag color={item.checks.accountHolderMatched ? 'green' : 'red'}>
+              {item.checks.accountHolderMatched ? 'Tên TK khớp' : 'Tên TK lệch'}
+            </Tag>
+            <Tag color={item.checks.hasOpenDispute ? 'red' : 'green'}>
+              {item.checks.hasOpenDispute ? 'Có khiếu nại mở' : 'Không khiếu nại'}
+            </Tag>
+          </div>
+        ) : (
+          '—'
+        ),
+    },
     {
       title: 'Mã lệnh',
       key: 'code',
@@ -135,7 +188,12 @@ export function AdminWithdrawalsPage() {
       render: (_, item) =>
         item.status === 'pending' ? (
           <Space wrap>
-            <Button type="primary" icon={<CheckOutlined />} onClick={() => confirmTransferred(item)}>
+            <Button
+              type="primary"
+              icon={<CheckOutlined />}
+              disabled={Boolean(item.checks?.hasOpenDispute)}
+              onClick={() => confirmTransferred(item)}
+            >
               Đã chuyển khoản
             </Button>
             <Button danger icon={<CloseOutlined />} onClick={() => setRejecting(item)}>

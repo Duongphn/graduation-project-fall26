@@ -88,6 +88,9 @@ describe('Sổ địa chỉ /users/addresses', () => {
       { ...HOME, recipientName: 'A' },
       { ...HOME, phone: '912345678' },
       { ...HOME, phone: '+84912345678' },
+      // NEW-02: a landline or 01x number would be refused later at Buy now
+      { ...HOME, phone: '0212345678' },
+      { ...HOME, phone: '0123456789' },
       { ...HOME, street: 'ab' },
       { ...HOME, province: '' },
       { ...HOME, district: 'Cầu Giấy' },
@@ -97,6 +100,22 @@ describe('Sổ địa chỉ /users/addresses', () => {
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
     }
     expect(await list()).toEqual([]);
+  });
+
+  it('still lists and edits an old address saved with a landline number (NEW-02)', async () => {
+    const saved = (await add(HOME)).body.data as { id: string };
+    await Address.collection.updateOne(
+      { _id: (await Address.findById(saved.id))!._id },
+      { $set: { phone: '0212345678' } },
+    );
+
+    expect((await list())[0]).toMatchObject({ id: saved.id, phone: '0212345678' });
+    const edited = await request(app)
+      .patch(`/api/v1/users/addresses/${saved.id}`)
+      .set(as(userId))
+      .send({ street: '1 Phố Huế' });
+    expect(edited.status).toBe(200);
+    expect(edited.body.data).toMatchObject({ street: '1 Phố Huế', phone: '0212345678' });
   });
 
   it("cannot read, edit or delete another user's address", async () => {

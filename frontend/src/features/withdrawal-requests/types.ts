@@ -19,6 +19,11 @@ export interface AdminWithdrawal {
   createdAt: string
   updatedAt: string
   user: { id: string; fullName?: string; email?: string; phone?: string }
+  checks?: {
+    isVerified: boolean
+    accountHolderMatched: boolean
+    hasOpenDispute: boolean
+  }
 }
 
 /** 'all' = không lọc */
@@ -30,5 +35,7 @@ export interface AdminWithdrawalListParams extends PaginationParams {
 
 export type WithdrawalCounts = Record<'pending' | 'completed' | 'rejected', number>
 
-/** completed: Admin đã chuyển khoản; rejected: hoàn tiền vào ví, kèm lý do 5–500 ký tự */
-export type ProcessWithdrawalInput = { status: 'completed' } | { status: 'rejected'; notes: string }
+/** completed: Admin đã chuyển khoản (kèm mã tham chiếu nếu có); rejected: hoàn tiền vào ví, kèm lý do 5–500 ký tự */
+export type ProcessWithdrawalInput =
+  | { status: 'completed'; notes?: string }
+  | { status: 'rejected'; notes: string }

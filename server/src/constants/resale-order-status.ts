@@ -2,6 +2,7 @@ export const resaleOrderStatuses = [
   'PENDING',
   'PAID',
   'SHIPPING',
+  'DELIVERED',
   'COMPLETED',
   'CANCELLED',
   'DISPUTING',
