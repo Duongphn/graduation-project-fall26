@@ -4,7 +4,7 @@ import { Info, Send, Truck } from 'lucide-react'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 
-import { FormField, ImageUploader } from '../../../components/common'
+import { FormField, ImageUploader, useConfirmAction } from '../../../components/common'
 import { handoverMethodLabels, handoverMethods, shippingCarriers } from '../constants'
 import { shipDonationSchema, toHandoverInput, TRACKING_CODE_MAX, type ShipDonationValues } from '../schemas'
 import type { HandoverInput } from '../types'
@@ -26,7 +26,14 @@ export function ShipDonationForm({ receiverName, loading, onSubmit }: ShipDonati
   })
   const method = useWatch({ control, name: 'method' })
 
-  const submit = handleSubmit((values) => onSubmit(toHandoverInput(values)))
+  const confirmAction = useConfirmAction()
+  const submit = handleSubmit((values) =>
+    confirmAction({
+      title: 'Xác nhận đã gửi đồ chơi?',
+      content: `Phiếu chuyển sang Đang giao và ${receiverName} được thông báo; không hoàn tác được.`,
+      onOk: () => onSubmit(toHandoverInput(values)),
+    }),
+  )
 
   return (
     <section aria-labelledby="ship-title" className="rounded-xl border border-tf-surface bg-white p-5 sm:p-6">
