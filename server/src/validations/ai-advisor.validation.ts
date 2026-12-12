@@ -93,6 +93,7 @@ const advisorToySchema = z
     condition: z.string().openapi({ example: 'Tốt (70–89%)' }),
     image: z.string().openapi({ description: 'Ảnh bìa; chuỗi rỗng khi không có ảnh.' }),
     reason: z.string().openapi({ example: 'Chi tiết to, an toàn cho bé 4 tuổi tập lắp ghép.' }),
+    overBudget: z.boolean().optional(),
   })
   .openapi('AdvisorToy');
 

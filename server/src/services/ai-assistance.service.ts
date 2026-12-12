@@ -50,6 +50,8 @@ const REPLIES = Object.freeze({
     'Mình là Robo, chỉ tư vấn chọn đồ chơi trên ToyFlow. Bạn cho mình biết bé mấy tuổi, thích gì, muốn thuê hay mua và mức giá nhé!',
   noResult:
     'Hiện chưa có đồ chơi nào phù hợp trên ToyFlow. Bạn thử đổi độ tuổi, loại đồ chơi, hình thức hoặc mức giá nhé.',
+  toyUnavailable:
+    'Đồ chơi bạn hỏi hiện không còn khả dụng trên ToyFlow (chưa được duyệt, đã ẩn, đã bán hoặc tạm ngừng). Bạn có thể cho mình biết độ tuổi, loại đồ chơi và mức giá để mình gợi ý các món khác đang có sẵn nhé!',
   aiBusy: 'Trợ lý AI đang bận, mình gửi bạn các món phù hợp với bộ lọc hiện tại.',
   defaultIntro: 'Đây là các món mình thấy phù hợp với bé.',
   smallParts:
@@ -59,10 +61,11 @@ const REPLIES = Object.freeze({
 
 const RELAXATION_REPLIES: Record<AdvisorRelaxation, string | null> = {
   none: null,
-  price: 'Không có món nào đúng mức giá bạn đặt, mình gợi ý thêm các món ở mức giá khác.',
+  price:
+    'Không có món nào đúng mức giá bạn đặt, mình gợi ý thêm các món ở mức giá khác (cao hơn tối đa 50%).',
   category: 'Chưa có món đúng loại bạn tìm, mình gợi ý thêm các loại khác phù hợp.',
   price_and_category:
-    'Chưa có món đúng loại và mức giá bạn đặt, mình gợi ý thêm các món khác phù hợp.',
+    'Chưa có món đúng loại và mức giá bạn đặt, mình gợi ý thêm các món khác phù hợp (giá cao hơn tối đa 50%).',
 };
 
 const LISTING_LABELS: Record<AdvisorToy['listingType'], string> = {
@@ -176,7 +179,11 @@ export const parseLlmJson = (result: LlmJsonResult): Record<string, unknown> => 
 const fallbackReason = (toy: AdvisorToyRecord) =>
   `Dành cho bé ${toy.ageRange.minAge}–${toy.ageRange.maxAge} tuổi, ${LISTING_LABELS[toy.listingType]}.`;
 
-const toAdvisorToy = (toy: AdvisorToyRecord, reason: string): AdvisorToy => ({
+const toAdvisorToy = (
+  toy: AdvisorToyRecord,
+  reason: string,
+  maxPrice: number | null = null,
+): AdvisorToy => ({
   id: toy.id,
   name: toy.title,
   listingType: toy.listingType,
@@ -184,10 +191,15 @@ const toAdvisorToy = (toy: AdvisorToyRecord, reason: string): AdvisorToy => ({
   condition: toy.condition,
   image: toy.image,
   reason: truncate(reason, ADVISOR_LIMITS.reasonChars),
+  ...(maxPrice !== null && toy.priceOrRate > maxPrice ? { overBudget: true } : {}),
 });
 
 /** BR-02, BR-03: chỉ giữ toyId nằm trong danh sách đã gửi cho AI, không trùng, tối đa 5 món. */
-export const pickListedToys = (picks: unknown, toys: readonly AdvisorToyRecord[]): AdvisorToy[] => {
+export const pickListedToys = (
+  picks: unknown,
+  toys: readonly AdvisorToyRecord[],
+  maxPrice: number | null = null,
+): AdvisorToy[] => {
   if (!Array.isArray(picks)) return [];
   const listed = new Map(toys.map((toy) => [toy.id, toy]));
   const chosen = new Map<string, AdvisorToy>();
@@ -198,7 +210,7 @@ export const pickListedToys = (picks: unknown, toys: readonly AdvisorToyRecord[]
     if (!toy || chosen.has(toy.id)) continue;
     const reason =
       typeof pick.reason === 'string' && pick.reason.trim() ? pick.reason : fallbackReason(toy);
-    chosen.set(toy.id, toAdvisorToy(toy, reason));
+    chosen.set(toy.id, toAdvisorToy(toy, reason, maxPrice));
   }
   return [...chosen.values()];
 };
@@ -277,6 +289,12 @@ export class AiAssistanceService {
       );
     }
 
+    // 2b. DEF-ST-134 (STC_AI_06): nếu hỏi đích danh tên đồ chơi không còn khả dụng, báo rõ thay vì chào chung chung.
+    if (!input.filtersFromButtons && message) {
+      const unavailable = await this.deps.catalog.hasUnavailableNamedToy?.(message);
+      if (unavailable) return this.finish(turn, 'no_result', REPLIES.toyUnavailable, filters);
+    }
+
     // 3. Lần gọi 1: trích bộ lọc. Bỏ qua khi chọn bằng nút bấm (US-04, mục 8.7).
     let aiFailed = false;
     if (!input.filtersFromButtons) {
@@ -327,7 +345,7 @@ export class AiAssistanceService {
         responseJsonSchema: ADVISE_JSON_SCHEMA,
         maxOutputTokens: ADVISOR_LIMITS.adviseMaxOutputTokens,
       });
-      const picked = pickListedToys(advice.picks, toys);
+      const picked = pickListedToys(advice.picks, toys, filters.maxPrice);
       if (picked.length === 0) throw new Error('AI không chọn món nào trong danh sách.');
       const intro =
         typeof advice.intro === 'string' && advice.intro.trim()
@@ -362,22 +380,34 @@ export class AiAssistanceService {
     const exact = await this.deps.catalog.findActive(query);
     if (exact.length > 0) return { toys: exact, relaxation: 'none' };
 
-    // Bỏ giá trước, rồi bỏ danh mục.
-    if (query.maxPrice !== null) {
-      const withoutPrice = await this.deps.catalog.findActive({ ...query, maxPrice: null });
-      if (withoutPrice.length > 0) return { toys: withoutPrice, relaxation: 'price' };
+    // DEF-ST-04: nới ngân sách tối đa +50% thay vì bỏ hẳn giới hạn giá; sau đó mới bỏ danh mục.
+    const relaxedMaxPrice = query.maxPrice !== null ? Math.round(query.maxPrice * 1.5) : null;
+    if (relaxedMaxPrice !== null) {
+      const withinRelaxedPrice = await this.deps.catalog.findActive({
+        ...query,
+        maxPrice: relaxedMaxPrice,
+      });
+      if (withinRelaxedPrice.length > 0) {
+        return { toys: withinRelaxedPrice, relaxation: 'price' };
+      }
     }
     if (query.categoryId !== null) {
-      const relaxed = await this.deps.catalog.findActive({
+      const withoutCategory = await this.deps.catalog.findActive({
         ...query,
-        maxPrice: null,
         categoryId: null,
       });
-      if (relaxed.length > 0) {
-        return {
-          toys: relaxed,
-          relaxation: query.maxPrice !== null ? 'price_and_category' : 'category',
-        };
+      if (withoutCategory.length > 0) {
+        return { toys: withoutCategory, relaxation: 'category' };
+      }
+      if (relaxedMaxPrice !== null) {
+        const relaxed = await this.deps.catalog.findActive({
+          ...query,
+          maxPrice: relaxedMaxPrice,
+          categoryId: null,
+        });
+        if (relaxed.length > 0) {
+          return { toys: relaxed, relaxation: 'price_and_category' };
+        }
       }
     }
     return { toys: [], relaxation: 'none' };
@@ -411,7 +441,7 @@ export class AiAssistanceService {
     records: readonly AdvisorToyRecord[],
     relaxation: AdvisorRelaxation,
   ): Promise<ToyAdviceDTO> {
-    const toys = records.map((toy) => toAdvisorToy(toy, fallbackReason(toy)));
+    const toys = records.map((toy) => toAdvisorToy(toy, fallbackReason(toy), filters.maxPrice));
     return this.finish(
       turn,
       'fallback',

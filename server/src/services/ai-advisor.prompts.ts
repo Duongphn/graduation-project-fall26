@@ -172,9 +172,10 @@ export const toyLine = (toy: AdvisorToyRecord): string =>
 
 const RELAXATION_NOTES: Record<AdvisorRelaxation, string | null> = {
   none: null,
-  price: 'Note: no exact match, the price limit was dropped.',
+  price: 'Note: no exact match, the price limit was relaxed by up to 50%.',
   category: 'Note: no exact match, the toy type was dropped.',
-  price_and_category: 'Note: no exact match, the price limit and toy type were dropped.',
+  price_and_category:
+    'Note: no exact match, the price limit was relaxed by up to 50% and the toy type was dropped.',
 };
 
 export const buildAdvisePrompt = (input: {

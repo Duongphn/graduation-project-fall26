@@ -45,6 +45,8 @@ export interface AdvisorCatalogPort {
   listActiveCategories(): Promise<AdvisorCategory[]>;
   /** Tin đã duyệt, chưa bán, không phải của người hỏi; mới nhất trước. */
   findActive(criteria: AdvisorToyQuery): Promise<AdvisorToyRecord[]>;
+  /** True nếu câu hỏi nhắc đích danh một đồ chơi hiện không còn khả dụng (chờ duyệt, ẩn, đã bán, đang thuê, chủ bị khoá). */
+  hasUnavailableNamedToy?(message: string): Promise<boolean>;
 }
 
 export interface AdvisorUsageLogPort {
