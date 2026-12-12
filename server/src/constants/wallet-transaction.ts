@@ -48,5 +48,13 @@ export const ESCROW_HELD_RENTAL_STATUSES = [
   'DISPUTING',
 ] as const;
 
-/** Purchase statuses whose totalPayable sits in escrow: paid by the buyer, not settled yet. */
-export const ESCROW_HELD_PURCHASE_STATUSES = ['PAID', 'SHIPPING', 'DISPUTING'] as const;
+/**
+ * Purchase statuses whose totalPayable sits in escrow: paid by the buyer, not settled yet.
+ * DELIVERED stays held until the buyer confirms receipt or the auto-complete timer settles it.
+ */
+export const ESCROW_HELD_PURCHASE_STATUSES = [
+  'PAID',
+  'SHIPPING',
+  'DELIVERED',
+  'DISPUTING',
+] as const;

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { DOMESTIC_MOBILE_PATTERN } from '../../utils/phone'
 
 /** Khớp kiểm tra của backend (user.service.ts, address.validation.ts) */
 
@@ -31,7 +32,10 @@ export type PersonalInfoValues = z.infer<typeof personalInfoSchema>
 /** R03 III.6.1.1 (10): khớp address.validation.ts của backend (không còn cấp quận/huyện) */
 export const addressSchema = z.object({
   recipientName: z.string().trim().min(2, 'Tên người nhận cần từ 2 đến 50 ký tự.').max(50, 'Tên người nhận cần từ 2 đến 50 ký tự.'),
-  phone: z.string().trim().regex(/^0\d{9}$/, 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.'),
+  phone: z
+    .string()
+    .trim()
+    .regex(DOMESTIC_MOBILE_PATTERN, 'Số điện thoại di động gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09.'),
   province: z.string().trim().min(2, 'Nhập tỉnh/thành phố.').max(100, 'Tỉnh/thành phố tối đa 100 ký tự.'),
   ward: z.string().trim().min(2, 'Nhập phường/xã.').max(100, 'Phường/xã tối đa 100 ký tự.'),
   street: z.string().trim().min(3, 'Số nhà, tên đường cần từ 3 đến 120 ký tự.').max(120, 'Số nhà, tên đường cần từ 3 đến 120 ký tự.'),

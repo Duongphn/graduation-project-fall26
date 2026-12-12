@@ -1,8 +1,10 @@
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../src/app.js';
+import { env } from '../src/config/env.js';
 import { OtpRequest, User } from '../src/models/index.js';
 import { useTestDatabase } from './support/test-database.js';
 
@@ -132,5 +134,24 @@ describe('five wrong codes cancel the code (TC-SEC-016)', () => {
     for (let i = 0; i < 5; i++) await api.post('/api/v1/auth/verify-reset-code').send({ email: 'an@example.com', otpCode: wrong });
     const right = await api.post('/api/v1/auth/verify-reset-code').send({ email: 'an@example.com', otpCode: otp!.otp_code });
     expect(right.status).toBe(400);
+  });
+});
+
+describe('Google sign-up code resend wait', () => {
+  const googleEmail = 'google.moi@gmail.com';
+  const tempToken = () => jwt.sign({ email: googleEmail, type: 'google_2fa_pending' }, env.jwtAccessSecret, { expiresIn: '10m' });
+
+  it('refuses a resend within 60 seconds of the last code, then allows it', async () => {
+    const first = await api.post('/api/v1/auth/google/resend-otp').send({ tempToken: tempToken() });
+    expect(first.status).toBe(200);
+
+    const tooSoon = await api.post('/api/v1/auth/google/resend-otp').send({ tempToken: tempToken() });
+    expect(tooSoon.status).toBe(429);
+    expect(tooSoon.body.error.code).toBe('OTP_RESEND_TOO_SOON');
+    expect(sendOtpEmail).toHaveBeenCalledTimes(1);
+
+    await skipResendWait(googleEmail, 'google_login_2fa');
+    expect((await api.post('/api/v1/auth/google/resend-otp').send({ tempToken: tempToken() })).status).toBe(200);
+    expect(sendOtpEmail).toHaveBeenCalledTimes(2);
   });
 });

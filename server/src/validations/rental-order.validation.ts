@@ -6,11 +6,15 @@ import {
 import {
   COMPLAINT_DESCRIPTION_MAX,
   COMPLAINT_DESCRIPTION_MIN,
+  MISSING_PART_MAX_LENGTH,
+  MISSING_PARTS_MAX_ITEMS,
+  MISSING_PARTS_REASON,
   DISPUTE_RESPONSE_MAX,
   DISPUTE_RESPONSE_MIN,
   renterComplaintReasons,
   type RenterComplaintReason,
 } from '../constants/rental-complaint.js';
+import { HANDOVER_MISSING_NOTE_MAX, HANDOVER_MISSING_NOTE_MIN } from '../constants/handover-check.js';
 import { parseDateOnly } from '../services/rental-time.js';
 import {
   STATUS_GROUP_MAP,
@@ -238,6 +242,34 @@ export function validateSettleRentalInput(body: unknown): SettleRentalInput {
   return { result, description: trimmed };
 }
 
+export interface HandoverCheckInput {
+  complete: boolean;
+  missingNote?: string;
+}
+
+/**
+ * GB-41, GB-42: kết quả kiểm tra lúc bàn giao, gửi qua multipart `complete` ("true" | "false") và
+ * `missingNote`. Bỏ trống `complete` thì không ghi kết quả (client cũ); "false" bắt buộc ghi thiếu gì.
+ */
+export function validateHandoverCheckInput(body: unknown): HandoverCheckInput | undefined {
+  const { complete, missingNote } =
+    typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+  if (complete === undefined || complete === '') return undefined;
+  if (complete === true || complete === 'true') return { complete: true };
+  if (complete !== false && complete !== 'false') {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Vui lòng chọn đồ chơi đủ như mô tả hay có thiếu chi tiết.');
+  }
+  return {
+    complete: false,
+    missingNote: readText(
+      missingNote,
+      HANDOVER_MISSING_NOTE_MIN,
+      HANDOVER_MISSING_NOTE_MAX,
+      `Ghi rõ thiếu chi tiết gì, từ ${HANDOVER_MISSING_NOTE_MIN} đến ${HANDOVER_MISSING_NOTE_MAX} ký tự.`,
+    ),
+  };
+}
+
 export function validateReturnRentalInput(body: unknown): { note?: string | undefined } {
   const note = typeof body === 'object' && body !== null ? (body as Record<string, unknown>).note : undefined;
   if (note === undefined || note === null || note === '') {
@@ -267,17 +299,55 @@ function readText(value: unknown, min: number, max: number, message: string): st
 export interface RenterComplaintInput {
   reason: RenterComplaintReason;
   description: string;
+  /** Chỉ có khi lý do là MISSING_PARTS */
+  missingParts?: string[];
+}
+
+/**
+ * Bộ phận bị thiếu gửi qua multipart: một chuỗi, hoặc nhiều trường `missingParts` cùng tên.
+ * Bỏ dòng trống và dòng trùng (không phân biệt hoa thường); bắt buộc ít nhất một dòng.
+ */
+function readMissingParts(value: unknown): string[] {
+  const raw = Array.isArray(value) ? value : value === undefined ? [] : [value];
+  const seen = new Set<string>();
+  const parts: string[] = [];
+  for (const item of raw) {
+    const part = typeof item === 'string' ? item.trim() : '';
+    if (!part || seen.has(part.toLowerCase())) continue;
+    if (part.length > MISSING_PART_MAX_LENGTH) {
+      throw new AppError(
+        400,
+        'VALIDATION_ERROR',
+        `Mỗi bộ phận bị thiếu tối đa ${MISSING_PART_MAX_LENGTH} ký tự.`,
+      );
+    }
+    seen.add(part.toLowerCase());
+    parts.push(part);
+  }
+  if (parts.length === 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Vui lòng liệt kê ít nhất một bộ phận bị thiếu.');
+  }
+  if (parts.length > MISSING_PARTS_MAX_ITEMS) {
+    throw new AppError(
+      400,
+      'VALIDATION_ERROR',
+      `Chỉ liệt kê tối đa ${MISSING_PARTS_MAX_ITEMS} bộ phận bị thiếu.`,
+    );
+  }
+  return parts;
 }
 
 /** UC17: kiểm tra trước khi service upload ảnh bằng chứng, để dữ liệu sai không để lại ảnh rác */
 export function validateRenterComplaintInput(body: unknown): RenterComplaintInput {
-  const { reason, description } =
+  const { reason, description, missingParts } =
     typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
   if (!(renterComplaintReasons as readonly unknown[]).includes(reason)) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Vui lòng chọn lý do khiếu nại.');
   }
   return {
     reason: reason as RenterComplaintReason,
+    // Lý do khác không lưu danh sách bộ phận, kể cả khi client lỡ gửi kèm
+    ...(reason === MISSING_PARTS_REASON ? { missingParts: readMissingParts(missingParts) } : {}),
     description: readText(
       description,
       COMPLAINT_DESCRIPTION_MIN,

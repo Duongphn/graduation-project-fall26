@@ -12,6 +12,8 @@ import {
   type RentalRulingSummary,
 } from '../rental-orders-api'
 import { describeReturnDue, estimateLateFee, formatDateTime, formatFullDate } from '../rental-display'
+import { HandoverCheckField, HandoverCheckNote } from './handover-check-field'
+import { handoverCheckSummary, useHandoverCheck } from './use-handover-check'
 import { RentalPhotoPicker } from './rental-photo-picker'
 
 const NO_PHOTOS: ToyImage[] = []
@@ -86,26 +88,26 @@ export function RentalReturnPanel({ order, now }: { order: RentalOrderDetail; no
   const [note, setNote] = useState('')
   const [missing, setMissing] = useState(false)
   const returning = useRentalReturn(order.id)
+  const check = useHandoverCheck()
   const due = describeReturnDue(order.period.endDate, now)
   const { lateDays, lateFee } = estimateLateFee(order, now)
   const { depositAmount, dailyRate } = order.pricing
 
   const confirm = () => {
     const files = photos.newFiles
-    if (files.length === 0) {
-      setMissing(true)
-      return
-    }
+    const result = check.validate()
+    if (files.length === 0) setMissing(true)
+    if (files.length === 0 || !result) return
     modal.confirm({
       title: 'Gửi yêu cầu trả đồ chơi?',
       content:
         lateFee > 0
-          ? `Bạn trả trễ ${lateDays} ngày: phí khoảng ${formatVnd(lateFee)} được trừ vào tiền cọc, hệ thống chốt con số khi nhận yêu cầu. ${files.length} ảnh của bạn được lưu làm bằng chứng tình trạng lúc trả.`
-          : `Bạn trả đúng hạn nên không mất phí trễ. ${files.length} ảnh của bạn được lưu làm bằng chứng tình trạng lúc trả; chủ đồ kiểm tra rồi quyết toán tiền cọc.`,
+          ? `Bạn trả trễ ${lateDays} ngày: phí khoảng ${formatVnd(lateFee)} được trừ vào tiền cọc, hệ thống chốt con số khi nhận yêu cầu. ${files.length} ảnh của bạn được lưu làm bằng chứng tình trạng lúc trả. ${handoverCheckSummary(result)}`
+          : `Bạn trả đúng hạn nên không mất phí trễ. ${files.length} ảnh của bạn được lưu làm bằng chứng tình trạng lúc trả; chủ đồ kiểm tra rồi quyết toán tiền cọc. ${handoverCheckSummary(result)}`,
       okText: 'Gửi trả',
       cancelText: 'Xem lại',
       // Giữ hộp thoại ở trạng thái chờ trong lúc tải ảnh; lỗi đã được useApiMutation báo
-      onOk: () => returning.mutateAsync({ photos: files, note }).catch(() => undefined),
+      onOk: () => returning.mutateAsync({ photos: files, note, check: result }).catch(() => undefined),
     })
   }
 
@@ -154,6 +156,8 @@ export function RentalReturnPanel({ order, now }: { order: RentalOrderDetail; no
         }}
         onRemove={photos.removePhoto}
       />
+
+      <HandoverCheckField state={check} disabled={returning.isPending} />
 
       <div className="rental-return__note">
         <label htmlFor={noteId}>
@@ -216,6 +220,7 @@ export function RentalReturnRecord({ order, isOwner }: { order: RentalOrderDetai
             )}
           </time>
           <ImageGallery images={info.photos.map((photo) => ({ url: photo.url, key: photo.publicId }))} size={72} />
+          <HandoverCheckNote check={info.check} />
           {info.note && <blockquote className="rental-return-record__note">{info.note}</blockquote>}
         </div>
 

@@ -160,6 +160,11 @@ export function RentalDisputePanel({ orderId, now }: { orderId: string; now: num
           {isClaimant ? 'Bạn' : claimant} khiếu nại · {complaintReasonLabel(dispute.reason)}
           <time dateTime={dispute.openedAt}>{formatDateTime(dispute.openedAt)}</time>
         </p>
+        {dispute.missingParts && dispute.missingParts.length > 0 && (
+          <p className="rental-dispute__parts">
+            <strong>Bộ phận bị thiếu:</strong> {dispute.missingParts.join(', ')}
+          </p>
+        )}
         <blockquote className="rental-return-record__note">{dispute.description}</blockquote>
         <Photos photos={dispute.evidencePhotos} />
       </div>

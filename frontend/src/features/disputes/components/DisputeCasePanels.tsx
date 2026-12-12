@@ -2,14 +2,19 @@ import { Alert, Card, Descriptions, Tag, Timeline, Typography } from 'antd'
 
 import { ImageGallery } from '../../../components/common'
 import { formatDate, formatDateTime, formatMoney } from '../../../utils/format'
-import { RENTAL_STATUS_META, useNow } from '../../rentals/rental-display'
+import { complaintReasonLabel, RENTAL_STATUS_META, useNow } from '../../rentals/rental-display'
 import type { ToyImage } from '../../toy-listings/toy-listing-api'
-import { DISPUTE_REASON_LABELS } from '../ruling'
 import type { DisputeDetail, DisputeParty } from '../types'
 
 const DAY_MS = 86_400_000
 // R03 III.7.4.1 field 1: a case is flagged after 7 days (the target time).
 const TARGET_DAYS = 7
+
+/** Kết quả kiểm tra đủ/thiếu lúc bàn giao (GB-41), ghép với chữ đã có của khối bằng chứng */
+const checkText = (check: { complete: boolean; missingNote?: string } | undefined, extra?: string) =>
+  [check ? (check.complete ? 'Đủ như mô tả.' : `Thiếu chi tiết: ${check.missingNote}.`) : undefined, extra]
+    .filter(Boolean)
+    .join(' ') || undefined
 
 const toGallery = (photos: ToyImage[] | undefined) =>
   (photos ?? []).map((photo) => ({ url: photo.url, key: photo.publicId }))
@@ -31,6 +36,7 @@ function Party({ party, role }: { party: DisputeParty | null; role: 'owner' | 'r
 /** Case panel: toy, both parties, reason, frozen amount and how long the case has been open. */
 export function DisputeCaseCard({ dispute }: { dispute: DisputeDetail }) {
   const { pricing, returnInfo } = dispute.rentalOrder
+  const voucherDiscount = pricing.voucher?.discountAmount ?? 0
   const now = useNow()
   const openDays = Math.floor((now - new Date(dispute.openedAt).getTime()) / DAY_MS)
   const isOpen = dispute.status === 'open' || dispute.status === 'under_review'
@@ -52,9 +58,13 @@ export function DisputeCaseCard({ dispute }: { dispute: DisputeDetail }) {
           <Party party={dispute.renter} role="renter" />
         </Descriptions.Item>
         <Descriptions.Item label="Bên khiếu nại">{dispute.claimant === 'owner' ? 'Chủ đồ' : 'Người thuê'}</Descriptions.Item>
-        <Descriptions.Item label="Lý do">{DISPUTE_REASON_LABELS[dispute.reason] ?? dispute.reason}</Descriptions.Item>
+        <Descriptions.Item label="Lý do">{complaintReasonLabel(dispute.reason)}</Descriptions.Item>
+        {dispute.missingParts && dispute.missingParts.length > 0 && (
+          <Descriptions.Item label="Bộ phận bị thiếu">{dispute.missingParts.join(', ')}</Descriptions.Item>
+        )}
         <Descriptions.Item label="Tiền đang giữ">
-          {formatMoney(dispute.frozenAmount)} (thuê {formatMoney(pricing.rentalFee)} + cọc {formatMoney(pricing.depositAmount)})
+          {formatMoney(dispute.frozenAmount)} (thuê {formatMoney(pricing.rentalFee)}
+          {voucherDiscount > 0 && ` − voucher ${formatMoney(voucherDiscount)}`} + cọc {formatMoney(pricing.depositAmount)})
         </Descriptions.Item>
         {returnInfo && returnInfo.lateFee > 0 && (
           <Descriptions.Item label="Phí trả trễ">
@@ -114,7 +124,12 @@ export function DisputeEvidence({ dispute }: { dispute: DisputeDetail }) {
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card title="Bằng chứng của chủ đồ" size="small">
         <div className="flex flex-col gap-4">
-          <EvidenceBlock title="Ảnh lúc giao đồ" at={handover?.shippedAt} photos={handover?.ownerPhotos} />
+          <EvidenceBlock
+            title="Ảnh lúc giao đồ"
+            at={handover?.shippedAt}
+            photos={handover?.ownerPhotos}
+            text={checkText(handover?.ownerCheck)}
+          />
           {dispute.claimant === 'owner' ? claim : reply}
         </div>
       </Card>
@@ -124,10 +139,18 @@ export function DisputeEvidence({ dispute }: { dispute: DisputeDetail }) {
             title="Ảnh lúc nhận đồ"
             at={handover?.receivedAt}
             photos={handover?.renterPhotos}
-            text={handover?.autoConfirmed ? 'Hệ thống tự xác nhận nhận hàng (người thuê không gửi ảnh).' : undefined}
+            text={checkText(
+              handover?.renterCheck,
+              handover?.autoConfirmed ? 'Hệ thống tự xác nhận nhận hàng (người thuê không gửi ảnh).' : undefined,
+            )}
           />
           {returnInfo && (
-            <EvidenceBlock title="Ảnh lúc trả đồ" at={returnInfo.requestedAt} photos={returnInfo.photos} text={returnInfo.note} />
+            <EvidenceBlock
+              title="Ảnh lúc trả đồ"
+              at={returnInfo.requestedAt}
+              photos={returnInfo.photos}
+              text={checkText(returnInfo.check, returnInfo.note)}
+            />
           )}
           {dispute.claimant === 'renter' ? claim : reply}
         </div>

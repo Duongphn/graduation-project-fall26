@@ -26,7 +26,7 @@ const ship = async (error: AxiosError) => {
   post.mockRejectedValueOnce(error)
   const { result } = renderHookWithProviders(() => useRentalHandover('64b000000000000000000031', 'ship'))
   await act(async () => {
-    await result.current.mutateAsync([new File(['x'], 'a.png', { type: 'image/png' })]).catch(() => undefined)
+    await result.current.mutateAsync({ photos: [new File(['x'], 'a.png', { type: 'image/png' })] }).catch(() => undefined)
   })
 }
 

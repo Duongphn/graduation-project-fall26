@@ -96,8 +96,8 @@ export function DisputeDecisionPanel({ dispute }: { dispute: DisputeDetail }) {
           className="mb-3"
           type="info"
           showIcon
-          title={`Người thuê có thể phản hồi đến ${formatDateTime(dispute.replyDueAt)}`}
-          description="Bạn ra phán quyết được sau thời hạn này (R03 UC19)."
+          title={`${dispute.claimant === 'renter' ? 'Chủ đồ' : 'Người thuê'} có thể phản hồi đến ${formatDateTime(dispute.replyDueAt)}`}
+          description="Bạn ra phán quyết được ngay khi bên này phản hồi, hoặc sau thời hạn trên."
         />
       )}
       <div className="flex flex-col gap-4">

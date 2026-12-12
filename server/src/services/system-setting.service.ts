@@ -19,9 +19,29 @@ import { readStoredValue, toEffectiveValue } from './system-setting.rules.js';
 /** Rental rates outside the UC30 catalogue, kept as a fraction from 0 to 1 */
 const RENTAL_RATE_MAX: Partial<Record<keyof RentalSettings, number>> = { cancelFeeRate: 1 };
 
+/**
+ * Rental time limits and fees a renter agrees to, shown in the rental policy of a toy page.
+ * The trust score thresholds stay out: they are Admin-only.
+ */
+export const PUBLIC_RENTAL_POLICY_KEYS = [
+  'ownerResponseHours',
+  'paymentHours',
+  'maxDays',
+  'receiptAutoConfirmHours',
+  'renterComplaintHours',
+  'settlementHours',
+  'lateFeeMultiplier',
+  'cancelFeeRate',
+] as const satisfies readonly (keyof RentalSettings)[];
+
+export type PublicRentalPolicy = Pick<RentalSettings, (typeof PUBLIC_RENTAL_POLICY_KEYS)[number]>;
+
 /** Settings that a public page may show (GET /settings/public): no Admin-only threshold. */
 export interface PublicSettings {
   withdrawal: WithdrawalLimits;
+  rental: PublicRentalPolicy;
+  /** Days after an order is completed during which each party may review the other (UC24). */
+  reviewWindowDays: number;
 }
 
 /**
@@ -167,6 +187,13 @@ export class SystemSettingService {
   }
 
   public async getPublicSettings(): Promise<PublicSettings> {
-    return { withdrawal: await this.getWithdrawalLimits() };
+    const [withdrawal, rentalSettings] = await Promise.all([
+      this.getWithdrawalLimits(),
+      this.getRentalSettings(),
+    ]);
+    const rental = Object.fromEntries(
+      PUBLIC_RENTAL_POLICY_KEYS.map((key) => [key, rentalSettings[key]]),
+    ) as PublicRentalPolicy;
+    return { withdrawal, rental, reviewWindowDays: rentalSettings.reviewWindowDays };
   }
 }

@@ -42,7 +42,20 @@ const fillForm = async (amount: string) => {
 describe('WithdrawDialog', () => {
   // Limits of System Settings (UC30): the defaults unless a test sets others
   const publicSettings = (minAmount = 50_000, maxAmount = 20_000_000) =>
-    vi.spyOn(systemSettingsApi, 'publicSettings').mockResolvedValue({ withdrawal: { minAmount, maxAmount } })
+    vi.spyOn(systemSettingsApi, 'publicSettings').mockResolvedValue({
+      withdrawal: { minAmount, maxAmount },
+      // Not read by the withdraw dialog
+      rental: {
+        ownerResponseHours: 24,
+        paymentHours: 12,
+        maxDays: 30,
+        receiptAutoConfirmHours: 48,
+        renterComplaintHours: 24,
+        settlementHours: 48,
+        lateFeeMultiplier: 1,
+        cancelFeeRate: 0.2,
+      },
+    })
 
   beforeEach(() => {
     publicSettings()

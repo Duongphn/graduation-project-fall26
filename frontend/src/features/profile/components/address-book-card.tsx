@@ -14,6 +14,7 @@ import {
 } from '../profile-api'
 import { addressesQuery } from '../profile-queries'
 import { addressSchema, type AddressValues } from '../profile-schema'
+import { DOMESTIC_MOBILE_PATTERN, toDomesticPhone } from '../../../utils/phone'
 
 type TextField = Exclude<keyof AddressValues, 'isDefault'>
 
@@ -76,7 +77,7 @@ export function AddressBookCard({ profile, onSaved }: AddressBookCardProps) {
       ? { ...editing }
       : {
           recipientName: profile.fullName,
-          phone: /^0\d{9}$/.test(profile.phone) ? profile.phone : '',
+          phone: DOMESTIC_MOBILE_PATTERN.test(toDomesticPhone(profile.phone)) ? toDomesticPhone(profile.phone) : '',
           province: '',
           ward: '',
           street: '',

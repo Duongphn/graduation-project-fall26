@@ -52,6 +52,12 @@ describe('DisputeDecisionPanel (UC19)', () => {
     expect(screen.getByRole('button', { name: /Ra phán quyết/ })).toBeDisabled()
   })
 
+  it('names the Owner as the party who may reply when the Renter opened the complaint', () => {
+    renderPanel(makeDispute({ claimant: 'renter', replyDueAt: new Date(Date.now() + 5 * HOUR).toISOString() }))
+    expect(screen.getByText(/Chủ đồ có thể phản hồi đến/)).toBeInTheDocument()
+    expect(screen.queryByText(/R03|UC19/)).not.toBeInTheDocument()
+  })
+
   it('allows ruling immediately once the other party has responded even before replyDueAt', () => {
     renderPanel(
       makeDispute({

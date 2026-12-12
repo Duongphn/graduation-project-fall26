@@ -49,6 +49,25 @@ describe('AiDamageAssessmentCard', () => {
     expect(screen.queryByRole('button', { name: 'Thử lại' })).not.toBeInTheDocument()
   })
 
+  it('khi dưới ngưỡng khuyên chủ đồ báo hư hỏng để quản trị viên xem xét', () => {
+    useRentalDamageAssessment.mockReturnValue({
+      ...mutationBase,
+      data: { status: 'NEEDS_MANUAL_REVIEW', message: 'cần kiểm tra bằng mắt', reason: 'LOW_CONFIDENCE', confidence: 0.6, threshold: 0.8, cached: false },
+    })
+    render(<AiDamageAssessmentCard orderId="order-1" />)
+    expect(screen.getByText(/để quản trị viên ToyFlow xem xét/)).toBeInTheDocument()
+  })
+
+  it('ở hồ sơ khiếu nại của Admin nhắc quản trị viên tự đối chiếu ảnh', () => {
+    useRentalDamageAssessment.mockReturnValue({ ...mutationBase })
+    useLatestRentalDamageAssessment.mockReturnValue({
+      ...queryBase,
+      data: { status: 'NEEDS_MANUAL_REVIEW', message: 'cần kiểm tra bằng mắt', reason: 'POOR_IMAGE_QUALITY', cached: true },
+    })
+    render(<AiDamageAssessmentCard orderId="order-1" readOnly />)
+    expect(screen.getByText(/Quản trị viên tự đối chiếu ảnh/)).toBeInTheDocument()
+  })
+
   it('khi hết lượt thử lại thì ẩn nút Thử lại và hiện thông báo hết lượt', () => {
     useRentalDamageAssessment.mockReturnValue({
       ...mutationBase,

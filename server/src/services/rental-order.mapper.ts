@@ -13,6 +13,9 @@ import {
 import { formatDateOnly } from './rental-time.js';
 
 /** Chuyển document đơn thuê sang DTO trả về API; nhóm con rỗng (chưa giao, chưa trả…) bị bỏ. */
+const toCheckDto = (check: { complete: boolean; missingNote?: string | undefined } | null | undefined) =>
+  check ? { complete: check.complete, missingNote: check.missingNote ?? undefined } : undefined;
+
 export function toRentalOrderDto(doc: RentalOrderDoc | IRentalOrder): RentalOrderDto {
   return {
     id: doc._id.toString(),
@@ -47,8 +50,10 @@ export function toRentalOrderDto(doc: RentalOrderDoc | IRentalOrder): RentalOrde
         ? {
             ownerPhotos: doc.handover.ownerPhotos ?? [],
             shippedAt: doc.handover.shippedAt ?? undefined,
+            ownerCheck: toCheckDto(doc.handover.ownerCheck),
             renterPhotos: doc.handover.renterPhotos ?? [],
             receivedAt: doc.handover.receivedAt ?? undefined,
+            renterCheck: toCheckDto(doc.handover.renterCheck),
             autoConfirmed: doc.handover.autoConfirmed ?? undefined,
           }
         : undefined,
@@ -61,6 +66,7 @@ export function toRentalOrderDto(doc: RentalOrderDoc | IRentalOrder): RentalOrde
             requestedAt: doc.returnInfo.requestedAt,
             lateDays: doc.returnInfo.lateDays ?? 0,
             lateFee: doc.returnInfo.lateFee ?? 0,
+            check: toCheckDto(doc.returnInfo.check),
           }
         : undefined,
     // Khiếu nại của người thuê không qua quyết toán: settlement chỉ có resolution sau phán quyết

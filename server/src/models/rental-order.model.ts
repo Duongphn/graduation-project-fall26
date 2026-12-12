@@ -17,6 +17,12 @@ import {
   type RentalRulingSummary,
 } from '../types/rental-order.types.js';
 
+/** Kết quả kiểm tra một lần bàn giao: đủ như mô tả, hoặc thiếu kèm ghi chú thiếu gì (GB-41, GB-42) */
+export interface HandoverCheck {
+  complete: boolean;
+  missingNote?: string;
+}
+
 export interface RentalPhoto {
   url: string;
   publicId: string;
@@ -51,8 +57,12 @@ export interface IRentalOrder {
   handover?: {
     ownerPhotos: RentalPhoto[];
     shippedAt?: Date;
+    /** Chủ đồ xác nhận lúc giao (GB-41) */
+    ownerCheck?: HandoverCheck;
     renterPhotos: RentalPhoto[];
     receivedAt?: Date;
+    /** Người thuê xác nhận lúc nhận (GB-41) */
+    renterCheck?: HandoverCheck;
     autoConfirmed?: boolean;
   };
   rentalStartedAt?: Date;
@@ -62,6 +72,8 @@ export interface IRentalOrder {
     requestedAt: Date;
     lateDays: number;
     lateFee: number;
+    /** Người thuê xác nhận lúc trả (GB-41) */
+    check?: HandoverCheck;
   };
   settlement?: {
     result: 'GOOD' | 'DAMAGED';
@@ -116,6 +128,14 @@ const policySchema = new Schema(
   { _id: false },
 );
 
+const handoverCheckSchema = new Schema<HandoverCheck>(
+  {
+    complete: { type: Boolean, required: true },
+    missingNote: { type: String },
+  },
+  { _id: false },
+);
+
 const rentalOrderSchema = new Schema<IRentalOrder>(
   {
     code: { type: String, required: true },
@@ -149,8 +169,10 @@ const rentalOrderSchema = new Schema<IRentalOrder>(
     handover: {
       ownerPhotos: { type: [photoSchema], default: [] },
       shippedAt: { type: Date },
+      ownerCheck: { type: handoverCheckSchema },
       renterPhotos: { type: [photoSchema], default: [] },
       receivedAt: { type: Date },
+      renterCheck: { type: handoverCheckSchema },
       autoConfirmed: { type: Boolean, default: false },
     },
     rentalStartedAt: { type: Date },
@@ -160,6 +182,7 @@ const rentalOrderSchema = new Schema<IRentalOrder>(
       requestedAt: { type: Date },
       lateDays: { type: Number, default: 0 },
       lateFee: { type: Number, default: 0 },
+      check: { type: handoverCheckSchema },
     },
     settlement: {
       result: { type: String, enum: ['GOOD', 'DAMAGED'] },

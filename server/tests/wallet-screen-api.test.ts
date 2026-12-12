@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { RentalOrder, Wallet, WalletTransaction } from '../src/models/index.js';
+import { PurchaseOrder, RentalOrder, Wallet, WalletTransaction } from '../src/models/index.js';
 import { withTransaction } from '../src/repositories/transaction.js';
 import { WalletLedgerRepository } from '../src/repositories/wallet-ledger.repository.js';
 import { authHeader, createUser, fund } from './helpers/rental-fixtures.js';
@@ -88,6 +88,45 @@ describe('Wallet screen API', () => {
       holdingBalance: 700_000,
       holdings: { rentals: 700_000 },
       currency: 'VND',
+    });
+  });
+
+  it('keeps a delivered, unconfirmed purchase in held money (NEW-01)', async () => {
+    const purchase = (code: string, status: string, buyerId: string) => ({
+      code,
+      buyerId: new mongoose.Types.ObjectId(buyerId),
+      sellerId: new mongoose.Types.ObjectId(),
+      toyId: new mongoose.Types.ObjectId(),
+      itemDetails: 'Xe đua F1',
+      price: 20_000,
+      deliveryMethod: 'DELIVERY',
+      pricing: {
+        itemPrice: 20_000,
+        shippingFee: 30_000,
+        platformFee: 1_000,
+        totalPayable: 50_000,
+        sellerNet: 19_000,
+      },
+      status,
+    });
+    const other = (await createUser())._id.toString();
+    await PurchaseOrder.create([
+      purchase('PO261211AAAA01', 'PAID', userId),
+      purchase('PO261211AAAA02', 'SHIPPING', userId),
+      purchase('PO261211AAAA03', 'DELIVERED', userId),
+      purchase('PO261211AAAA04', 'DISPUTING', userId),
+      purchase('PO261211AAAA05', 'PENDING', userId),
+      purchase('PO261211AAAA06', 'COMPLETED', userId),
+      purchase('PO261211AAAA07', 'CANCELLED', userId),
+      purchase('PO261211AAAA08', 'DELIVERED', other),
+    ]);
+
+    const res = await request(app).get('/api/v1/wallets/me').set(authHeader(userId));
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      holdingBalance: 200_000,
+      holdings: { purchases: 200_000 },
     });
   });
 
