@@ -59,7 +59,9 @@ import {
   type RentalPeriodInput,
   type SettleRentalInput,
   validateDisputeResponseInput,
+  validateHandoverCheckInput,
   validateRenterComplaintInput,
+  type HandoverCheckInput,
 } from '../validations/rental-order.validation.js';
 import { AppError } from '../utils/app-error.js';
 import { validateToyImage } from '../utils/image-validation.js';
@@ -84,6 +86,10 @@ interface RentEligibility {
 }
 
 /** Hành động do Renter/Owner gọi qua API (UC06–UC11). */
+/** Câu thêm vào thông báo khi lần bàn giao báo thiếu chi tiết (GB-42) */
+const missingNotice = (check: HandoverCheckInput | undefined, who: string) =>
+  check && !check.complete ? ` ${who} thiếu chi tiết: ${check.missingNote}.` : '';
+
 export class RentalOrderService extends RentalOrderCore {
   /** Như notifyParty: lỗi thông báo không được làm hỏng hành động đã commit. */
   private async notifyAdmins(title: string, body: string, link?: string): Promise<void> {
@@ -848,9 +854,12 @@ export class RentalOrderService extends RentalOrderCore {
     actor: RequestActor,
     orderId: string,
     files: Express.Multer.File[],
+    body: unknown = {},
   ): Promise<RentalOrderDto> {
     const existing = await this.loadForParty(actor, orderId, 'owner');
     this.assertStatus(existing, 'PAID');
+    // Kiểm tra trước khi upload để dữ liệu sai không để lại ảnh rác
+    const check = validateHandoverCheckInput(body);
 
     const updated = await this.withUploadedPhotos(files, async (photos) => {
       const now = this.clock.now();
@@ -864,6 +873,7 @@ export class RentalOrderService extends RentalOrderCore {
         set: {
           'handover.ownerPhotos': photos,
           'handover.shippedAt': now,
+          ...(check ? { 'handover.ownerCheck': check } : {}),
           timer: {
             kind: 'RECEIPT_CONFIRM',
             dueAt: receiptDue(now, s),
@@ -876,7 +886,7 @@ export class RentalOrderService extends RentalOrderCore {
       updated,
       'renter',
       'Đơn thuê đang được giao',
-      `Chủ đồ chơi đã gửi hàng kèm ${updated.handover?.ownerPhotos.length ?? 0} ảnh bàn giao. Vui lòng kiểm tra và xác nhận khi nhận được đồ chơi.`,
+      `Chủ đồ chơi đã gửi hàng kèm ${updated.handover?.ownerPhotos.length ?? 0} ảnh bàn giao.${missingNotice(check, 'Chủ đồ ghi')} Vui lòng kiểm tra và xác nhận khi nhận được đồ chơi.`,
     );
 
     return toRentalOrderDto(updated);
@@ -886,9 +896,11 @@ export class RentalOrderService extends RentalOrderCore {
     actor: RequestActor,
     orderId: string,
     files: Express.Multer.File[],
+    body: unknown = {},
   ): Promise<RentalOrderDto> {
     const existing = await this.loadForParty(actor, orderId, 'renter');
     this.assertStatus(existing, 'SHIPPING');
+    const check = validateHandoverCheckInput(body);
 
     const updated = await this.withUploadedPhotos(files, async (photos) => {
       const now = this.clock.now();
@@ -902,6 +914,7 @@ export class RentalOrderService extends RentalOrderCore {
         set: {
           'handover.renterPhotos': photos,
           'handover.receivedAt': now,
+          ...(check ? { 'handover.renterCheck': check } : {}),
           'handover.autoConfirmed': false,
           rentalStartedAt: now,
           timer: {
@@ -916,7 +929,7 @@ export class RentalOrderService extends RentalOrderCore {
       updated,
       'owner',
       'Người thuê đã nhận được đồ chơi',
-      'Người thuê đã nhận được đồ chơi và tải lên ảnh xác nhận. Thời gian thuê bắt đầu.',
+      `Người thuê đã nhận được đồ chơi và tải lên ảnh xác nhận.${missingNotice(check, 'Người thuê báo')} Thời gian thuê bắt đầu.`,
     );
 
     return toRentalOrderDto(updated);
@@ -927,6 +940,7 @@ export class RentalOrderService extends RentalOrderCore {
     orderId: string,
     files: Express.Multer.File[],
     note?: string | undefined,
+    check?: HandoverCheckInput,
   ): Promise<RentalOrderDto> {
     const existing = await this.loadForParty(actor, orderId, 'renter');
     this.assertStatus(existing, 'IN_USE');
@@ -956,6 +970,7 @@ export class RentalOrderService extends RentalOrderCore {
             requestedAt: now,
             lateDays,
             lateFee,
+            ...(check ? { check } : {}),
           },
           timer: {
             kind: 'SETTLEMENT',
@@ -974,7 +989,7 @@ export class RentalOrderService extends RentalOrderCore {
       updated,
       'owner',
       'Người thuê đã yêu cầu trả đồ chơi',
-      `Người thuê đã gửi yêu cầu hoàn trả đồ chơi kèm ảnh xác nhận.${feeNotice}`,
+      `Người thuê đã gửi yêu cầu hoàn trả đồ chơi kèm ảnh xác nhận.${missingNotice(check, 'Người thuê ghi')}${feeNotice}`,
     );
 
     return toRentalOrderDto(updated);
@@ -1160,6 +1175,7 @@ export class RentalOrderService extends RentalOrderCore {
                 respondentId: order.ownerId,
                 reason: input.reason,
                 description: input.description,
+                ...(input.missingParts ? { missingParts: input.missingParts } : {}),
                 evidencePhotos: photos,
                 status: 'open',
                 openedAt: now,
@@ -1181,7 +1197,9 @@ export class RentalOrderService extends RentalOrderCore {
       updated,
       'owner',
       'Người thuê khiếu nại tình trạng đồ chơi',
-      `Người thuê đơn ${updated.code} báo đồ chơi có vấn đề. Bạn có ${s.disputeReplyHours} giờ để phản hồi kèm bằng chứng.`,
+      `Người thuê đơn ${updated.code} báo đồ chơi có vấn đề${
+        input.missingParts ? ` (thiếu: ${input.missingParts.join(', ')})` : ''
+      }. Bạn có ${s.disputeReplyHours} giờ để phản hồi kèm bằng chứng.`,
       'DISPUTE',
     );
     await this.notifyAdmins(
@@ -1300,6 +1318,7 @@ export class RentalOrderService extends RentalOrderCore {
       claimant: dispute.claimantId.equals(order.renterId) ? 'renter' : 'owner',
       viewerRole: isRespondent ? 'respondent' : 'claimant',
       evidencePhotos: disputeEvidencePhotos(dispute, order),
+      missingParts: dispute.missingParts?.length ? dispute.missingParts : undefined,
       openedAt: dispute.openedAt,
       replyDueAt,
       canRespond:

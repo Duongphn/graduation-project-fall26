@@ -51,8 +51,12 @@ export interface RentalOrder {
   handover?: {
     ownerPhotos: ToyImage[]
     shippedAt?: string
+    /** Chủ đồ xác nhận lúc giao: đủ như mô tả hay thiếu gì (GB-41) */
+    ownerCheck?: HandoverCheck
     renterPhotos: ToyImage[]
     receivedAt?: string
+    /** Người thuê xác nhận lúc nhận (GB-41) */
+    renterCheck?: HandoverCheck
     /** true khi hết hạn xác nhận và hệ thống tự chuyển sang Đang thuê */
     autoConfirmed?: boolean
   }
@@ -65,6 +69,8 @@ export interface RentalOrder {
     requestedAt: string
     lateDays: number
     lateFee: number
+    /** Người thuê xác nhận lúc trả (GB-41) */
+    check?: HandoverCheck
   }
   /** Kết quả chủ đồ kiểm tra đồ trả: GOOD → Hoàn tất, DAMAGED → Đang khiếu nại (cọc giữ nguyên) */
   /** Chủ đồ quyết toán; khiếu nại của người thuê không qua quyết toán nên chỉ có `resolution` sau phán quyết */
@@ -290,6 +296,9 @@ export const rentalKeys = {
 export const COMPLAINT_REASONS = ['DAMAGED_ON_RECEIPT', 'MISSING_PARTS', 'NOT_AS_DESCRIBED', 'OTHER'] as const
 export type ComplaintReason = (typeof COMPLAINT_REASONS)[number]
 export const COMPLAINT_DESCRIPTION_MIN = 10
+/** Lý do "Thiếu bộ phận" bắt buộc liệt kê các bộ phận thiếu, mỗi dòng một bộ phận (giống server) */
+export const MISSING_PARTS_MAX_ITEMS = 10
+export const MISSING_PART_MAX_LENGTH = 60
 export const COMPLAINT_DESCRIPTION_MAX = 1000
 export const RESPONSE_MESSAGE_MIN = 10
 export const RESPONSE_MESSAGE_MAX = 1000
@@ -309,6 +318,8 @@ export interface RentalDispute {
   claimant: 'owner' | 'renter'
   viewerRole: 'claimant' | 'respondent'
   evidencePhotos: ToyImage[]
+  /** Bộ phận người thuê khai báo bị thiếu (lý do MISSING_PARTS) */
+  missingParts?: string[]
   openedAt: string
   replyDueAt: string
   /** Người xem là bên bị khiếu nại, chưa phản hồi và còn hạn */
@@ -407,6 +418,21 @@ const usePhotoErrorHandler = () => {
   }
 }
 
+/** Kiểm tra lúc bàn giao (GB-41, GB-42): đủ như mô tả, hoặc thiếu kèm ghi chú thiếu gì */
+export interface HandoverCheck {
+  complete: boolean
+  missingNote?: string
+}
+/** Ghi chú thiếu chi tiết: 3–300 ký tự như server */
+export const HANDOVER_MISSING_NOTE_MIN = 3
+export const HANDOVER_MISSING_NOTE_MAX = 300
+
+const appendCheck = (form: FormData, check?: HandoverCheck) => {
+  if (!check) return
+  form.append('complete', String(check.complete))
+  if (!check.complete && check.missingNote) form.append('missingNote', check.missingNote.trim())
+}
+
 /** Bước bàn giao: chủ đồ gửi (PAID → SHIPPING) hoặc người thuê nhận (SHIPPING → IN_USE) */
 export type HandoverStep = 'ship' | 'receive'
 
@@ -419,9 +445,10 @@ const HANDOVER_SUCCESS: Record<HandoverStep, string> = {
 export const useRentalHandover = (orderId: string, step: HandoverStep, onSuccess?: () => void) => {
   const onError = usePhotoErrorHandler()
   return useApiMutation({
-    mutationFn: (photos: File[]) => {
+    mutationFn: ({ photos, check }: { photos: File[]; check?: HandoverCheck }) => {
       const form = new FormData()
       photos.forEach((file) => form.append('photos', file))
+      appendCheck(form, check)
       return apiPostForm<RentalOrder>(`/rentals/${orderId}/${step}`, form)
     },
     successMessage: HANDOVER_SUCCESS[step],
@@ -439,10 +466,11 @@ export const RETURN_NOTE_MAX = 500
 export const useRentalReturn = (orderId: string) => {
   const onError = usePhotoErrorHandler()
   return useApiMutation({
-    mutationFn: ({ photos, note }: { photos: File[]; note: string }) => {
+    mutationFn: ({ photos, note, check }: { photos: File[]; note: string; check?: HandoverCheck }) => {
       const form = new FormData()
       photos.forEach((file) => form.append('photos', file))
       if (note.trim()) form.append('note', note.trim())
+      appendCheck(form, check)
       return apiPostForm<RentalOrder>(`/rentals/${orderId}/return`, form)
     },
     successMessage: 'Đã gửi yêu cầu trả đồ. Chủ đồ sẽ kiểm tra tình trạng rồi quyết toán tiền cọc.',
@@ -542,10 +570,21 @@ const SETTLE_SUCCESS: Record<SettlementResult, string> = {
 export const useOpenRentalComplaint = (orderId: string) => {
   const onError = usePhotoErrorHandler()
   return useApiMutation({
-    mutationFn: ({ reason, description, photos }: { reason: ComplaintReason; description: string; photos: File[] }) => {
+    mutationFn: ({
+      reason,
+      description,
+      missingParts = [],
+      photos,
+    }: {
+      reason: ComplaintReason
+      description: string
+      missingParts?: string[]
+      photos: File[]
+    }) => {
       const form = new FormData()
       form.append('reason', reason)
       form.append('description', description.trim())
+      if (reason === 'MISSING_PARTS') missingParts.forEach((part) => form.append('missingParts', part))
       photos.forEach((file) => form.append('photos', file))
       return apiPostForm<RentalOrder>(`/rentals/${orderId}/complaints`, form)
     },

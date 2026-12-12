@@ -49,6 +49,8 @@ export interface DisputeDetailDto extends DisputeListItemDto {
   description: string;
   /** Ảnh của bên khiếu nại: người thuê gửi khi khiếu nại, chủ đồ gửi khi quyết toán Hư hỏng */
   evidencePhotos: ToyImage[];
+  /** Bộ phận người thuê khai báo bị thiếu (lý do MISSING_PARTS) */
+  missingParts?: string[] | undefined;
   /** Phản hồi của bên bị khiếu nại (UC18), nếu đã có */
   response?: DisputeResponseDto | undefined;
   rentalOrder: RentalOrderDto;
@@ -77,6 +79,8 @@ export interface PartyDisputeDto {
   /** Vai của người đang xem trong khiếu nại này */
   viewerRole: 'claimant' | 'respondent';
   evidencePhotos: ToyImage[];
+  /** Bộ phận người thuê khai báo bị thiếu (lý do MISSING_PARTS) */
+  missingParts?: string[] | undefined;
   openedAt: Date;
   replyDueAt: Date;
   /** Người xem là bên bị khiếu nại, chưa phản hồi và còn trong hạn */

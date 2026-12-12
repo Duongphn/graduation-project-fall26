@@ -56,6 +56,7 @@
   text-align: center;
 }
 .ai-damage-card__confidence-note,
+.ai-damage-card__admin-note,
 .ai-damage-card__limit-note {
   margin: 0;
   color: #657386;

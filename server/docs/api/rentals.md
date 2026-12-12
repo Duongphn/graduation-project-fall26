@@ -238,7 +238,9 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
 - **Content-Type**: `multipart/form-data`
 - **Form Data**:
   - `photos`: 1–10 image files (JPEG, PNG, WebP; max 5MB each).
-- **Response (`200 OK`)**: Updates status to `SHIPPING`, sets `handover.ownerPhotos` and `timer { kind: 'RECEIPT_CONFIRM', dueAt: now + 48h }`.
+  - `complete` (`"true" | "false"`, optional on the API, required in the web client): the handover check of GB-41, "Complete as described" or "Something is missing". Left out, nothing is recorded (older clients).
+  - `missingNote` (string): required when `complete` is `"false"`, 3–300 characters after trim, what is missing (GB-42). It is added to the notification of the other party.
+- **Response (`200 OK`)**: Updates status to `SHIPPING`, sets `handover.ownerPhotos`, `handover.ownerCheck { complete, missingNote? }` when sent and `timer { kind: 'RECEIPT_CONFIRM', dueAt: now + 48h }`.
 
 ### 11. Confirm Receipt (UC09)
 - **Method / Path**: `POST /api/v1/rentals/:id/receive`
@@ -246,7 +248,9 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
 - **Content-Type**: `multipart/form-data`
 - **Form Data**:
   - `photos`: 1–10 image files (receipt condition).
-- **Response (`200 OK`)**: Updates status to `IN_USE`, sets `rentalStartedAt: now`, and sets `timer { kind: 'RETURN_REMINDER', dueAt: rentalEnd - 24h }`.
+  - `complete` (`"true" | "false"`, optional on the API, required in the web client): the handover check of GB-41, "Complete as described" or "Something is missing". Left out, nothing is recorded (older clients).
+  - `missingNote` (string): required when `complete` is `"false"`, 3–300 characters after trim, what is missing (GB-42). It is added to the notification of the other party.
+- **Response (`200 OK`)**: Updates status to `IN_USE`, sets `rentalStartedAt: now`, `handover.renterCheck` when sent, and sets `timer { kind: 'RETURN_REMINDER', dueAt: rentalEnd - 24h }`.
 
 ### 12. Request Return with Late Fee (UC10)
 - **Method / Path**: `POST /api/v1/rentals/:id/return`
@@ -255,7 +259,9 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
 - **Form Data**:
   - `photos`: 1–10 image files.
   - `note` (string, optional): Notes up to 500 characters.
-- **Response (`200 OK`)**: Computes `lateDays` and `lateFee` (capped at deposit), updates status to `RETURNING`, sets `timer { kind: 'SETTLEMENT', dueAt: now + 72h }`.
+  - `complete` (`"true" | "false"`, optional on the API, required in the web client): the handover check of GB-41, "Complete as described" or "Something is missing". Left out, nothing is recorded (older clients).
+  - `missingNote` (string): required when `complete` is `"false"`, 3–300 characters after trim, what is missing (GB-42). It is added to the notification of the other party.
+- **Response (`200 OK`)**: Computes `lateDays` and `lateFee` (capped at deposit), stores `returnInfo.check` when sent, updates status to `RETURNING`, sets `timer { kind: 'SETTLEMENT', dueAt: now + 72h }`.
 
 ### 12a. AI Damage Assessment (UC12)
 - **Method / Path**: `POST /api/v1/rentals/:id/damage-assessment`
@@ -280,18 +286,18 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
 
 ### 14. Renter Complaint (UC17)
 - **Method / Path**: `POST /api/v1/rentals/:id/complaints` (`multipart/form-data`), the Renter only (`403` for the Owner).
-- **Form Data**: `reason` (`DAMAGED_ON_RECEIPT | MISSING_PARTS | NOT_AS_DESCRIBED | OTHER`), `description` (10–1000 characters after trim), `photos` (1–10 images).
+- **Form Data**: `reason` (`DAMAGED_ON_RECEIPT | MISSING_PARTS | NOT_AS_DESCRIBED | OTHER`), `description` (10–1000 characters after trim), `photos` (1–10 images), and for `MISSING_PARTS` only: `missingParts` (repeat the field once per part; 1–10 parts, each up to 60 characters after trim; blank and duplicate lines, ignoring case, are dropped). Other reasons ignore `missingParts`.
 - **When**: order `IN_USE`, at most `rental.renterComplaintHours` (default 24, copied onto the order like the other time limits, GB-38) after `rentalStartedAt`; later is `409 COMPLAINT_WINDOW_CLOSED`.
-- **Response (`201 Created`)**: the order in `DISPUTING` (its timer removed). A `Dispute` is created with the Renter as claimant, the Owner as respondent, the photos as `evidencePhotos` and `timer.dueAt = now + disputeReplyHours`. The Owner gets a `DISPUTE` notification and the Admins a link to the case. The Owner's own way to complain stays `settle` with `DAMAGED`.
+- **Response (`201 Created`)**: the order in `DISPUTING` (its timer removed). A `Dispute` is created with the Renter as claimant, the Owner as respondent, the photos as `evidencePhotos`, the parts as `missingParts` and `timer.dueAt = now + disputeReplyHours`. The Owner gets a `DISPUTE` notification and the Admins a link to the case. The Owner's own way to complain stays `settle` with `DAMAGED`.
 
 ### 15. View and Answer the Dispute (UC18)
-- `GET /api/v1/rentals/:id/dispute` (either party): `{ id, code, status, reason, description, claimant, viewerRole, evidencePhotos, openedAt, replyDueAt, canRespond, response?, resolvedAt? }`. `404 DISPUTE_NOT_FOUND` when the order has none. The ruling and its amounts are in the order's `settlement.resolution`.
+- `GET /api/v1/rentals/:id/dispute` (either party): `{ id, code, status, reason, description, claimant, viewerRole, evidencePhotos, missingParts?, openedAt, replyDueAt, canRespond, response?, resolvedAt? }`. `404 DISPUTE_NOT_FOUND` when the order has none. The ruling and its amounts are in the order's `settlement.resolution`.
 - `POST /api/v1/rentals/:id/dispute/response` (`multipart/form-data`), the respondent only (`403 FORBIDDEN_RENTAL_ACTION` for the claimant): `message` (10–1000 characters), `photos` (0–10 images). Once only (`409 DISPUTE_ALREADY_ANSWERED`), before the deadline (`409 DISPUTE_REPLY_CLOSED`). The dispute becomes `under_review` with `response { message, photos, respondedAt }`; the claimant and the Admins are notified.
 
 ### 16. Admin: Resolve Rental Disputes (UC19)
 Mounted under `/api/v1/admin/disputes`, Admin only (`403 FORBIDDEN` otherwise).
 - `GET /admin/disputes?status=open|resolved&page&limit`: paginated cases. `open` (default) is oldest first; `resolved` is newest first. Each item has the order, toy, both parties (with the Renter's trust score), `frozenAmount` (R + D), `claimant` and `replyDueAt`.
-- `GET /admin/disputes/:id`: the case: the claim (`description`, `evidencePhotos`), the reply (`response`, UC18) when given, the whole `rentalOrder` (handover photos of both sides, return photos and note, damage evidence), the status `history` and the `resolution` once decided.
+- `GET /admin/disputes/:id`: the case: the claim (`description`, `evidencePhotos`, `missingParts` when the reason is `MISSING_PARTS`), the reply (`response`, UC18) when given, the whole `rentalOrder` (handover photos of both sides, return photos and note, damage evidence), the status `history` and the `resolution` once decided.
 - `POST /admin/disputes/:id/resolve`: body `{ ruling, compensationRate, adminDecision }`.
   - `ruling`: `RENTER_AT_FAULT`, `OWNER_AT_FAULT`, `UNDETERMINED` or `FAIR_WEAR_AND_TEAR`.
   - `compensationRate`: 0, 25, 50, 75 or 100. Above 0 only when the ruling puts the fault on the other side of the claim (`RENTER_AT_FAULT` for an Owner damage report). Owner claim: `K = rate × D`, at most `D − L`; Renter claim: `G = rate × R`.

@@ -49,6 +49,8 @@ interface UserDocument {
 
 /** Khoảng chờ tối thiểu giữa hai lần gửi mã đăng ký cho cùng một email */
 const REGISTER_OTP_RESEND_SECONDS = 60;
+/** Chờ giữa hai lần gửi lại mã đăng ký Google, server tự kiểm tra như mã đăng ký email */
+const GOOGLE_OTP_RESEND_SECONDS = 60;
 /** Khoảng chờ tối thiểu giữa hai lần gửi mã đặt lại mật khẩu cho cùng một email */
 const RESET_OTP_RESEND_SECONDS = 60;
 /** Thời hạn của resetToken sau khi xác minh mã — đủ để người dùng nhập mật khẩu mới */
@@ -452,6 +454,16 @@ export class AuthService {
    */
   public async resendGoogleOtp(tempToken: string): Promise<{ message: string }> {
     const decoded = this.decodeGoogleTempToken(tempToken);
+    const latest = await OtpRequest.findOne({ identifier: decoded.email, purpose: 'google_login_2fa' })
+      .sort({ createdAt: -1 })
+      .select('createdAt')
+      .lean();
+    const waitSeconds = latest
+      ? Math.ceil((new Date(latest.createdAt).getTime() + GOOGLE_OTP_RESEND_SECONDS * 1000 - Date.now()) / 1000)
+      : 0;
+    if (waitSeconds > 0) {
+      throw new AppError(429, 'OTP_RESEND_TOO_SOON', `Vui lòng chờ ${waitSeconds} giây trước khi gửi lại mã.`);
+    }
     await this.sendGoogleOtp(decoded.email);
 
     return {

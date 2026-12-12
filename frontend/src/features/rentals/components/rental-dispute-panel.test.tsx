@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { httpClient } from '../../../services/http-client'
@@ -37,7 +38,10 @@ const dispute: RentalDispute = {
 const answer = (data: RentalDispute) =>
   vi.mocked(httpClient.get).mockResolvedValue({ data: { success: true, data } } as never)
 
-beforeEach(() => vi.mocked(httpClient.get).mockReset())
+beforeEach(() => {
+  vi.mocked(httpClient.get).mockReset()
+  vi.mocked(httpClient.post).mockReset()
+})
 
 describe('RentalComplaintPanel (UC17)', () => {
   it('offers the renter a complaint within 24 hours of receipt', () => {
@@ -54,7 +58,66 @@ describe('RentalComplaintPanel (UC17)', () => {
   })
 })
 
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d])
+
+const openForm = async () => {
+  const { container } = renderWithProviders(<RentalComplaintPanel order={inUse} now={NOW} />)
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: /Gửi khiếu nại/ }))
+  return { container, user }
+}
+
+describe('RentalComplaintPanel: missing parts', () => {
+  it('asks for the missing parts only when the reason is "Thiếu bộ phận"', async () => {
+    const { user } = await openForm()
+    expect(screen.queryByLabelText('Bộ phận bị thiếu')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /Không đúng mô tả/ }))
+    expect(screen.queryByLabelText('Bộ phận bị thiếu')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /Thiếu bộ phận/ }))
+    expect(screen.getByLabelText('Bộ phận bị thiếu')).toBeInTheDocument()
+  })
+
+  it('refuses an empty list or too many parts', async () => {
+    const { user } = await openForm()
+    await user.click(screen.getByRole('radio', { name: /Thiếu bộ phận/ }))
+    await user.click(screen.getAllByRole('button', { name: /Gửi khiếu nại/ }).at(-1)!)
+    expect(screen.getByText('Liệt kê ít nhất một bộ phận bị thiếu.')).toBeInTheDocument()
+
+    const field = screen.getByLabelText('Bộ phận bị thiếu')
+    await user.type(field, Array.from({ length: 11 }, (_, i) => `Bộ phận ${i + 1}`).join('{Enter}'))
+    expect(screen.getByText('Chỉ liệt kê tối đa 10 bộ phận.')).toBeInTheDocument()
+    expect(httpClient.post).not.toHaveBeenCalled()
+  })
+
+  it('sends each listed part once, after the confirmation', async () => {
+    vi.mocked(httpClient.post).mockResolvedValue({ data: { success: true, data: inUse } } as never)
+    const { container, user } = await openForm()
+    await user.click(screen.getByRole('radio', { name: /Thiếu bộ phận/ }))
+    await user.type(screen.getByLabelText('Bộ phận bị thiếu'), 'Điều khiển từ xa{Enter}{Enter}Pin sạc{Enter}pin sạc')
+    await user.upload(container.querySelector('input[type="file"]') as HTMLInputElement, new File([PNG], 'e.png', { type: 'image/png' }))
+    await user.type(screen.getByLabelText('Mô tả vấn đề'), 'Mở hộp không thấy điều khiển và pin sạc.')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Bỏ ảnh 1' })).toBeInTheDocument())
+    await user.click(screen.getAllByRole('button', { name: /Gửi khiếu nại/ }).at(-1)!)
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/Bộ phận bị thiếu: Điều khiển từ xa, Pin sạc\./)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Gửi khiếu nại' }))
+
+    await waitFor(() => expect(httpClient.post).toHaveBeenCalled())
+    const form = vi.mocked(httpClient.post).mock.calls[0][1] as FormData
+    expect(form.get('reason')).toBe('MISSING_PARTS')
+    expect(form.getAll('missingParts')).toEqual(['Điều khiển từ xa', 'Pin sạc'])
+  })
+})
+
 describe('RentalDisputePanel (UC18)', () => {
+  it('shows the parts the renter declared missing', async () => {
+    answer({ ...dispute, reason: 'MISSING_PARTS', missingParts: ['Điều khiển từ xa', 'Pin sạc'] })
+    renderWithProviders(<RentalDisputePanel orderId={inUse.id} now={NOW} />)
+    expect(await screen.findByText(/Thiếu bộ phận/)).toBeInTheDocument()
+    expect(screen.getByText('Điều khiển từ xa, Pin sạc', { exact: false })).toBeInTheDocument()
+  })
+
   it('shows the claim and a reply form to the respondent within the deadline', async () => {
     answer(dispute)
     renderWithProviders(<RentalDisputePanel orderId={inUse.id} now={NOW} />)

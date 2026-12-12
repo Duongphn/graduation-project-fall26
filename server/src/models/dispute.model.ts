@@ -44,6 +44,8 @@ export interface IDispute {
   description: string;
   /** Ảnh bằng chứng khi người thuê khiếu nại (UC17); khiếu nại của chủ đồ dùng settlement.evidencePhotos của đơn */
   evidencePhotos?: ToyImage[];
+  /** Các bộ phận người thuê khai báo bị thiếu khi lý do là MISSING_PARTS (UC17) */
+  missingParts?: string[];
   response?: IDisputeResponse;
   status: 'open' | 'under_review' | 'resolved' | 'closed';
   openedAt: Date;
@@ -67,6 +69,7 @@ const disputeSchema = new Schema<IDispute>(
     reason: { type: String, required: true },
     description: { type: String, required: true },
     evidencePhotos: { type: [photoSchema], default: undefined },
+    missingParts: { type: [String], default: undefined },
     response: {
       type: new Schema(
         {

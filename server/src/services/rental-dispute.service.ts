@@ -205,6 +205,7 @@ export class RentalDisputeService extends RentalOrderCore {
       ...this.toListItem(dispute, order, settings, users, toys),
       description: dispute.description,
       evidencePhotos: disputeEvidencePhotos(dispute, order),
+      missingParts: dispute.missingParts?.length ? dispute.missingParts : undefined,
       response: dispute.response ?? undefined,
       rentalOrder: toRentalOrderDto(order),
       history: history.map((h) => ({
