@@ -241,6 +241,23 @@ describe('Wallet screen API', () => {
     expect(await amounts('startDate=2026-11-25&endDate=2026-11-27')).toEqual([
       10_000, 20_000, 30_000, 40_000, 50_000,
     ]);
+    expect(
+      await amounts('startDate=2026-11-26T00:00:00%2B07:00&endDate=2026-11-26T23:59:59%2B07:00'),
+    ).toEqual([20_000, 30_000, 40_000]);
+    expect(await amounts('startDate=2026-11-26T08:00:00%2B07:00&endDate=2026-11-26')).toEqual([
+      20_000, 30_000, 40_000,
+    ]);
+    expect(await amounts('startDate=2026-11-26&endDate=2026-11-26T06:00:00%2B07:00')).toEqual([
+      20_000, 30_000, 40_000,
+    ]);
+    expect(await amounts('startDate=2026-11-26T00:30:00&endDate=2026-11-26T23:30:00')).toEqual([
+      20_000, 30_000, 40_000,
+    ]);
+
+    const crossedDay = await request(app)
+      .get('/api/v1/wallets/me/transactions?startDate=2026-11-26T17:00:00Z&endDate=2026-11-26')
+      .set(authHeader(userId));
+    expect(crossedDay.status).toBe(400);
   });
 
   it('only shows the signed-in user’s own transactions', async () => {

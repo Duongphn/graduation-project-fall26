@@ -108,4 +108,18 @@ describe('AdvisorFloatingChat', () => {
       `/login?redirect=${encodeURIComponent('/toys?type=rent')}`,
     )
   })
+
+  it('renders an over-budget badge on relaxed cards (DEF-ST-04)', async () => {
+    const overBudgetAnswer: ToyAdviceDTO = {
+      ...answer,
+      listings: [{ ...answer.listings[0]!, overBudget: true }],
+    }
+    vi.spyOn(httpClient, 'post').mockResolvedValueOnce({ data: { success: true, data: overBudgetAnswer } })
+    renderChat()
+    await userEvent.click(screen.getByRole('button', { name: 'Mở trợ lý AI Robo tư vấn đồ chơi' }))
+
+    await userEvent.type(screen.getByLabelText('Nhập câu hỏi cho trợ lý AI'), 'Bé 4 tuổi dưới 30k{Enter}')
+
+    await waitFor(() => expect(screen.getByText('Vượt ngân sách')).toBeInTheDocument())
+  })
 })

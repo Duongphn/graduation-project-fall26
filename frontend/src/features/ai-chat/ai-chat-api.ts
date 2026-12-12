@@ -46,6 +46,7 @@ export interface AdvisorToy {
   /** Ảnh bìa; chuỗi rỗng khi tin không có ảnh */
   image: string
   reason: string
+  overBudget?: boolean
 }
 
 export type AdvisorSource = 'ai' | 'faq' | 'fallback' | 'no_result' | 'off_topic'

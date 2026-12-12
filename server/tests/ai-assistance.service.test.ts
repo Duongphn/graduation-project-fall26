@@ -192,12 +192,13 @@ describe('AiAssistanceService', () => {
     expect(llm.calls).toBe(1);
     expect(catalog.searches.map((query) => [query.maxPrice, query.categoryId])).toEqual([
       [150_000, 'cat-building'],
-      [null, 'cat-building'],
-      [null, null],
+      [225_000, 'cat-building'],
+      [150_000, null],
+      [225_000, null],
     ]);
   });
 
-  it('suggests toys at other prices when only the price limit blocks them', async () => {
+  it('suggests toys within +50% budget and tags them overBudget when price is relaxed (DEF-ST-04)', async () => {
     const llm = new FakeAdvisorLlm([
       EXTRACTED,
       { intro: 'Có món hơi cao giá.', picks: [{ toyId: toy(1).id, reason: 'Hợp tuổi.' }] },
@@ -209,6 +210,17 @@ describe('AiAssistanceService', () => {
     expect(result.source).toBe('ai');
     expect(result.advice).toContain('mức giá khác');
     expect(result.filters.maxPrice).toBe(150_000);
+    expect(result.listings[0]).toMatchObject({ id: toy(1).id, overBudget: true });
+  });
+
+  it('never suggests toys more than 50% above maxPrice (DEF-ST-04)', async () => {
+    const llm = new FakeAdvisorLlm([EXTRACTED]);
+    const { service } = setup(llm, [toy(1, { priceOrRate: 300_000 })]);
+
+    const result = await service.getToyAdvice(ask());
+
+    expect(result).toMatchObject({ source: 'no_result', listings: [] });
+    expect(llm.calls).toBe(1);
   });
 
   it('calls Gemini exactly once, for the advice, when filters come from buttons (case 7)', async () => {
@@ -356,17 +368,19 @@ describe('AiAssistanceService', () => {
     expect(llm.calls).toBe(1);
   });
 
-  it('relaxes only the price, never age or listing type, in the rule-based fallback', async () => {
+  it('relaxes only the price (at most +50%), never age or listing type, in the rule-based fallback', async () => {
     const llm = new FakeAdvisorLlm([new Error('Gemini không phản hồi sau 8000 ms.')]);
     const { service } = setup(llm, [
       toy(1, { ageRange: { minAge: 10, maxAge: 14 }, priceOrRate: 50_000 }),
       toy(2, { listingType: 'sell', priceOrRate: 50_000 }),
-      toy(3, { priceOrRate: 300_000 }),
+      toy(3, { priceOrRate: 200_000 }),
+      toy(4, { priceOrRate: 300_000 }),
     ]);
 
     const result = await service.getToyAdvice(ask());
 
     expect(result.listings.map((item) => item.id)).toEqual([toy(3).id]);
+    expect(result.listings[0]?.overBudget).toBe(true);
     expect(result.advice).toContain('mức giá khác');
   });
 

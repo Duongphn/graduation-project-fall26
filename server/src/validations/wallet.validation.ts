@@ -81,15 +81,48 @@ export function validateWalletPaginationQuery(query: unknown): WalletPaginationQ
 
 /** Date.parse rolls impossible days over (2027-02-30 -> 02/03), so the YYYY-MM-DD part must be a real calendar date. */
 const DATE_PREFIX_REGEX = /^\d{4}-\d{2}-\d{2}/;
-const isoDate = z
-  .string()
-  .trim()
-  .refine((value) => {
-    if (Number.isNaN(Date.parse(value))) return false;
-    const datePart = DATE_PREFIX_REGEX.exec(value)?.[0];
-    return datePart === undefined || parseDateOnly(datePart) !== null;
-  }, 'Ngày không hợp lệ.')
-  .transform((value) => new Date(value));
+const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const DATETIME_WITHOUT_TZ_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+const HAS_TIMEZONE_REGEX = /(?:Z|[+-]\d{2}:?\d{2})$/i;
+const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Normalizes a calendar date or ISO datetime (with or without timezone) into the start or end
+ * instant of that calendar day in Viet Nam (UTC+7), so mixed formats compare consistently.
+ */
+function parseVietnamDateBound(value: string, end: boolean): Date | null {
+  const trimmed = value.trim();
+  const datePart = DATE_PREFIX_REGEX.exec(trimmed)?.[0];
+  if (datePart !== undefined && parseDateOnly(datePart) === null) return null;
+
+  if (DATE_ONLY_REGEX.test(trimmed)) {
+    const utcMidnight = parseDateOnly(trimmed);
+    if (!utcMidnight) return null;
+    return new Date(utcMidnight.getTime() - VIETNAM_OFFSET_MS + (end ? DAY_MS - 1 : 0));
+  }
+
+  const normalized =
+    DATETIME_WITHOUT_TZ_REGEX.test(trimmed) && !HAS_TIMEZONE_REGEX.test(trimmed)
+      ? `${trimmed}+07:00`
+      : trimmed;
+  const parsed = new Date(normalized);
+  if (Number.isNaN(parsed.getTime())) return null;
+
+  const vn = new Date(parsed.getTime() + VIETNAM_OFFSET_MS);
+  const day = Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate());
+  return new Date(day - VIETNAM_OFFSET_MS + (end ? DAY_MS - 1 : 0));
+}
+
+const vietnamBoundDate = (end: boolean) =>
+  z
+    .string()
+    .trim()
+    .refine((value) => parseVietnamDateBound(value, end) !== null, 'Ngày không hợp lệ.')
+    .transform((value) => parseVietnamDateBound(value, end)!);
+
+const isoStartDate = vietnamBoundDate(false);
+const isoEndDate = vietnamBoundDate(true);
 
 /**
  * GET /wallets/me/transactions, same query as the lead's API: `type` all | credit | debit,
@@ -101,8 +134,8 @@ export const walletTransactionListQuerySchema = z
     limit: z.coerce.number().int().min(1).max(MAX_PAGE_LIMIT).default(20),
     type: z.enum(walletTransactionListTypes).optional(),
     kind: z.string().trim().min(1).max(50).optional(),
-    startDate: isoDate.optional(),
-    endDate: isoDate.optional(),
+    startDate: isoStartDate.optional(),
+    endDate: isoEndDate.optional(),
   })
   .refine((query) => !query.startDate || !query.endDate || query.startDate <= query.endDate, {
     message: 'Ngày bắt đầu không được sau ngày kết thúc.',
@@ -155,8 +188,8 @@ export const adminWithdrawalListQuerySchema = z
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(MAX_PAGE_LIMIT).default(20),
     status: z.enum(adminWithdrawalStatuses).optional(),
-    startDate: isoDate.optional(),
-    endDate: isoDate.optional(),
+    startDate: isoStartDate.optional(),
+    endDate: isoEndDate.optional(),
   })
   .refine((query) => !query.startDate || !query.endDate || query.startDate <= query.endDate, {
     message: 'Ngày bắt đầu không được sau ngày kết thúc.',

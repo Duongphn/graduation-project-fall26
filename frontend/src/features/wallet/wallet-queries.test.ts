@@ -29,4 +29,37 @@ describe('wallet history URL filters', () => {
   it('keeps the history keys under the balance key so one invalidation refreshes both', () => {
     expect(walletKeys.transactions({ page: 1 }).slice(0, walletKeys.me.length)).toEqual([...walletKeys.me])
   })
+
+  it('reads and serializes startDate and endDate, dropping invalid or inverted ranges', () => {
+    expect(
+      parseWalletHistorySearch(new URLSearchParams('startDate=2026-11-25&endDate=2026-11-27')),
+    ).toEqual({
+      type: undefined,
+      direction: undefined,
+      startDate: '2026-11-25',
+      endDate: '2026-11-27',
+      page: 1,
+    })
+
+    expect(
+      parseWalletHistorySearch(new URLSearchParams('startDate=2026-02-30&endDate=2026-11-27')),
+    ).toEqual({
+      type: undefined,
+      direction: undefined,
+      endDate: '2026-11-27',
+      page: 1,
+    })
+
+    expect(
+      parseWalletHistorySearch(new URLSearchParams('startDate=2026-11-28&endDate=2026-11-20')),
+    ).toEqual({
+      type: undefined,
+      direction: undefined,
+      page: 1,
+    })
+
+    expect(
+      toWalletHistorySearch({ startDate: '2026-11-25', endDate: '2026-11-27', page: 1 }).toString(),
+    ).toBe('startDate=2026-11-25&endDate=2026-11-27')
+  })
 })

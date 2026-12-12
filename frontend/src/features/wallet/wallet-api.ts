@@ -53,6 +53,8 @@ export interface WalletTransactionParams {
   limit: number
   type?: WalletTransactionDirection
   kind?: string
+  startDate?: string
+  endDate?: string
 }
 
 /** GET /wallets/me/transactions và GET /wallets/withdrawals trả danh sách trong `data` */

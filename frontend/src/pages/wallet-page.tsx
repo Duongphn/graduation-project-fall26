@@ -52,7 +52,7 @@ export function WalletPage() {
     const last = Math.max(1, totalPages)
     if (filters.page > last) setSearchParams(toWalletHistorySearch({ ...filters, page: last }), { replace: true })
   }, [filters, history.isPlaceholderData, setSearchParams, totalPages])
-  const filtered = Boolean(filters.type || filters.direction)
+  const filtered = Boolean(filters.type || filters.direction || filters.startDate || filters.endDate)
   const showTopup = topupOpen || topupRequest !== undefined
   const recentWithdrawals = withdrawals.data?.items ?? []
   // Mỗi người chỉ có một lệnh rút đang chờ (server cũng chặn)
@@ -146,8 +146,13 @@ export function WalletPage() {
         <WalletHistoryFilters
           type={filters.type}
           direction={filters.direction}
+          startDate={filters.startDate}
+          endDate={filters.endDate}
           onTypeChange={(type) => setSearchParams(toWalletHistorySearch({ ...filters, type, page: 1 }))}
           onDirectionChange={(direction) => setSearchParams(toWalletHistorySearch({ ...filters, direction, page: 1 }))}
+          onDateRangeChange={({ startDate, endDate }) =>
+            setSearchParams(toWalletHistorySearch({ ...filters, startDate, endDate, page: 1 }))
+          }
         />
 
         {history.isPending &&

@@ -47,6 +47,7 @@ export interface AdvisorToy {
   condition: string;
   image: string;
   reason: string;
+  overBudget?: boolean;
 }
 
 /** R04 3.4: ToyAdviceDTO (advice, listings) kèm bộ lọc và nguồn câu trả lời. */
