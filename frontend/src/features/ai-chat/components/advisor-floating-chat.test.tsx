@@ -85,12 +85,11 @@ describe('AdvisorFloatingChat', () => {
     )
   })
 
-  // API /ai/toy-advice trả 403 cho Admin (requireActor): không hiện nút Robo cho tài khoản Admin.
-  it('hides the Robo button for an Admin account', () => {
+  it('shows the Robo button for an Admin account', () => {
     signInAs('ADMIN')
     renderChat()
 
-    expect(screen.queryByRole('button', { name: 'Mở trợ lý AI Robo tư vấn đồ chơi' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mở trợ lý AI Robo tư vấn đồ chơi' })).toBeInTheDocument()
   })
 
   it('shows the Robo button for a signed-in user', () => {
