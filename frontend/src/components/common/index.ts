@@ -1,3 +1,5 @@
+export { useConfirmAction } from './confirm-action'
+export type { ConfirmActionOptions } from './confirm-action'
 export { DataTable } from './DataTable'
 export { FilterBar } from './FilterBar'
 export { FormField } from './FormField'
