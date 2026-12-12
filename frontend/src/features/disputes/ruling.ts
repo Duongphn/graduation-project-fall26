@@ -17,10 +17,6 @@ export const COMPENSATION_RATES = [0, 25, 50, 75, 100] as const
 export const DECISION_MIN = 30
 export const DECISION_MAX = 500
 
-export const DISPUTE_REASON_LABELS: Record<string, string> = {
-  DAMAGED_ON_RETURN: 'Hư hỏng khi trả đồ',
-}
-
 /** A rate only applies when the ruling upholds the claim (the other side is at fault). */
 export const rulingUpholdsClaim = (ruling: DisputeRuling, claimant: 'owner' | 'renter') =>
   claimant === 'owner' ? ruling === 'RENTER_AT_FAULT' : ruling === 'OWNER_AT_FAULT'

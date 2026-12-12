@@ -92,6 +92,12 @@ export function AiDamageAssessmentCard({ orderId, readOnly = false }: { orderId:
       {needsManualReview && (
         <div className="ai-damage-card__manual-wrap">
           <p className="ai-damage-card__manual" role="status">cần kiểm tra bằng mắt</p>
+          {/* SRS: kết quả AI không đủ tin cậy (dưới ngưỡng) thì khuyên để quản trị viên xem xét */}
+          <p className="ai-damage-card__admin-note">
+            {readOnly
+              ? 'AI chưa đủ tin cậy để gợi ý. Quản trị viên tự đối chiếu ảnh giao và ảnh trả của hai bên.'
+              : 'AI chưa đủ tin cậy để gợi ý. Hãy kiểm tra đồ chơi trực tiếp; nếu thấy hư hỏng, chọn "Hư hỏng" để quản trị viên ToyFlow xem xét.'}
+          </p>
           {result?.status === 'NEEDS_MANUAL_REVIEW' && result.confidence != null && result.threshold != null && (
             <p className="ai-damage-card__confidence-note">
               Độ tin cậy {Math.round(result.confidence * 100)}% (dưới ngưỡng {Math.round(result.threshold * 100)}%)

@@ -7,8 +7,8 @@ import { DataTable, PageHeader, RelativeTime, StatusTabs, StatusTag } from '../.
 import { useListParams } from '../../../hooks/useListParams'
 import { adminHomeCrumb, adminPaths } from '../../../routes/paths'
 import { formatDateTime, formatMoney } from '../../../utils/format'
+import { complaintReasonLabel } from '../../rentals/rental-display'
 import { useDisputes } from '../hooks'
-import { DISPUTE_REASON_LABELS } from '../ruling'
 import type { DisputeListItem } from '../types'
 
 const filtersSchema = z.object({
@@ -55,7 +55,7 @@ export function DisputeListPage() {
     {
       title: 'Lý do',
       dataIndex: 'reason',
-      render: (value: string) => DISPUTE_REASON_LABELS[value] ?? value,
+      render: (value: string) => complaintReasonLabel(value),
     },
     {
       title: 'Tiền đang giữ',
