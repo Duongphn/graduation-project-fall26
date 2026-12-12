@@ -94,6 +94,19 @@ describe('Admin quản lý voucher đơn thuê (UC36)', () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith('/admin/vouchers/v1/disable', undefined))
   })
 
+  it('bật lại voucher chỉ sau khi bấm Xác nhận', async () => {
+    const patch = vi.mocked(httpClient.patch)
+    patch.mockImplementation(() => Promise.resolve({ data: { success: true, data: voucher({ id: 'v3', code: 'TAMNGUNG' }) } }))
+    const user = renderPage()
+
+    await user.click(within(await rowOf('TAMNGUNG')).getByRole('button', { name: 'Bật lại' }))
+    expect(await screen.findAllByText('Bật lại voucher TAMNGUNG?')).not.toHaveLength(0)
+    expect(patch).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Xác nhận' }))
+
+    await waitFor(() => expect(patch).toHaveBeenCalledWith('/admin/vouchers/v3', { status: 'active' }))
+  })
+
   it('tạo voucher: gửi mã in hoa và thời gian hiệu lực theo giờ Việt Nam', async () => {
     post.mockImplementation(() => Promise.resolve({ data: { success: true, data: voucher({ code: 'HE2027' }) } }))
     const user = renderPage()
