@@ -3,6 +3,7 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, LogIn, ShieldCheck, TicketPercent } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { useConfirmAction } from '../../../components/common'
 import { useIsSignedIn } from '../../../hooks/use-is-signed-in'
 import { useIsAdminAccount } from '../../../hooks/use-is-admin-account'
 import { myRentalPath, PATHS } from '../../../routes/paths'
@@ -92,6 +93,7 @@ export function RentalBookingCard({ toy }: { toy: ToyDetail }) {
   const [range, setRange] = useState<Range>({ start: null, end: null })
   const [failure, setFailure] = useState<Failure | null>(null)
   const [created, setCreated] = useState<CreatedRentalOrder | null>(null)
+  const confirmAction = useConfirmAction()
 
   const availability = useQuery(toyAvailabilityQuery(toy.id, today.format(DATE_KEY), lastOpenDay.format(DATE_KEY)))
 
@@ -156,7 +158,27 @@ export function RentalBookingCard({ toy }: { toy: ToyDetail }) {
   const submit = () => {
     if (!period) return
     setFailure(null)
-    create.mutate(period)
+    // Chỉ gửi yêu cầu thuê sau khi người dùng bấm "Xác nhận" trong hộp xác nhận
+    confirmAction({
+      title: 'Xác nhận gửi yêu cầu thuê?',
+      content: (
+        <div className="flex flex-col gap-1">
+          <p>
+            <strong>{toy.title}</strong>
+          </p>
+          <p>
+            Nhận → trả: {formatRange(period)} ({days} ngày)
+          </p>
+          <p>Tiền thuê: {formatVnd(rentTotal)}</p>
+          {depositTotal > 0 && <p>Tiền cọc: {formatVnd(depositTotal)}</p>}
+          <p>
+            Tổng thanh toán: <strong>{formatVnd(total)}</strong>
+          </p>
+          <p>Gửi yêu cầu chưa bị trừ tiền; bạn chỉ thanh toán sau khi chủ đồ chấp nhận.</p>
+        </div>
+      ),
+      onOk: () => create.mutate(period),
+    })
   }
 
   const month = today.startOf('month').add(offset, 'month')

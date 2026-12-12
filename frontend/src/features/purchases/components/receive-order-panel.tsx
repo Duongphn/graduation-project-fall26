@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ImagePlus, PackageCheck, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 
+import { useConfirmAction } from '../../../components/common'
 import { getErrorMessage } from '../../../services/api-error'
 import { uploadImage, UploadTooLargeError } from '../../../services/upload'
 import { formatDateTime } from '../../rentals/rental-display'
@@ -34,6 +35,7 @@ export function ReceiveOrderPanel({ order }: { order: PurchaseOrder }) {
   const [confirming, setConfirming] = useState(false)
   const [photos, setPhotos] = useState<PickedPhoto[]>([])
   const [photoError, setPhotoError] = useState<string>()
+  const confirmAction = useConfirmAction()
 
   const photosRef = useRef(photos)
   useEffect(() => {
@@ -164,7 +166,13 @@ export function ReceiveOrderPanel({ order }: { order: PurchaseOrder }) {
           )}
           <button
             type="button"
-            onClick={() => deliver.mutate()}
+            onClick={() =>
+              confirmAction({
+                title: 'Xác nhận đã giao hàng?',
+                content: `Đơn ${order.code} được ghi nhận đã giao tới bạn; không hoàn tác được.`,
+                onOk: () => deliver.mutate(),
+              })
+            }
             disabled={deliver.isPending}
             className="inline-flex h-9 items-center justify-center self-start rounded-full border border-tf-primary px-4 text-xs font-semibold text-tf-primary hover:bg-tf-primary/5 disabled:opacity-50"
           >
