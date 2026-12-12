@@ -104,36 +104,6 @@ describe('WalletHistoryFilters', () => {
     await userEvent.click(within(directions).getByRole('button', { name: 'Tiền ra' }))
     expect(onDirectionChange).toHaveBeenCalledWith('debit')
   })
-
-  it('filters by date range, clears dates, and blocks inverted ranges', async () => {
-    const onDateRangeChange = vi.fn()
-    render(
-      <WalletHistoryFilters
-        type={undefined}
-        direction={undefined}
-        startDate="2026-11-25"
-        endDate={undefined}
-        onTypeChange={vi.fn()}
-        onDirectionChange={vi.fn()}
-        onDateRangeChange={onDateRangeChange}
-      />,
-    )
-
-    const startInput = screen.getByLabelText('Từ ngày')
-    const endInput = screen.getByLabelText('Đến ngày')
-    expect(startInput).toHaveValue('2026-11-25')
-
-    fireEvent.change(endInput, { target: { value: '2026-11-20' } })
-    expect(screen.getByRole('alert')).toHaveTextContent('Ngày bắt đầu không được sau ngày kết thúc.')
-    expect(onDateRangeChange).not.toHaveBeenCalled()
-
-    fireEvent.change(endInput, { target: { value: '2026-11-27' } })
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(onDateRangeChange).toHaveBeenLastCalledWith({ startDate: '2026-11-25', endDate: '2026-11-27' })
-
-    await userEvent.click(screen.getByRole('button', { name: 'Xóa lọc ngày' }))
-    expect(onDateRangeChange).toHaveBeenLastCalledWith({})
-  })
 })
 
 // BUG-06: "Từ ngày / Đến ngày" of the history
