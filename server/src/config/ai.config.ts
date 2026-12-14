@@ -84,7 +84,7 @@ const damageAssessment: AiDamageAssessmentSettings = Object.freeze({
   maxImageBytes: positiveInteger('AI_DAMAGE_MAX_IMAGE_BYTES', 10 * 1024 * 1024),
   maxTotalBytes: positiveInteger('AI_DAMAGE_MAX_TOTAL_BYTES', 40 * 1024 * 1024),
   maxAttemptsPerOrder: positiveInteger('AI_DAMAGE_MAX_ATTEMPTS', 3),
-  promptVersion: process.env.AI_DAMAGE_PROMPT_VERSION?.trim() || 'v2',
+  promptVersion: process.env.AI_DAMAGE_PROMPT_VERSION?.trim() || 'v3',
 });
 
 export const aiConfig = Object.freeze({
