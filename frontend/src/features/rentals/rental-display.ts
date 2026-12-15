@@ -1,4 +1,5 @@
 import dayjs from 'dayjs'
+import { inVietnam } from '../../utils/dayjs'
 import { useEffect, useState } from 'react'
 import {
   RENTER_COMPLAINT_HOURS,
@@ -92,6 +93,10 @@ export const formatDateTime = (date: string) => dateTime.format(new Date(date))
 export const rentalDays = (period: { startDate: string; endDate: string }) =>
   dayjs(period.endDate).diff(dayjs(period.startDate), 'day') + 1
 
+/** Ngày trả của đơn mới nhận hôm nay: ngày nhận là ngày 1, theo lịch Việt Nam (YYYY-MM-DD) */
+export const endDateIfReceivedToday = (days: number, now: number = Date.now()) =>
+  inVietnam(new Date(now)).add(days - 1, 'day').format('YYYY-MM-DD')
+
 /** "còn 5 giờ 12 phút" / "còn 2 ngày 3 giờ"; null khi đã quá hạn */
 export const formatRemaining = (dueAt: string, now: number): string | null => {
   const ms = new Date(dueAt).getTime() - now
@@ -120,6 +125,7 @@ const DAY_MS = 86_400_000
  * mỗi ngày trễ (làm tròn lên) tính bằng một ngày thuê, tối đa bằng tiền cọc. Con số cuối do server tính.
  */
 export const estimateLateFee = (order: Pick<RentalOrder, 'period' | 'pricing'>, now: number) => {
+  if (!order.period) return { lateDays: 0, lateFee: 0 }
   const dueAt = Date.parse(`${order.period.endDate}T00:00:00+07:00`) + DAY_MS
   const lateDays = now > dueAt ? Math.ceil((now - dueAt) / DAY_MS) : 0
   const lateFee = Math.min(lateDays * order.pricing.dailyRate, order.pricing.depositAmount)
@@ -163,7 +169,10 @@ export const previewCancel = (order: RentalOrder, role: RentalRole, now: number)
     case 'PAID': {
       const total = order.pricing.totalPayable
       if (role === 'owner') return { allowed: true, paid: true, fee: 0, refund: total, feeWaived: false }
-      const rentalStarted = now >= Date.parse(`${order.period.startDate}T00:00:00+07:00`)
+      // Đơn mới chưa có kỳ thuê: quá hạn gửi hàng thì được huỷ miễn phí; đơn cũ tính theo ngày bắt đầu
+      const rentalStarted = order.period
+        ? now >= Date.parse(`${order.period.startDate}T00:00:00+07:00`)
+        : Boolean(order.shipDueAt) && now >= Date.parse(order.shipDueAt as string)
       const fee = rentalStarted ? 0 : Math.min(Math.round(DEFAULT_CANCEL_FEE_RATE * order.pricing.rentalFee), total)
       return { allowed: true, paid: true, fee, refund: total - fee, feeWaived: rentalStarted }
     }

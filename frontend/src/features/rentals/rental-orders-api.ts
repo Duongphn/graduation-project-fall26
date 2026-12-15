@@ -41,8 +41,10 @@ export interface RentalOrder {
   toyId: string
   renterId: string
   ownerId: string
-  /** YYYY-MM-DD, cả ngày nhận và ngày trả đều tính */
-  period: { startDate: string; endDate: string }
+  /** YYYY-MM-DD, cả ngày nhận và ngày trả đều tính. Đơn mới chưa có cho tới khi người thuê nhận đồ; số ngày thuê nằm ở `pricing.days` */
+  period?: { startDate: string; endDate: string }
+  /** Hạn chủ đồ phải gửi hàng (có từ khi thanh toán); quá hạn người thuê được huỷ miễn phí */
+  shipDueAt?: string
   pricing: RentalPricing
   status: RentalStatus
   timer?: { kind: RentalTimerKind; dueAt: string }
@@ -257,7 +259,7 @@ export interface RentalOrderItem {
   code: string
   role: 'renter' | 'owner' | 'admin'
   status: RentalStatus
-  period: { startDate: string; endDate: string }
+  period?: { startDate: string; endDate: string }
   pricing: Pick<RentalPricing, 'days' | 'dailyRate' | 'rentalFee' | 'depositAmount' | 'totalPayable'> &
     Partial<Pick<RentalPricing, 'platformFee' | 'platformFeeRate' | 'voucher'>>
   toy?: RentalToySummary
