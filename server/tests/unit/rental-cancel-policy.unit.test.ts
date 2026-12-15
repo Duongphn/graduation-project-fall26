@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decideRentalCancel } from '../../src/services/rental-cancel-policy.js';
+import { decideRentalCancel, type RentalCancelOrderInput } from '../../src/services/rental-cancel-policy.js';
 import { rentalPolicyOf, withOrderPolicy } from '../../src/services/rental-policy.js';
 import { splitCancelRefund } from '../../src/types/order-cancel.types.js';
 import { DEFAULT_RENTAL_SETTINGS, RENTAL_POLICY_FIELDS } from '../../src/types/rental-order.types.js';
@@ -68,6 +68,40 @@ describe('Hủy đơn thuê (UC14 – rental-cancel-policy)', () => {
     expect(splitCancelRefund(100, 150)).toEqual({ fee: 100, refund: 0 });
     expect(splitCancelRefund(100, -5)).toEqual({ fee: 0, refund: 100 });
     expect(splitCancelRefund(0, 10)).toEqual({ fee: 0, refund: 0 });
+  });
+});
+
+describe('Huỷ đơn đã thanh toán theo hạn gửi hàng (shipDueAt)', () => {
+  const at = (iso: string) => new Date(iso);
+  const paidOrder = (overrides: Partial<RentalCancelOrderInput> = {}): RentalCancelOrderInput => ({
+    status: 'PAID',
+    pricing: { rentalFee: 100_000, totalPayable: 300_000 },
+    ...overrides,
+  });
+
+  it('UT-CP-20: người thuê huỷ đơn PAID trước hạn gửi hàng thì mất phí huỷ', () => {
+    const d = decideRentalCancel(paidOrder({ shipDueAt: at('2026-12-12T00:00:00Z') }), 'RENTER', at('2026-12-11T00:00:00Z'), { cancelFeeRate: 0.2 });
+    expect(d).toMatchObject({ allowed: true, fee: 20_000 });
+  });
+
+  it('UT-CP-21: quá hạn gửi hàng mà chủ đồ chưa gửi thì người thuê huỷ không mất phí', () => {
+    const d = decideRentalCancel(paidOrder({ shipDueAt: at('2026-12-12T00:00:00Z') }), 'RENTER', at('2026-12-12T00:00:00Z'), { cancelFeeRate: 0.2 });
+    expect(d).toMatchObject({ allowed: true, fee: 0, refund: 300_000 });
+  });
+
+  it('UT-CP-22: đơn cũ không có shipDueAt vẫn theo ngày bắt đầu', () => {
+    const oldPaid = paidOrder({ period: { startDate: at('2026-12-10T00:00:00Z') } });
+    // ngày bắt đầu 00:00 VN = 2026-12-09T17:00Z; đã qua nên không mất phí
+    expect(decideRentalCancel(oldPaid, 'RENTER', at('2026-12-11T00:00:00Z'), settings)).toMatchObject({
+      allowed: true,
+      fee: 0,
+      refund: 300_000,
+    });
+    // trước ngày bắt đầu nên vẫn mất phí
+    expect(decideRentalCancel(oldPaid, 'RENTER', at('2026-12-05T00:00:00Z'), settings)).toMatchObject({
+      allowed: true,
+      fee: 20_000,
+    });
   });
 });
 
