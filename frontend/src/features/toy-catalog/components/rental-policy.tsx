@@ -23,10 +23,12 @@ function policyItems(policy: PublicRentalPolicy, dailyRate: number, deposit: num
       title: 'Đặt thuê và thanh toán',
       body: (
         <>
-          Bạn chọn ngày nhận, ngày trả (tối đa {policy.maxDays} ngày) rồi gửi yêu cầu. Chủ đồ trả lời trong{' '}
+          Bạn chọn số ngày thuê (tối đa {policy.maxDays} ngày) rồi gửi yêu cầu. Thời gian thuê bắt đầu từ ngày bạn nhận
+          đồ. Chủ đồ trả lời trong{' '}
           <strong>{formatHours(policy.ownerResponseHours)}</strong>; khi được đồng ý, bạn thanh toán bằng ví ToyFlow
           trong <strong>{formatHours(policy.paymentHours)}</strong>, nếu không yêu cầu tự hết hạn. Tiền thuê và tiền
-          cọc được ToyFlow giữ hộ cho tới khi đơn hoàn tất.
+          cọc được ToyFlow giữ hộ cho tới khi đơn hoàn tất. Sau khi bạn thanh toán, chủ đồ cần gửi đồ trong{' '}
+          <strong>{formatHours(policy.shipHours)}</strong>.
         </>
       ),
     },
@@ -76,10 +78,11 @@ function policyItems(policy: PublicRentalPolicy, dailyRate: number, deposit: num
       title: 'Huỷ đơn',
       body: (
         <>
-          Huỷ miễn phí khi chưa thanh toán. Đã thanh toán mà huỷ trước ngày nhận, bạn chịu phí{' '}
-          <strong>{formatPercent(policy.cancelFeeRate)} tiền thuê</strong> (ví dụ {formatVnd(cancelFee)} cho mỗi ngày
-          thuê), phần còn lại hoàn về ví. Chủ đồ huỷ, hoặc tới ngày nhận mà chủ đồ chưa gửi đồ, bạn được hoàn đủ. Đồ đã
-          được gửi đi thì không huỷ được nữa, có vấn đề hãy mở khiếu nại.
+          Huỷ miễn phí khi chưa thanh toán. Hạn gửi hàng là{' '}
+          <strong>{formatHours(policy.shipHours)}</strong> kể từ lúc bạn thanh toán. Đã thanh toán mà huỷ trước hạn gửi
+          hàng, bạn chịu phí <strong>{formatPercent(policy.cancelFeeRate)} tiền thuê</strong> (ví dụ{' '}
+          {formatVnd(cancelFee)} cho mỗi ngày thuê), phần còn lại hoàn về ví. Chủ đồ huỷ, hoặc quá hạn gửi hàng mà chủ
+          đồ chưa gửi đồ, bạn được hoàn đủ. Đồ đã được gửi đi thì không huỷ được nữa, có vấn đề hãy mở khiếu nại.
         </>
       ),
     },
