@@ -17,7 +17,7 @@ describe('Tính tiền thuê, phí trễ hạn và quyết toán (rental-pricing
   it('UT-RP-01 quotePricing: 3 ngày × 50.000, cọc 200.000, phí sàn 10%', () => {
     const q = quotePricing(
       { priceOrRate: 50_000, depositPrice: 200_000 },
-      { startDate: d('2026-12-10'), endDate: d('2026-12-12') },
+      3,
       S,
     );
     expect(q).toEqual({
@@ -32,15 +32,22 @@ describe('Tính tiền thuê, phí trễ hạn và quyết toán (rental-pricing
   });
 
   it('UT-RP-02 quotePricing: đồ không có tiền cọc thì cọc = 0', () => {
-    const q = quotePricing({ priceOrRate: 10_000 }, { startDate: d('2026-12-10'), endDate: d('2026-12-11') }, S);
+    const q = quotePricing({ priceOrRate: 10_000 }, 2, S);
     expect(q.depositAmount).toBe(0);
     expect(q.totalPayable).toBe(20_000);
+  });
+
+  it('UT-RP-01b quotePricing: 3 ngày × 45.000, cọc 200.000', () => {
+    const q = quotePricing({ priceOrRate: 45_000, depositPrice: 200_000 }, 3, S);
+    expect(q.days).toBe(3);
+    expect(q.rentalFee).toBe(135_000);
+    expect(q.totalPayable).toBe(335_000);
   });
 
   it('UT-RP-03 quotePricing: phí sàn được làm tròn tới đồng', () => {
     const q = quotePricing(
       { priceOrRate: 33_333 },
-      { startDate: d('2026-12-10'), endDate: d('2026-12-11') },
+      2,
       { ...S, platformFeeRate: 0.075 },
     );
     expect(q.platformFee).toBe(Math.round(66_666 * 0.075));
