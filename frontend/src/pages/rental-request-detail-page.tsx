@@ -128,7 +128,7 @@ function DecisionPanel({ order, isOwner, isRenter, now }: DecisionPanelProps) {
         </h2>
         <p className="rental-decision__text">
           Chấp nhận: người thuê được báo và phải thanh toán tiền thuê cùng tiền cọc vào ví ToyFlow trong thời hạn, nếu
-          không đơn tự huỷ. Từ chối: bạn cần nêu lý do, lịch của món đồ được mở lại ngay.
+          không đơn tự huỷ. Từ chối: bạn cần nêu lý do, món đồ được mở cho người khác thuê ngay.
         </p>
         <div className="rental-decision__actions">
           <button type="button" className="rental-btn rental-btn--primary" disabled={busy} onClick={confirmAccept}>
@@ -177,8 +177,9 @@ function DecisionPanel({ order, isOwner, isRenter, now }: DecisionPanelProps) {
     return <RentalSettlePanel order={order} remaining={remaining} />
   }
 
-  if (order.status === 'IN_USE') {
-    const due = describeReturnDue(order.period.endDate, now)
+  if (order.status === 'IN_USE' && order.period) {
+    const { endDate } = order.period
+    const due = describeReturnDue(endDate, now)
     const { lateDays, lateFee } = estimateLateFee(order, now)
     return (
       <section
@@ -198,7 +199,7 @@ function DecisionPanel({ order, isOwner, isRenter, now }: DecisionPanelProps) {
           <div>
             <dt>Hạn trả</dt>
             <dd>
-              Hết ngày {formatFullDate(order.period.endDate)}
+              Hết ngày {formatFullDate(endDate)}
               <span className={`rental-term__due ${due.late ? 'is-late' : ''}`}>{due.text}</span>
             </dd>
           </div>
@@ -220,7 +221,7 @@ function DecisionPanel({ order, isOwner, isRenter, now }: DecisionPanelProps) {
   if (order.status === 'PENDING') {
     title = isOwner ? 'Đã quá hạn phản hồi' : 'Đang chờ chủ đồ duyệt'
     text = isOwner
-      ? 'Yêu cầu sẽ được hệ thống tự huỷ và lịch của món đồ được mở lại.'
+      ? 'Yêu cầu sẽ được hệ thống tự huỷ và món đồ được mở cho người khác thuê.'
       : order.timer
         ? `Chủ đồ phản hồi trước ${formatDateTime(order.timer.dueAt)}.`
         : null
@@ -228,7 +229,7 @@ function DecisionPanel({ order, isOwner, isRenter, now }: DecisionPanelProps) {
     title = isRenter ? 'Đã quá hạn thanh toán' : 'Đang chờ người thuê thanh toán'
     text =
       order.timer && remaining
-        ? `Hạn thanh toán ${formatDateTime(order.timer.dueAt)} (${remaining}). Quá hạn, đơn tự huỷ và lịch được mở lại.`
+        ? `Hạn thanh toán ${formatDateTime(order.timer.dueAt)} (${remaining}). Quá hạn, đơn tự huỷ và món đồ được mở cho người khác thuê.`
         : 'Đã quá hạn thanh toán, đơn sẽ được hệ thống tự huỷ.'
   } else if (order.status === 'PAID') {
     title = 'Đang chờ chủ đồ giao đồ chơi'
@@ -417,10 +418,12 @@ export function RentalRequestDetailPage() {
                   Thời gian thuê
                 </h2>
                 <div className="rental-detail__period">
-                  <RentalPeriod period={order.period} />
+                  <RentalPeriod period={order.period} days={order.pricing.days} />
                 </div>
                 <p className="rental-block__note">
-                  Nhận ngày {formatFullDate(order.period.startDate)}, trả ngày {formatFullDate(order.period.endDate)}.
+                  {order.period
+                    ? `Nhận ngày ${formatFullDate(order.period.startDate)}, trả ngày ${formatFullDate(order.period.endDate)}.`
+                    : 'Ngày nhận và ngày trả được ghi khi người thuê xác nhận đã nhận đồ chơi.'}
                 </p>
               </section>
 

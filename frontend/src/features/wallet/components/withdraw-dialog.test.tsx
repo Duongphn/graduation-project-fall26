@@ -49,6 +49,7 @@ describe('WithdrawDialog', () => {
         ownerResponseHours: 24,
         paymentHours: 12,
         maxDays: 30,
+        shipHours: 48,
         receiptAutoConfirmHours: 48,
         renterComplaintHours: 24,
         settlementHours: 48,
