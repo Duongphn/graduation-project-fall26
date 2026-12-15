@@ -11,6 +11,8 @@ export interface CatalogFilters {
   q?: string
   type?: ListingType | 'donate'
   categoryId?: string
+  /** Nhiều danh mục cách nhau bởi dấu phẩy (tối đa 5, dùng khi tra cứu từ Hồ sơ trẻ em) */
+  categoryIds?: string
   ageMin?: number
   ageMax?: number
   minPrice?: number

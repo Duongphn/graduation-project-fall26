@@ -6,6 +6,7 @@ import { DonationSummaryCard } from '../features/donations/components/donation-s
 import { PersonalInfoForm } from '../features/profile/components/personal-info-form'
 import { ProfileHero } from '../features/profile/components/profile-hero'
 import { AddressBookCard } from '../features/profile/components/address-book-card'
+import { ChildProfilesCard } from '../features/child-profiles/components/child-profiles-card'
 import { getProfileErrorMessage, isUnauthorizedError } from '../features/profile/profile-api'
 import { addressesQuery, latestVerificationQuery, profileQuery } from '../features/profile/profile-queries'
 import { AccountLayout } from '../layouts/account/account-layout'
@@ -79,6 +80,7 @@ export function ProfilePage() {
           <DonationSummaryCard userId={profile.id} />
           <PersonalInfoForm profile={profile} onSaved={notify('Đã lưu thông tin cá nhân.')} />
           <AddressBookCard profile={profile} onSaved={setToast} />
+          <ChildProfilesCard onSaved={setToast} />
         </div>
       )}
 
