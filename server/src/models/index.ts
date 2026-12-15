@@ -3,6 +3,7 @@ export { AiRequest } from './ai-request.model.js';
 export { AiDamageAssessment, type IAiDamageAssessment } from './ai-damage-assessment.model.js';
 export { AuditLog } from './audit-log.model.js';
 export { Category, type ICategory } from './category.model.js';
+export { ChildProfile, type IChildProfile } from './child-profile.model.js';
 export { Conversation } from './conversation.model.js';
 export { Dispute, type IDispute } from './dispute.model.js';
 export { DonationRequest } from './donation-request.model.js';

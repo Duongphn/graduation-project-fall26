@@ -66,7 +66,17 @@ export function createApiRouter(container: Container): Router {
   router.use('/favorites', createFavoriteRouter(container.favoriteService));
 
   router.use('/users', createUserReviewsRouter(container.reviewService));
-  router.use('/users', authenticate, createUsersRouter(container.usersService));
+  router.use(
+    '/users',
+    authenticate,
+    createUsersRouter(
+      container.usersService,
+      undefined,
+      undefined,
+      undefined,
+      container.childProfileService,
+    ),
+  );
   router.use(
     '/identity-verifications',
     authenticate,

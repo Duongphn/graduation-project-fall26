@@ -65,6 +65,7 @@ import { VoucherService } from './services/voucher.service.js';
 import { ToyCatalogService } from './services/toy-catalog.service.js';
 import { ToyListingService } from './services/toy-listing.service.js';
 import { UsersService } from './services/user.service.js';
+import { ChildProfileService } from './services/child-profile.service.js';
 import { WalletService } from './services/wallet.service.js';
 import { env } from './config/env.js';
 import { PayOSClient } from './integrations/payos/payos-client.js';
@@ -100,6 +101,7 @@ export interface ContainerOverrides {
   notificationMailer?: Mailer;
   authService?: AuthService;
   usersService?: UsersService;
+  childProfileService?: ChildProfileService;
   identityVerificationService?: IdentityVerificationService;
   toyListingService?: ToyListingService;
   toyCatalogService?: ToyCatalogService;
@@ -130,6 +132,7 @@ export interface Container {
   toyImageStorage: ToyImageStorage;
   authService: AuthService;
   usersService: UsersService;
+  childProfileService: ChildProfileService;
   identityVerificationService: IdentityVerificationService;
   toyListingService: ToyListingService;
   toyCatalogService: ToyCatalogService;
@@ -164,6 +167,10 @@ export function createContainer(overrides: ContainerOverrides = {}): Container {
   const usersService =
     overrides.usersService ??
     new UsersService(User, overrides.avatarStorage ?? createDefaultAvatarStorage());
+
+  const childProfileService =
+    overrides.childProfileService ??
+    new ChildProfileService(undefined, undefined, () => (overrides.clock ?? systemClock).now());
 
   const identityImageStorage = overrides.identityImageStorage ?? createDefaultIdentityStorage();
   const identityVerificationService =
@@ -310,6 +317,7 @@ export function createContainer(overrides: ContainerOverrides = {}): Container {
     toyImageStorage,
     authService,
     usersService,
+    childProfileService,
     identityVerificationService,
     toyListingService,
     toyCatalogService,
