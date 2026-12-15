@@ -1,7 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import {
   parseToyCatalogQuery,
-  validateAvailabilityQuery,
   validateToyId,
   validateToySearchQuery,
 } from '../validations/toy-catalog.validation.js';
@@ -47,8 +46,7 @@ export class ToyCatalogController {
   ): Promise<void> => {
     try {
       const toyId = validateToyId(req.params.toyId);
-      const { from, toInclusive } = validateAvailabilityQuery(req.query);
-      const result = await this.service.getAvailability(toyId, from, toInclusive);
+      const result = await this.service.getAvailability(toyId);
       res.status(200).json(result);
     } catch (err: unknown) {
       next(err);
