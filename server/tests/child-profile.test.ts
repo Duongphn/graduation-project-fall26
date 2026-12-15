@@ -249,4 +249,42 @@ describe('Hồ sơ trẻ em /api/v1/users/child-profiles', () => {
     const tooOld = await createProfile({ nickname: 'Quá 18', birthYear: 2005, birthMonth: 1 });
     expect(tooOld.status).toBe(400);
   });
+
+  it('chấp nhận danh mục có status viết hoa ACTIVE như dữ liệu Atlas thật (regression BUG-CP-00)', async () => {
+    const upperCat = await Category.create({
+      name: 'Búp bê & Gia đình',
+      slug: 'bup-be-gia-dinh',
+      status: 'ACTIVE',
+      displayOrder: 10,
+    });
+    const res = await createProfile({
+      nickname: 'Bé Bông',
+      birthYear: 2023,
+      birthMonth: 6,
+      favoriteCategoryIds: [upperCat._id.toString()],
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.data.favoriteCategories).toHaveLength(1);
+    expect(res.body.data.favoriteCategories[0]!.name).toBe('Búp bê & Gia đình');
+  });
+
+  it('từ chối maxBudget = 0 hoặc dưới 1.000 ₫ để tránh tạo bộ lọc 0 kết quả (regression BUG-CP-03)', async () => {
+    const zeroBudget = await createProfile({
+      nickname: 'Bé 0 đồng',
+      birthYear: 2022,
+      birthMonth: 5,
+      preferredListingType: 'rent',
+      maxBudget: 0,
+    });
+    expect(zeroBudget.status).toBe(400);
+
+    const tinyBudget = await createProfile({
+      nickname: 'Bé 500 đồng',
+      birthYear: 2022,
+      birthMonth: 5,
+      preferredListingType: 'buy',
+      maxBudget: 500,
+    });
+    expect(tinyBudget.status).toBe(400);
+  });
 });

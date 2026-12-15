@@ -191,7 +191,7 @@ export class ChildProfileService {
   ): Promise<Map<string, ChildFavoriteCategoryDto>> {
     if (categoryIds.length === 0) return new Map();
     const docs = (await this.categoryModel
-      .find({ _id: { $in: categoryIds }, status: 'active' })
+      .find({ _id: { $in: categoryIds }, status: { $regex: /^active$/i } })
       .select('_id name slug status')
       .lean()) as unknown as CategoryLean[];
 
@@ -217,7 +217,7 @@ export class ChildProfileService {
     const uniqueIds = Array.from(new Set(categoryIds.map((id) => id.toString())));
     if (uniqueIds.length === 0) return new Map();
     const docs = (await this.categoryModel
-      .find({ _id: { $in: uniqueIds }, status: 'active' })
+      .find({ _id: { $in: uniqueIds }, status: { $regex: /^active$/i } })
       .select('_id name slug status')
       .lean()) as unknown as CategoryLean[];
 

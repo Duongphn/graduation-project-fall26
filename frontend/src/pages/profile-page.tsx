@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, CircleCheck, Home } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { usePrefersReducedMotion } from '../hooks/use-prefers-reduced-motion'
 import { DonationSummaryCard } from '../features/donations/components/donation-summary-card'
 import { PersonalInfoForm } from '../features/profile/components/personal-info-form'
 import { ProfileHero } from '../features/profile/components/profile-hero'
@@ -16,6 +17,7 @@ const TOAST_DURATION_MS = 4000
 
 export function ProfilePage() {
   const location = useLocation()
+  const prefersReducedMotion = usePrefersReducedMotion()
   // Đã được loader của route tải sẵn vào cache
   const profileResult = useQuery(profileQuery)
   const verificationResult = useQuery(latestVerificationQuery)
@@ -25,6 +27,15 @@ export function ProfilePage() {
   useEffect(() => {
     document.title = 'Hồ sơ của tôi - ToyFlow'
   }, [])
+
+  useEffect(() => {
+    if (!location.hash || !profileResult.data) return
+    const frame = window.requestAnimationFrame(() => {
+      const target = document.getElementById(decodeURIComponent(location.hash.slice(1)))
+      target?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [location.hash, location.key, profileResult.data, prefersReducedMotion])
 
   useEffect(() => {
     if (!toast) return

@@ -101,11 +101,11 @@ export const childProfileFormSchema = z
 
     if (values.preferredListingType !== 'donate' && values.maxBudgetText !== '') {
       const cleaned = Number(values.maxBudgetText.replace(/[.,\s]/g, ''))
-      if (!Number.isInteger(cleaned) || cleaned < 0 || cleaned > 50_000_000) {
+      if (!Number.isInteger(cleaned) || cleaned < 1_000 || cleaned > 50_000_000) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['maxBudgetText'],
-          message: 'Ngân sách tối đa cần là số nguyên từ 0 đến 50.000.000 ₫.',
+          message: 'Ngân sách tối đa cần từ 1.000 ₫ đến 50.000.000 ₫ (hoặc để trống).',
         })
       }
     }

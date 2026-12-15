@@ -95,6 +95,14 @@ export function ChildProfilesCard({ onSaved }: ChildProfilesCardProps) {
     },
   })
 
+  const setDefaultMutation = useMutation({
+    mutationFn: (childId: string) => updateChildProfile(childId, { isDefault: true }),
+    onSuccess: async () => {
+      await refresh()
+      onSaved('Đã đổi hồ sơ bé mặc định.')
+    },
+  })
+
   const openEditor = (target: Exclude<Editing, null>) => {
     saveMutation.reset()
     setEditing(target)
@@ -243,6 +251,18 @@ export function ChildProfilesCard({ onSaved }: ChildProfilesCardProps) {
                   <Search className="size-3.5" aria-hidden />
                   Tìm đồ chơi cho bé
                 </button>
+                {!child.isDefault && (
+                  <button
+                    type="button"
+                    className="address-card__edit"
+                    disabled={setDefaultMutation.isPending}
+                    onClick={() => setDefaultMutation.mutate(child.id)}
+                    aria-label={`Đặt ${child.nickname} làm mặc định`}
+                  >
+                    <Star aria-hidden />
+                    Đặt mặc định
+                  </button>
+                )}
                 <button
                   type="button"
                   className="address-card__edit"
@@ -279,8 +299,10 @@ export function ChildProfilesCard({ onSaved }: ChildProfilesCardProps) {
         open={editing !== null}
         title={editing === 'new' ? 'Thêm hồ sơ trẻ em' : `Chỉnh sửa hồ sơ ${editing?.nickname ?? ''}`}
         footer={null}
+        centered
         destroyOnHidden
         width={600}
+        styles={{ body: { maxHeight: '72vh', overflowY: 'auto', paddingRight: 4 } }}
         onCancel={() => {
           if (!saveMutation.isPending) setEditing(null)
         }}
@@ -335,7 +357,20 @@ function ChildProfileForm({
   const selectedAvatar = useWatch({ control, name: 'avatarKey' })
   const selectedCategoryIds = useWatch({ control, name: 'favoriteCategoryIds' })
   const preferredListingType = useWatch({ control, name: 'preferredListingType' })
+  const watchedYear = useWatch({ control, name: 'birthYear' })
+  const watchedMonth = useWatch({ control, name: 'birthMonth' })
   const yearOptions = getBirthYearOptions()
+
+  const previewAgeText = (() => {
+    const nowDate = new Date()
+    const months = (nowDate.getFullYear() - watchedYear) * 12 + (nowDate.getMonth() + 1 - watchedMonth)
+    if (months < 0) return null
+    const years = Math.floor(months / 12)
+    const label = years === 0 ? (months === 0 ? 'Dưới 1 tháng' : `${months} tháng`) : `${years} tuổi`
+    return years < 3
+      ? `Tuổi hiện tại: ${label} · Gợi ý ưu tiên đồ chơi chi tiết lớn (bé dưới 3 tuổi)`
+      : `Tuổi hiện tại: ${label}`
+  })()
 
   const toggleCategory = (categoryId: string) => {
     const exists = selectedCategoryIds.includes(categoryId)
@@ -453,6 +488,11 @@ function ChildProfileForm({
           </select>
         </label>
       </div>
+      {previewAgeText && (
+        <p className="-mt-2 text-xs font-medium text-tf-primary" aria-live="polite">
+          {previewAgeText}
+        </p>
+      )}
 
       <div>
         <div className="mb-1.5 flex items-center justify-between">

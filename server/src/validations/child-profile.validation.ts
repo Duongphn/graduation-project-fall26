@@ -28,7 +28,7 @@ const favoriteCategoryIdsSchema = z
 const maxBudgetSchema = z
   .number()
   .int('Ngân sách tối đa phải là số nguyên (VND).')
-  .min(0, 'Ngân sách tối đa không được âm.')
+  .min(1_000, 'Ngân sách tối đa cần từ 1.000 đ trở lên (hoặc để trống nếu không giới hạn).')
   .max(MAX_CHILD_BUDGET_VND, 'Ngân sách tối đa không vượt quá 50.000.000 đ.');
 
 const notesSchema = z
