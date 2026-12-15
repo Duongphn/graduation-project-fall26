@@ -165,6 +165,16 @@ describe('computeFinancialBreakdown', () => {
       expect(ownerRes.items.netEarnings).toBe(270000);
     });
 
+    // Test prod 11/12: đơn Chờ duyệt đang chờ chủ đồ, không phải chờ người thuê thanh toán
+    it('tells the owner a Pending request waits for their answer, an Approved one for the payment', () => {
+      const pending = computeFinancialBreakdown({ ...baseOrder, status: 'PENDING' }, 'owner');
+      expect(pending.summary.description).toBe(
+        'Yêu cầu đang chờ bạn duyệt. Người thuê chỉ thanh toán sau khi bạn chấp nhận.',
+      );
+      const accepted = computeFinancialBreakdown({ ...baseOrder, status: 'ACCEPTED' }, 'owner');
+      expect(accepted.summary.description).toBe('Đang chờ người thuê thực hiện thanh toán.');
+    });
+
     it('handles PAID and IN_USE when funds are held in escrow', () => {
       const inUseOrder: IRentalOrder = {
         ...baseOrder,
