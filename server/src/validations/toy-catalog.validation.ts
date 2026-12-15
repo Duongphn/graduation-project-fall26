@@ -1,7 +1,6 @@
 import type { Request } from 'express';
 import mongoose from 'mongoose';
 import { AppError } from '../utils/app-error.js';
-import { parseDateOnly } from '../services/rental-time.js';
 import type { ToySearchQuery } from '../interfaces/toy-catalog.ports.js';
 import type {
   CatalogListingType,
@@ -11,8 +10,6 @@ import type {
 
 const ALLOWED_SORTS = ['relevance', 'newest', 'price_asc', 'price_desc', 'distance', 'rating'] as const;
 type AllowedSort = (typeof ALLOWED_SORTS)[number];
-
-const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 export function validateToyId(raw: unknown): string {
   if (typeof raw !== 'string' || !mongoose.Types.ObjectId.isValid(raw)) {
@@ -274,60 +271,6 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
     limit,
     sort,
   };
-}
-
-export function validateAvailabilityQuery(raw: unknown): { from: Date; toInclusive: Date } {
-  if (!raw || typeof raw !== 'object') {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Tham số truy vấn không hợp lệ.');
-  }
-
-  const query = raw as Record<string, unknown>;
-
-  if (typeof query.from !== 'string' || !DATE_ONLY_REGEX.test(query.from)) {
-    throw new AppError(
-      400,
-      'VALIDATION_ERROR',
-      'Tham số "from" là bắt buộc và phải có định dạng YYYY-MM-DD.',
-    );
-  }
-
-  if (typeof query.to !== 'string' || !DATE_ONLY_REGEX.test(query.to)) {
-    throw new AppError(
-      400,
-      'VALIDATION_ERROR',
-      'Tham số "to" là bắt buộc và phải có định dạng YYYY-MM-DD.',
-    );
-  }
-
-  // parseDateOnly rejects impossible calendar dates (e.g. 2027-02-30) instead of letting
-  // Date.UTC roll them over into the next month.
-  const fromDate = parseDateOnly(query.from);
-  const toDate = parseDateOnly(query.to);
-  if (!fromDate || !toDate) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Ngày không hợp lệ.');
-  }
-  const toInclusive = new Date(toDate.getTime() + 86_400_000 - 1);
-
-  const now = new Date();
-  const todayUtc = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0, 0),
-  );
-
-  if (fromDate < todayUtc) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Ngày bắt đầu ("from") phải từ hôm nay trở đi.');
-  }
-
-  if (toInclusive < fromDate) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Ngày kết thúc ("to") không được trước ngày bắt đầu ("from").');
-  }
-
-  const diffMs = toInclusive.getTime() - fromDate.getTime();
-  const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-  if (diffDays > 180) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Khoảng thời gian kiểm tra lịch trống tối đa 180 ngày.');
-  }
-
-  return { from: fromDate, toInclusive };
 }
 
 // ---- GET /toys/showcase (danh sách trang chủ) ----
