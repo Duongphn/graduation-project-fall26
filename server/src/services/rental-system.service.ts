@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import { type RentalOrderStatus, SYSTEM_ACTOR_ID } from '../constants/rental-order-status.js';
 import { type RentalOrderDoc } from '../models/rental-order.model.js';
-import { nextOverdueReminder, rentalEnd, returnReminderDue } from './rental-time.js';
+import { endOfStartDay, nextOverdueReminder, rentalEnd, returnReminderDue } from './rental-time.js';
 import { AppError } from '../utils/app-error.js';
 import { RentalOrderCore } from './rental-order-core.js';
 import { withOrderPolicy } from './rental-policy.js';
@@ -134,6 +134,13 @@ export class RentalSystemService extends RentalOrderCore {
     const now = this.clock.now();
     // Số giờ trong thông báo lấy theo cấu hình hệ thống (Admin đổi được), không ghi cứng 24 h / 12 h
     const current = await this.settings.getRentalSettings();
+    // Hạn bị cắt ở 00:00 sau ngày bắt đầu (UC08, UC09) thì không ghi "trong vòng N giờ" (test prod 11/12)
+    const before = await this.rentalOrderModel.findById(orderId).select('timer period').lean();
+    const cutAtStartDay =
+      before?.timer?.dueAt != null &&
+      before.timer.dueAt.getTime() === endOfStartDay(before.period.startDate).getTime();
+    // Chưa thanh toán nên không có tiền nào bị trừ
+    const noCharge = ' Bạn không bị trừ tiền trong ví.';
 
     try {
       const updated = await this.transition({
@@ -151,30 +158,36 @@ export class RentalSystemService extends RentalOrderCore {
       const s = withOrderPolicy(current, updated.policy);
 
       if (kind === 'OWNER_RESPONSE') {
+        const within = cutAtStartDay ? 'trước khi hết ngày bắt đầu thuê' : `trong vòng ${s.ownerResponseHours} giờ`;
         await this.notifyParty(
           updated,
           'renter',
           'Yêu cầu thuê đã hết hạn',
-          `Chủ đồ chơi đã không phản hồi yêu cầu thuê trong vòng ${s.ownerResponseHours} giờ. Yêu cầu đã hết hạn.`,
+          `Chủ đồ chơi đã không phản hồi yêu cầu thuê ${within}. Yêu cầu đã hết hạn.${noCharge}`,
         );
         await this.notifyParty(
           updated,
           'owner',
           'Yêu cầu thuê đã hết hạn',
-          `Thời hạn ${s.ownerResponseHours} giờ phản hồi đã hết. Yêu cầu thuê đã hết hạn.`,
+          cutAtStartDay
+            ? 'Đã hết ngày bắt đầu thuê mà bạn chưa phản hồi. Yêu cầu thuê đã hết hạn.'
+            : `Thời hạn ${s.ownerResponseHours} giờ phản hồi đã hết. Yêu cầu thuê đã hết hạn.`,
         );
       } else {
+        const within = cutAtStartDay ? 'trước khi hết ngày bắt đầu thuê' : `trong vòng ${s.paymentHours} giờ`;
         await this.notifyParty(
           updated,
           'renter',
           'Đơn thuê đã hết hạn thanh toán',
-          `Thời hạn ${s.paymentHours} giờ thanh toán đã hết. Đơn thuê đã hết hạn.`,
+          (cutAtStartDay
+            ? 'Đã hết ngày bắt đầu thuê mà đơn chưa được thanh toán. Đơn thuê đã hết hạn.'
+            : `Thời hạn ${s.paymentHours} giờ thanh toán đã hết. Đơn thuê đã hết hạn.`) + noCharge,
         );
         await this.notifyParty(
           updated,
           'owner',
           'Đơn thuê đã hết hạn thanh toán',
-          `Người thuê đã không thanh toán đơn thuê trong vòng ${s.paymentHours} giờ. Đơn thuê đã hết hạn.`,
+          `Người thuê đã không thanh toán đơn thuê ${within}. Đơn thuê đã hết hạn.`,
         );
       }
     } catch (err) {
