@@ -6,6 +6,7 @@ export interface ToySearchQuery {
   ageMin?: number;
   ageMax?: number;
   categoryId?: string;
+  categoryIds?: string[];
   minPrice?: number;
   maxPrice?: number;
   province?: string;

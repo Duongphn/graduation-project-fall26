@@ -57,7 +57,7 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
     type = query.type;
   }
 
-  // Category
+  // Category (single or multi-category OR for child profile lookup)
   let categoryId: string | undefined;
   if (query.categoryId !== undefined && query.categoryId !== null && query.categoryId !== '') {
     if (
@@ -71,6 +71,40 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
       );
     }
     categoryId = query.categoryId;
+  }
+
+  let categoryIds: string[] | undefined;
+  if (query.categoryIds !== undefined && query.categoryIds !== null && query.categoryIds !== '') {
+    if (typeof query.categoryIds !== 'string') {
+      throw new AppError(
+        400,
+        'VALIDATION_ERROR',
+        'Danh sách danh mục (categoryIds) phải là chuỗi các ObjectId cách nhau bởi dấu phẩy.',
+      );
+    }
+    const parsed = Array.from(
+      new Set(
+        query.categoryIds
+          .split(',')
+          .map((item) => item.trim())
+          .filter((item) => item.length > 0),
+      ),
+    );
+    if (parsed.length > 5) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Chỉ hỗ trợ lọc tối đa 5 danh mục cùng lúc.');
+    }
+    for (const id of parsed) {
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        throw new AppError(
+          400,
+          'VALIDATION_ERROR',
+          'Mỗi mã danh mục trong categoryIds phải là ObjectId hợp lệ gồm 24 ký tự hex.',
+        );
+      }
+    }
+    if (parsed.length > 0) {
+      categoryIds = parsed;
+    }
   }
 
   // Age range
@@ -227,6 +261,7 @@ export function validateToySearchQuery(raw: unknown): ToySearchQuery {
     ...(q !== undefined && { q }),
     ...(type !== undefined && { type }),
     ...(categoryId !== undefined && { categoryId }),
+    ...(categoryIds !== undefined && { categoryIds }),
     ...(ageMin !== undefined && { ageMin }),
     ...(ageMax !== undefined && { ageMax }),
     ...(minPrice !== undefined && { minPrice }),
