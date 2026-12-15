@@ -7,7 +7,6 @@ import { createApp } from '../src/app.js';
 import { createToyCatalogRouter } from '../src/routes/toy-catalog.routes.js';
 import { ToyCatalogService } from '../src/services/toy-catalog.service.js';
 import type {
-  OccupiedRentalPeriod,
   ToyCardDto,
   ToyCatalogReadPort,
   ToyDetailDto,
@@ -19,15 +18,6 @@ import type {
   ToyCatalogRepository,
 } from '../src/types/toy-catalog.types.js';
 import { errorHandler } from '../src/middlewares/error-handler.js';
-
-// Availability dates are relative to the real today (UTC): validateAvailabilityQuery refuses a
-// "from" date before today, so fixed dates fail once they are in the past.
-const utcDay = (offset: number) => {
-  const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offset))
-    .toISOString()
-    .slice(0, 10);
-};
 
 describe('UC05 Toy Catalog API', () => {
   let app: express.Express;
@@ -80,9 +70,7 @@ describe('UC05 Toy Catalog API', () => {
         }
         return null;
       },
-      findAvailability: async (): Promise<OccupiedRentalPeriod[]> => [
-        { startDate: '2026-10-20', endDate: '2026-10-25' },
-      ],
+      hasActiveRental: async () => false,
     };
 
     service = new ToyCatalogService(mockPort, createFakeRepository([]), noopCatalogPorts);
@@ -207,77 +195,41 @@ describe('UC05 Toy Catalog API', () => {
     it('DEF-ST-87: a sold toy has no rental calendar (404)', async () => {
       mockPort.findActiveDetail = async () => ({ ...sampleDetail, sold: true });
 
-      const res = await request(app).get(
-        `/api/v1/toys/${sampleDetail.id}/availability?from=${utcDay(0)}&to=${utcDay(5)}`,
-      );
+      const res = await request(app).get(`/api/v1/toys/${sampleDetail.id}/availability`);
 
       expect(res.status).toBe(404);
       expect(res.body.error.code).toBe('NOT_FOUND');
     });
   });
 
-  describe('GET /api/v1/toys/:toyId/availability (calendar)', () => {
-    const validFrom = utcDay(0);
-    const validTo = utcDay(29);
+  describe('GET /api/v1/toys/:toyId/availability', () => {
+    it('trả { available: true } khi món không có đơn hoạt động', async () => {
+      const res = await request(app).get(`/api/v1/toys/${sampleDetail.id}/availability`);
 
-    it('returns 200 with occupied periods', async () => {
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ available: true });
+    });
+
+    it('trả { available: false } khi món đang có đơn hoạt động', async () => {
+      mockPort.hasActiveRental = async () => true;
+
+      const res = await request(app).get(`/api/v1/toys/${sampleDetail.id}/availability`);
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ available: false });
+    });
+
+    it('bỏ qua tham số from/to cũ', async () => {
       const res = await request(app).get(
-        `/api/v1/toys/${sampleDetail.id}/availability?from=${validFrom}&to=${validTo}`,
+        `/api/v1/toys/${sampleDetail.id}/availability?from=2030-01-01&to=bad`,
       );
 
       expect(res.status).toBe(200);
-      expect(res.body.periods).toEqual([{ startDate: '2026-10-20', endDate: '2026-10-25' }]);
+      expect(res.body).toEqual({ available: true });
     });
 
-    it('returns 400 when from or to is missing', async () => {
-      const res1 = await request(app).get(
-        `/api/v1/toys/${sampleDetail.id}/availability?from=${validFrom}`,
-      );
-      expect(res1.status).toBe(400);
-
-      const res2 = await request(app).get(
-        `/api/v1/toys/${sampleDetail.id}/availability?to=${validTo}`,
-      );
-      expect(res2.status).toBe(400);
-    });
-
-    it('returns 400 when from > to', async () => {
-      const res = await request(app).get(
-        `/api/v1/toys/${sampleDetail.id}/availability?from=${utcDay(29)}&to=${utcDay(0)}`,
-      );
-
-      expect(res.status).toBe(400);
-      expect(res.body.error.code).toBe('VALIDATION_ERROR');
-    });
-
-    it('returns 400 when window exceeds 180 days', async () => {
-      const res = await request(app).get(
-        `/api/v1/toys/${sampleDetail.id}/availability?from=${utcDay(0)}&to=${utcDay(181)}`,
-      );
-
-      expect(res.status).toBe(400);
-      expect(res.body.error.code).toBe('VALIDATION_ERROR');
-    });
-
-    // G-09 / UT-TC-09: impossible calendar dates must not roll over into the next month
-    it('returns 400 when from or to is not a real calendar date', async () => {
-      const year = new Date().getUTCFullYear() + 1;
-      for (const query of [
-        `from=${year}-02-30&to=${year}-03-02`,
-        `from=${year}-04-31&to=${year}-05-02`,
-        `from=${year}-03-01&to=${year}-02-30`,
-        `from=${year}-13-01&to=${year}-12-31`,
-      ]) {
-        const res = await request(app).get(`/api/v1/toys/${sampleDetail.id}/availability?${query}`);
-        expect(res.status, query).toBe(400);
-        expect(res.body.error.code).toBe('VALIDATION_ERROR');
-      }
-    });
-
-    it('returns 404 when toy does not exist', async () => {
-      const res = await request(app).get(
-        `/api/v1/toys/64b000000000000000000000/availability?from=${validFrom}&to=${validTo}`,
-      );
+    it('trả 404 khi món không tồn tại', async () => {
+      const res = await request(app).get('/api/v1/toys/64b000000000000000000000/availability');
 
       expect(res.status).toBe(404);
       expect(res.body.error.code).toBe('NOT_FOUND');
@@ -315,7 +267,7 @@ const fakeReadPort: ToyCatalogReadPort = {
           sold: false,
         }
       : null,
-  findAvailability: async () => [],
+  hasActiveRental: async () => false,
 };
 
 const CATEGORY_A = new mongoose.Types.ObjectId().toString();
@@ -577,13 +529,11 @@ describe('API router mount order', () => {
     const app = createAppWithFullRouter();
 
     const detail = await request(app).get(`/api/v1/toys/${SAMPLE_TOY_ID}`);
-    const availability = await request(app)
-      .get(`/api/v1/toys/${SAMPLE_TOY_ID}/availability`)
-      .query({ from: utcDay(0), to: utcDay(29) });
+    const availability = await request(app).get(`/api/v1/toys/${SAMPLE_TOY_ID}/availability`);
 
     expect(detail.status).toBe(200);
     expect(detail.body.id).toBe(SAMPLE_TOY_ID);
     expect(availability.status).toBe(200);
-    expect(availability.body).toEqual({ periods: [] });
+    expect(availability.body).toEqual({ available: true });
   });
 });

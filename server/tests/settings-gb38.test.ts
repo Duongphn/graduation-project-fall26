@@ -65,8 +65,9 @@ describe('Rental orders keep the settings they were created with (GB-38)', () =>
   let renterAuth: Record<string, string>;
   let toyId: string;
 
-  const create = (startDate: string, endDate: string) =>
-    request(app).post('/api/v1/rentals').set(renterAuth).send({ toyId, startDate, endDate });
+  let ownerId: string;
+  const create = (days: number, onToy: string = toyId) =>
+    request(app).post('/api/v1/rentals').set(renterAuth).send({ toyId: onToy, days });
   const accept = (orderId: string) =>
     request(app).post(`/api/v1/rentals/${orderId}/accept`).set(ownerAuth);
 
@@ -75,6 +76,7 @@ describe('Rental orders keep the settings they were created with (GB-38)', () =>
     clock = new FakeClock('2026-11-01T03:00:00Z');
     app = buildRentalApp(clock).app;
     const owner = await createUser();
+    ownerId = owner.id;
     ownerAuth = authHeader(owner.id);
     const renter = await createUser();
     renterId = renter.id;
@@ -84,12 +86,13 @@ describe('Rental orders keep the settings they were created with (GB-38)', () =>
 
   it('copies the time limits and the late fee multiplier onto a new order', async () => {
     await setSettings({ 'rental.paymentHours': '6', 'rental.lateFeeMultiplier': '1.5' });
-    const res = await create('2026-11-05', '2026-11-07');
+    const res = await create(3);
     expect(res.status).toBe(201);
     const order = await RentalOrder.findById(res.body.data.id).lean();
     expect(order?.policy).toEqual({
       ownerResponseHours: 24,
       paymentHours: 6,
+      shipHours: 48,
       receiptAutoConfirmHours: 48,
       settlementHours: 48,
       returnReminderHours: 24,
@@ -102,7 +105,7 @@ describe('Rental orders keep the settings they were created with (GB-38)', () =>
   // R5.0 II.1: staging shortens the time limits to minutes to run the scheduled jobs.
   it('takes fractional hours: 0.1 hour to answer is 6 minutes, 0.04 hour to pay is 2 min 24 s', async () => {
     await setSettings({ 'rental.ownerResponseHours': '0.1', 'rental.paymentHours': '0.04' });
-    const res = await create('2026-11-05', '2026-11-07');
+    const res = await create(3);
     expect(res.status).toBe(201);
     const order = await RentalOrder.findById(res.body.data.id).lean();
     expect(order?.policy).toMatchObject({ ownerResponseHours: 0.1, paymentHours: 0.04 });
@@ -111,7 +114,7 @@ describe('Rental orders keep the settings they were created with (GB-38)', () =>
   });
 
   it('an older order keeps its fee, deadlines and late fee; a new one takes the new values', async () => {
-    const older = (await create('2026-11-05', '2026-11-07')).body.data;
+    const older = (await create(3)).body.data;
     expect(older.pricing).toMatchObject({ platformFeeRate: 0.1, platformFee: 15_000 });
 
     // The Admin changes the settings after the first request
@@ -127,9 +130,9 @@ describe('Rental orders keep the settings they were created with (GB-38)', () =>
     const quote = await request(app)
       .post('/api/v1/rentals/quote')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-10', endDate: '2026-11-12' });
+      .send({ toyId, days: 3 });
     expect(quote.body.data.pricing).toMatchObject({ platformFeeRate: 0.2, platformFee: 30_000 });
-    const newer = (await create('2026-11-10', '2026-11-12')).body.data;
+    const newer = (await create(3, (await createRentToy(ownerId)).id)).body.data;
     expect(newer.pricing).toMatchObject({ platformFeeRate: 0.2, platformFee: 30_000 });
     expect((await accept(newer.id)).body.data.timer.dueAt).toBe(
       new Date(Date.parse('2026-11-01T03:00:00Z') + 6 * HOUR).toISOString(),
@@ -152,18 +155,18 @@ describe('Rental orders keep the settings they were created with (GB-38)', () =>
       .post(`/api/v1/rentals/${older.id}/receive`)
       .set(renterAuth)
       .attach('photos', JPEG, 'receive.jpg');
-    // 2 days late: 2 × 50,000 × 1 (not × 2)
-    clock.set('2026-11-09T03:00:00Z');
+    // Nhận 2026-11-01 -> hạn trả hết 2026-11-03 (17:00Z); 2 days late: 2 × 50,000 × 1 (not × 2)
+    clock.set('2026-11-05T03:00:00Z');
     const returned = await request(app)
       .post(`/api/v1/rentals/${older.id}/return`)
       .set(renterAuth)
       .attach('photos', JPEG, 'return.jpg');
     expect(returned.body.data.returnInfo).toMatchObject({ lateDays: 2, lateFee: 100_000 });
-    expect(returned.body.data.timer.dueAt).toBe('2026-11-11T03:00:00.000Z');
+    expect(returned.body.data.timer.dueAt).toBe('2026-11-07T03:00:00.000Z');
   });
 
   it('an order created before UC30 (no copy) follows the latest settings, as before', async () => {
-    const order = (await create('2026-11-05', '2026-11-07')).body.data;
+    const order = (await create(3)).body.data;
     await RentalOrder.updateOne({ _id: order.id }, { $unset: { policy: 1 } });
     await setSettings({ 'rental.paymentHours': '6' });
     expect((await accept(order.id)).body.data.timer.dueAt).toBe('2026-11-01T09:00:00.000Z');
@@ -171,13 +174,15 @@ describe('Rental orders keep the settings they were created with (GB-38)', () =>
 
   it('blocks a new request by the trust threshold and deposit limit saved by the Admin', async () => {
     const lowRenter = authHeader((await createUser({ trust: { score: 60 } })).id);
-    const body = { toyId, startDate: '2026-11-05', endDate: '2026-11-07' };
+    const toyB = (await createRentToy(ownerId)).id;
+    const toyC = (await createRentToy(ownerId)).id;
+    const body = { toyId, days: 3 };
     expect((await request(app).post('/api/v1/rentals').set(lowRenter).send(body)).status).toBe(201);
     await setSettings({ 'rental.minTrustScore': '70', 'rental.trustDepositLimit': '150000' });
     const blocked = await request(app)
       .post('/api/v1/rentals')
       .set(lowRenter)
-      .send({ ...body, startDate: '2026-11-10', endDate: '2026-11-12' });
+      .send({ ...body, toyId: toyB });
     expect(blocked.status).toBe(403);
     expect(blocked.body.error.code).toBe('RENTER_RESTRICTED');
     // Deposit 200,000 ≤ a limit of 200,000: not blocked
@@ -187,7 +192,7 @@ describe('Rental orders keep the settings they were created with (GB-38)', () =>
         await request(app)
           .post('/api/v1/rentals')
           .set(lowRenter)
-          .send({ ...body, startDate: '2026-11-10', endDate: '2026-11-12' })
+          .send({ ...body, toyId: toyC })
       ).status,
     ).toBe(201);
   });
