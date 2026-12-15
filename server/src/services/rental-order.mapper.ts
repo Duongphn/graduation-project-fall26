@@ -23,10 +23,15 @@ export function toRentalOrderDto(doc: RentalOrderDoc | IRentalOrder): RentalOrde
     toyId: doc.toyId.toString(),
     renterId: doc.renterId.toString(),
     ownerId: doc.ownerId.toString(),
-    period: {
-      startDate: formatDateOnly(doc.period.startDate),
-      endDate: formatDateOnly(doc.period.endDate),
-    },
+    ...(doc.period?.startDate && doc.period.endDate
+      ? {
+          period: {
+            startDate: formatDateOnly(doc.period.startDate),
+            endDate: formatDateOnly(doc.period.endDate),
+          },
+        }
+      : {}),
+    ...(doc.shipDueAt ? { shipDueAt: doc.shipDueAt } : {}),
     pricing: doc.pricing,
     status: doc.status,
     timer: doc.timer?.kind && doc.timer.dueAt ? { kind: doc.timer.kind, dueAt: doc.timer.dueAt } : undefined,
@@ -124,10 +129,14 @@ export function toRentalOrderItemDto(
     code: doc.code,
     role,
     status: doc.status,
-    period: {
-      startDate: formatDateOnly(doc.period.startDate),
-      endDate: formatDateOnly(doc.period.endDate),
-    },
+    ...(doc.period?.startDate && doc.period.endDate
+      ? {
+          period: {
+            startDate: formatDateOnly(doc.period.startDate),
+            endDate: formatDateOnly(doc.period.endDate),
+          },
+        }
+      : {}),
     pricing,
     toy: enriched.toy ?? undefined,
     counterpart: enriched.counterpart ?? undefined,

@@ -10,17 +10,17 @@ import { type RentalOrderDoc } from '../models/rental-order.model.js';
 import { type IToy } from '../models/toy.model.js';
 import { withTransaction } from '../repositories/transaction.js';
 import {
-  assertBookablePeriod,
-  formatDateOnly,
-  inclusiveDays,
+  assertRentalDays,
   ownerResponseDue,
-  parseDateOnly,
   paymentDue,
   receiptDue,
+  requireRentalPeriod,
+  resolveRentalPeriod,
   returnReminderDue,
   settlementDue,
-  suggestFreeRange,
-  vnToday,
+  formatVnDate,
+  formatVnDateTime,
+  shipDue,
 } from './rental-time.js';
 import {
   toRentalOrderDetailDto,
@@ -56,7 +56,7 @@ import {
 import { type RequestActor } from '../types/request-actor.js';
 import {
   type RentalListQuery,
-  type RentalPeriodInput,
+  type RentalDaysInput,
   type SettleRentalInput,
   validateDisputeResponseInput,
   validateHandoverCheckInput,
@@ -80,8 +80,7 @@ export type { RentalOrderServiceDeps, TransitionParams } from './rental-order-co
 interface RentEligibility {
   toy: HydratedDocument<IToy>;
   settings: RentalSettings;
-  startDate: Date;
-  endDate: Date;
+  days: number;
   now: Date;
 }
 
@@ -160,7 +159,7 @@ export class RentalOrderService extends RentalOrderCore {
    */
   private async assertCanRent(
     actor: RequestActor,
-    input: RentalPeriodInput,
+    input: RentalDaysInput,
   ): Promise<RentEligibility> {
     const toyIdValid = mongoose.Types.ObjectId.isValid(input.toyId);
     const [user, toy, settings] = await Promise.all([
@@ -198,82 +197,37 @@ export class RentalOrderService extends RentalOrderCore {
       );
     }
 
-    const startDate = parseDateOnly(input.startDate);
-    const endDate = parseDateOnly(input.endDate);
-    if (!startDate || !endDate) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'Ngày không đúng định dạng YYYY-MM-DD.');
-    }
+    assertRentalDays(input.days, settings);
 
-    const now = this.clock.now();
-    assertBookablePeriod({ startDate, endDate }, now, settings);
-
-    return { toy, settings, startDate, endDate, now };
+    return { toy, settings, days: input.days, now: this.clock.now() };
   }
 
-  public async quote(actor: RequestActor, input: RentalPeriodInput): Promise<RentalQuoteDto> {
-    const { toy, settings, startDate, endDate } = await this.assertCanRent(actor, input);
+  public async quote(actor: RequestActor, input: RentalDaysInput): Promise<RentalQuoteDto> {
+    const { toy, settings, days } = await this.assertCanRent(actor, input);
 
-    const conflicts = await this.repository.findOccupied(toy._id.toString(), startDate, endDate);
-    const pricing = quotePricing(toy, { startDate, endDate }, settings);
+    const occupied = await this.repository.hasActiveOrder(toy._id.toString());
+    const pricing = quotePricing(toy, days, settings);
 
-    return {
-      available: conflicts.length === 0,
-      pricing,
-      conflicts: conflicts.map((c) => ({
-        startDate: formatDateOnly(c.startDate),
-        endDate: formatDateOnly(c.endDate),
-      })),
-    };
+    return { available: !occupied, pricing };
   }
 
-  public async create(actor: RequestActor, input: RentalPeriodInput): Promise<RentalOrderDto> {
-    const { toy, settings, startDate, endDate, now } = await this.assertCanRent(actor, input);
+  public async create(actor: RequestActor, input: RentalDaysInput): Promise<RentalOrderDto> {
+    const { toy, settings, days, now } = await this.assertCanRent(actor, input);
 
     const orderDoc = await withTransaction(async (session) => {
+      // Ghi vào món để hai yêu cầu cùng lúc xung đột ghi và được tuần tự hoá
       await this.toyModel.updateOne({ _id: toy._id }, { $inc: { bookingVersion: 1 } }, { session });
 
-      const occupied = await this.repository.findOccupied(
-        toy._id.toString(),
-        startDate,
-        endDate,
-        session,
-      );
-
-      if (occupied.length > 0) {
-        const windowStart = vnToday(now);
-        const windowEnd = new Date(
-          windowStart.getTime() + (settings.bookingWindowDays - 1) * 86_400_000,
-        );
-        const allOccupied = await this.repository.findOccupied(
-          toy._id.toString(),
-          windowStart,
-          windowEnd,
-          session,
-        );
-        const days = inclusiveDays({ startDate, endDate });
-        const suggestion = suggestFreeRange(allOccupied, days, windowStart, windowEnd, startDate);
-
+      if (await this.repository.hasActiveOrder(toy._id.toString(), session)) {
         throw new AppError(
           409,
-          'RENTAL_DATES_UNAVAILABLE',
-          'Khoảng thời gian đã có người đặt thuê.',
-          {
-            conflicts: occupied.map((c) => ({
-              startDate: formatDateOnly(c.startDate),
-              endDate: formatDateOnly(c.endDate),
-            })),
-            suggestion: suggestion
-              ? {
-                  startDate: formatDateOnly(suggestion.startDate),
-                  endDate: formatDateOnly(suggestion.endDate),
-                }
-              : null,
-          },
+          'TOY_CURRENTLY_RENTED',
+          'Đồ chơi đang được thuê, vui lòng quay lại sau.',
         );
       }
 
-      const pricing = quotePricing(toy, { startDate, endDate }, settings);
-      const dueAt = ownerResponseDue(now, startDate, settings);
+      const pricing = quotePricing(toy, days, settings);
+      const dueAt = ownerResponseDue(now, settings);
       const code = this.repository.generateCode(now);
 
       const [order] = await this.rentalOrderModel.create(
@@ -283,7 +237,6 @@ export class RentalOrderService extends RentalOrderCore {
             renterId: new Types.ObjectId(actor.userId),
             ownerId: toy.ownerId,
             toyId: toy._id,
-            period: { startDate, endDate },
             pricing,
             // GB-38: later steps use the time limits in force when the request was created
             policy: rentalPolicyOf(settings),
@@ -331,7 +284,7 @@ export class RentalOrderService extends RentalOrderCore {
     this.assertBeforeDeadline(order, 'OWNER_RESPONSE', now);
 
     const settings = withOrderPolicy(await this.settings.getRentalSettings(), order.policy);
-    const dueAt = paymentDue(now, order.period.startDate, settings);
+    const dueAt = paymentDue(now, settings, order.period?.startDate);
 
     const updated = await this.transition({
       orderId,
@@ -718,6 +671,7 @@ export class RentalOrderService extends RentalOrderCore {
     ]);
 
     const now = this.clock.now();
+    const payPolicy = withOrderPolicy(await this.settings.getRentalSettings(), loaded.policy);
     const discounted = voucherCode ? await this.voucherPricing(loaded, voucherCode, now) : undefined;
 
     const updated = await this.transition({
@@ -726,7 +680,11 @@ export class RentalOrderService extends RentalOrderCore {
       to: 'PAID',
       changedBy: actor.userId,
       filter: { 'timer.dueAt': { $gt: now } },
-      set: discounted ? { pricing: discounted } : undefined,
+      // Chỉ đơn mới (chưa có period) có hạn gửi hàng; đơn cũ giữ quy tắc huỷ theo ngày nhận
+      set: {
+        ...(loaded.period?.startDate ? {} : { shipDueAt: shipDue(now, payPolicy) }),
+        ...(discounted ? { pricing: discounted } : {}),
+      },
       note: discounted?.voucher
         ? `Áp voucher ${discounted.voucher.code}: giảm ${discounted.voucher.discountAmount.toLocaleString('vi-VN')}đ tiền thuê`
         : undefined,
@@ -754,7 +712,9 @@ export class RentalOrderService extends RentalOrderCore {
       updated,
       'owner',
       'Đơn thuê đã được thanh toán',
-      'Người thuê đã thanh toán tiền cọc và tiền thuê vào tài khoản ký quỹ.',
+      `Người thuê đã thanh toán tiền cọc và tiền thuê vào tài khoản ký quỹ.${
+        updated.shipDueAt ? ` Vui lòng gửi hàng trước ${formatVnDateTime(updated.shipDueAt)} giờ VN.` : ''
+      }`,
     );
 
     return toRentalOrderDto(updated);
@@ -906,6 +866,8 @@ export class RentalOrderService extends RentalOrderCore {
     const updated = await this.withUploadedPhotos(files, async (photos) => {
       const now = this.clock.now();
       const s = withOrderPolicy(await this.settings.getRentalSettings(), existing.policy);
+      // Đơn mới: kỳ thuê tính từ lúc nhận; đơn cũ đã có period thì giữ nguyên
+      const period = resolveRentalPeriod(existing.period, now, existing.pricing.days);
 
       return this.transition({
         orderId,
@@ -918,9 +880,10 @@ export class RentalOrderService extends RentalOrderCore {
           ...(check ? { 'handover.renterCheck': check } : {}),
           'handover.autoConfirmed': false,
           rentalStartedAt: now,
+          period,
           timer: {
             kind: 'RETURN_REMINDER',
-            dueAt: returnReminderDue(existing.period.endDate, now, s),
+            dueAt: returnReminderDue(period.endDate, now, s),
           },
         },
       });
@@ -930,7 +893,7 @@ export class RentalOrderService extends RentalOrderCore {
       updated,
       'owner',
       'Người thuê đã nhận được đồ chơi',
-      `Người thuê đã nhận được đồ chơi và tải lên ảnh xác nhận.${missingNotice(check, 'Người thuê báo')} Thời gian thuê bắt đầu.`,
+      `Người thuê đã nhận được đồ chơi và tải lên ảnh xác nhận.${missingNotice(check, 'Người thuê báo')} Thời gian thuê bắt đầu. Hạn trả: hết ngày ${formatVnDate(requireRentalPeriod(updated).endDate)}.`,
     );
 
     return toRentalOrderDto(updated);
@@ -951,7 +914,7 @@ export class RentalOrderService extends RentalOrderCore {
       const s = withOrderPolicy(await this.settings.getRentalSettings(), existing.policy);
       const { lateDays, lateFee } = computeLateFee(
         {
-          endDate: existing.period.endDate,
+          endDate: requireRentalPeriod(existing).endDate,
           dailyRate: existing.pricing.dailyRate,
           depositAmount: existing.pricing.depositAmount,
         },
