@@ -4,7 +4,7 @@ import { RentalOrder } from '../src/models/rental-order.model.js';
 import { Toy } from '../src/models/toy.model.js';
 import { User } from '../src/models/user.model.js';
 import { RentalOrderRepository } from '../src/repositories/rental-order.repository.js';
-import { formatDateOnly, parseDateOnly } from '../src/services/rental-time.js';
+import { parseDateOnly } from '../src/services/rental-time.js';
 import { resetDatabase, startReplSet, stopReplSet } from './helpers/replset.js';
 
 describe('RentalOrderRepository', () => {
@@ -23,12 +23,11 @@ describe('RentalOrderRepository', () => {
     await resetDatabase();
   });
 
-  it('returns only calendar-holding orders that overlap', async () => {
+  it('hasActiveOrder chỉ đúng khi món có đơn chưa kết thúc', async () => {
     const toyId = new mongoose.Types.ObjectId().toString();
     const otherToyId = new mongoose.Types.ObjectId().toString();
     const renterId = new mongoose.Types.ObjectId();
     const ownerId = new mongoose.Types.ObjectId();
-
     const pricing = {
       days: 3,
       dailyRate: 50_000,
@@ -38,50 +37,23 @@ describe('RentalOrderRepository', () => {
       platformFee: 15_000,
       totalPayable: 350_000,
     };
+    const base = { renterId, ownerId, pricing };
 
-    // seed orders for one toy: PENDING 11-05..11-07, REJECTED 11-08..11-09, DISPUTING 11-20..11-21, other toy PENDING 11-05..11-07
+    expect(await repo.hasActiveOrder(toyId)).toBe(false);
+
     await RentalOrder.create([
-      {
-        code: 'RO261101A1B2C3',
-        toyId: new mongoose.Types.ObjectId(toyId),
-        renterId,
-        ownerId,
-        period: { startDate: d('2026-11-05'), endDate: d('2026-11-07') },
-        pricing,
-        status: 'PENDING',
-      },
-      {
-        code: 'RO261101A1B2C4',
-        toyId: new mongoose.Types.ObjectId(toyId),
-        renterId,
-        ownerId,
-        period: { startDate: d('2026-11-08'), endDate: d('2026-11-09') },
-        pricing,
-        status: 'REJECTED',
-      },
-      {
-        code: 'RO261101A1B2C5',
-        toyId: new mongoose.Types.ObjectId(toyId),
-        renterId,
-        ownerId,
-        period: { startDate: d('2026-11-20'), endDate: d('2026-11-21') },
-        pricing,
-        status: 'DISPUTING',
-      },
-      {
-        code: 'RO261101A1B2C6',
-        toyId: new mongoose.Types.ObjectId(otherToyId),
-        renterId,
-        ownerId,
-        period: { startDate: d('2026-11-05'), endDate: d('2026-11-07') },
-        pricing,
-        status: 'PENDING',
-      },
+      { ...base, code: 'RO261101A1B2C4', toyId: new mongoose.Types.ObjectId(toyId), status: 'REJECTED' },
+      { ...base, code: 'RO261101A1B2C6', toyId: new mongoose.Types.ObjectId(otherToyId), status: 'PENDING' },
     ]);
+    expect(await repo.hasActiveOrder(toyId)).toBe(false);
 
-    const occupied = await repo.findOccupied(toyId, d('2026-11-01'), d('2026-11-30'));
-    expect(occupied.map((p) => formatDateOnly(p.startDate))).toEqual(['2026-11-05', '2026-11-20']);
-    expect(await repo.findOccupied(toyId, d('2026-11-08'), d('2026-11-19'))).toEqual([]);
+    await RentalOrder.create({
+      ...base,
+      code: 'RO261101A1B2C5',
+      toyId: new mongoose.Types.ObjectId(toyId),
+      status: 'DISPUTING',
+    });
+    expect(await repo.hasActiveOrder(toyId)).toBe(true);
   });
 
   it('lists by party role and status, newest first', async () => {

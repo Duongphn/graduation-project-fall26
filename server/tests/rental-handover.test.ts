@@ -56,11 +56,11 @@ describe('UC09: Rental Handover (Ship and Receive)', () => {
     const toy = await createRentToy(ownerId);
     toyId = toy._id.toString();
 
-    // 1. Create order: 2026-11-05 to 2026-11-07
+    // 1. Create order: 3 ngày (kỳ thuê tính từ lúc nhận đồ)
     const created = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     orderId = unwrap(created).id;
 
     // 2. Owner accepts
@@ -148,16 +148,56 @@ describe('UC09: Rental Handover (Ship and Receive)', () => {
     expect(data.handover?.receivedAt).toBe('2026-11-01T05:00:00.000Z');
     expect(data.handover?.autoConfirmed).toBe(false);
 
-    // endDate is 2026-11-07 -> rentalEnd is 2026-11-07T17:00:00Z -> returnReminder is 24h before -> 2026-11-06T17:00:00Z
+    // Nhận 2026-11-01 (giờ VN) -> thuê 3 ngày tới hết 2026-11-03 -> rentalEnd 2026-11-03T17:00:00Z -> nhắc trước 24h
+    expect(data.period).toEqual({ startDate: '2026-11-01', endDate: '2026-11-03' });
     expect(data.timer).toEqual({
       kind: 'RETURN_REMINDER',
-      dueAt: '2026-11-06T17:00:00.000Z',
+      dueAt: '2026-11-02T17:00:00.000Z',
     });
 
     const ownerNotif = notifier.sent.find(
       (n: any) => n.userId === ownerId && n.title.includes('nhận'),
     );
     expect(ownerNotif).toBeDefined();
+    expect(ownerNotif.body).toContain('Hạn trả: hết ngày 03/11/2026.');
+  });
+
+  it('người thuê xác nhận nhận đồ lúc 23:30 giờ VN: kỳ thuê bắt đầu ngày đó, hạn trả hết ngày thứ N', async () => {
+    await request(app)
+      .post(`/api/v1/rentals/${orderId}/ship`)
+      .set(ownerAuth)
+      .attach('photos', JPEG, 'photo1.jpg');
+    // 16:30 UTC = 23:30 giờ VN cùng ngày 2026-11-01
+    clock.set('2026-11-01T16:30:00Z');
+
+    const res = await request(app)
+      .post(`/api/v1/rentals/${orderId}/receive`)
+      .set(renterAuth)
+      .attach('photos', JPEG, 'receive1.jpg');
+
+    expect(res.status).toBe(200);
+    const data = unwrap(res);
+    expect(data.period).toEqual({ startDate: '2026-11-01', endDate: '2026-11-03' });
+    expect(data.timer.kind).toBe('RETURN_REMINDER');
+  });
+
+  it('đơn cũ đã có period thì nhận đồ không đổi period', async () => {
+    await RentalOrder.updateOne(
+      { _id: orderId },
+      { $set: { period: { startDate: new Date('2026-11-05'), endDate: new Date('2026-11-07') } } },
+    );
+    await request(app)
+      .post(`/api/v1/rentals/${orderId}/ship`)
+      .set(ownerAuth)
+      .attach('photos', JPEG, 'photo1.jpg');
+
+    const res = await request(app)
+      .post(`/api/v1/rentals/${orderId}/receive`)
+      .set(renterAuth)
+      .attach('photos', JPEG, 'receive1.jpg');
+
+    expect(res.status).toBe(200);
+    expect(unwrap(res).period).toEqual({ startDate: '2026-11-05', endDate: '2026-11-07' });
   });
 
   it('records "complete as described" or what is missing at ship, receipt and return (GB-41, GB-42)', async () => {

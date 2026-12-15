@@ -135,7 +135,7 @@ describe('UC16: Order History and Detail API End-to-End Tests', () => {
     const res = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     baseOrderId = unwrap(res).id;
   });
 
