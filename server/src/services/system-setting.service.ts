@@ -27,6 +27,7 @@ export const PUBLIC_RENTAL_POLICY_KEYS = [
   'ownerResponseHours',
   'paymentHours',
   'maxDays',
+  'shipHours',
   'receiptAutoConfirmHours',
   'renterComplaintHours',
   'settlementHours',
