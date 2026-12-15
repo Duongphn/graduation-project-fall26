@@ -4,11 +4,11 @@ import { apiPost } from '../../services/http'
 
 /** POST /rentals/quote, POST /rentals (UC06) — xem server/docs/api/rentals.md */
 
-export interface RentalPeriodInput {
+/** Người thuê chỉ chọn số ngày; kỳ thuê bắt đầu từ ngày nhận đồ */
+export interface RentalDaysInput {
   toyId: string
-  /** YYYY-MM-DD, ngày nhận và ngày trả đều tính (khoảng đóng) */
-  startDate: string
-  endDate: string
+  /** Số nguyên từ 2 tới rental.maxDays */
+  days: number
 }
 
 export interface DateRange {
@@ -43,33 +43,27 @@ export interface RentalPricing {
 export interface RentalQuote {
   available: boolean
   pricing: RentalPricing
-  conflicts: DateRange[]
 }
 
 export interface CreatedRentalOrder {
   id: string
   code: string
   status: string
-  period: DateRange
+  /** Chưa có tới lúc người thuê nhận đồ */
+  period?: DateRange
   pricing: RentalPricing
   /** Hạn chủ đồ phản hồi (timer OWNER_RESPONSE) */
   timer?: { kind: string; dueAt: string }
 }
 
-/** details của lỗi 409 RENTAL_DATES_UNAVAILABLE khi tạo đơn */
-export interface DatesUnavailableDetails {
-  conflicts: DateRange[]
-  suggestion: DateRange | null
-}
-
 export const rentalRequestApi = {
-  quote: (input: RentalPeriodInput) => apiPost<RentalQuote>('/rentals/quote', input),
-  create: (input: RentalPeriodInput) => apiPost<CreatedRentalOrder>('/rentals', input),
+  quote: (input: RentalDaysInput) => apiPost<RentalQuote>('/rentals/quote', input),
+  create: (input: RentalDaysInput) => apiPost<CreatedRentalOrder>('/rentals', input),
 }
 
-export const rentalQuoteQuery = (input: RentalPeriodInput) =>
+export const rentalQuoteQuery = (input: RentalDaysInput) =>
   queryOptions({
-    queryKey: ['rental-quote', input.toyId, input.startDate, input.endDate],
+    queryKey: ['rental-quote', input.toyId, input.days],
     queryFn: () => rentalRequestApi.quote(input),
     staleTime: 30_000,
     retry: false,
@@ -85,7 +79,7 @@ export const useCreateRental = (toyId: string, { onCreated, onFailed }: CreateRe
   useApiMutation({
     mutationFn: rentalRequestApi.create,
     successMessage: 'Đã gửi yêu cầu thuê. Chủ đồ sẽ phản hồi sớm.',
-    // Đơn mới giữ lịch ngay: tải lại lịch trống để khoảng vừa đặt hiện là đã có người thuê
+    // Đơn mới chiếm món đồ ngay: tải lại trạng thái để thẻ hiện "đang được thuê"
     invalidate: [['toy-availability', toyId], ['rental-quote', toyId]],
     invalidateOnConflict: true,
     onSuccess: onCreated,

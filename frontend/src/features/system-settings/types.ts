@@ -43,6 +43,8 @@ export interface PublicRentalPolicy {
   ownerResponseHours: number
   paymentHours: number
   maxDays: number
+  /** Hạn chủ đồ gửi hàng sau khi đơn được thanh toán */
+  shipHours: number
   receiptAutoConfirmHours: number
   renterComplaintHours: number
   settlementHours: number
