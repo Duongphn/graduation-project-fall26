@@ -29,10 +29,10 @@ export const toyDetailQuery = (toyId: string) =>
     retry: false,
   })
 
-export const toyAvailabilityQuery = (toyId: string, from: string, to: string) =>
+export const toyAvailabilityQuery = (toyId: string) =>
   queryOptions({
-    queryKey: ['toy-availability', toyId, from, to],
-    queryFn: () => fetchToyAvailability(toyId, from, to),
+    queryKey: ['toy-availability', toyId],
+    queryFn: () => fetchToyAvailability(toyId),
     staleTime: 60_000,
     retry: false,
   })

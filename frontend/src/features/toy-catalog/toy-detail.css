@@ -567,292 +567,22 @@
     color: var(--pl-muted);
   }
 
-  /* ---------- Lịch ---------- */
-  .rent-cal {
-    padding: 10px;
-    border-radius: 8px;
-    background: var(--pl-sunken);
-  }
-
-  .rent-cal__nav {
+  /* ---------- Số ngày thuê ---------- */
+  .rent-ticket__days {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 12px;
   }
 
-  .rent-cal__month {
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--pl-ink);
-  }
-
-  .rent-cal__month span {
-    font-size: 13px;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    color: var(--pl-muted);
-  }
-
-  .rent-cal__step {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 6px;
-    color: var(--pl-ink);
-    transition:
-      background-color 200ms var(--rt-ease),
-      color 200ms var(--rt-ease),
-      transform 200ms var(--rt-ease);
-  }
-
-  .rent-cal__step:active:not(:disabled) {
-    transform: scale(0.94);
-  }
-
-  .rent-cal__step:disabled {
-    cursor: not-allowed;
-    opacity: 0.3;
-  }
-
-  .rent-cal__step svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  .rent-cal__grid {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    row-gap: 4px;
-    margin-top: 6px;
-    transition: opacity 280ms var(--rt-ease);
-  }
-
-  .rent-cal__grid.is-loading {
-    opacity: 0.45;
-  }
-
-  .rent-cal__weekday {
-    padding-block: 6px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-align: center;
-    color: var(--pl-muted);
-  }
-
-  /* Ô chứa ngày: vẽ dải nền liền mạch cho khoảng đã chọn */
-  .rent-cal__cell {
-    min-width: 0;
-  }
-
-  .rent-cal__cell.is-in-range {
-    background: var(--pl-navy-soft);
-  }
-
-  .rent-cal__cell.is-span-start {
-    background: linear-gradient(to right, transparent 50%, var(--pl-navy-soft) 50%);
-  }
-
-  .rent-cal__cell.is-span-end {
-    background: linear-gradient(to left, transparent 50%, var(--pl-navy-soft) 50%);
-  }
-
-  .rent-cal__day {
-    display: grid;
-    place-items: center;
-    width: 100%;
-    height: 40px;
-    border-radius: 6px;
+  .rent-ticket__days-label {
     font-size: 14px;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    color: var(--pl-ink);
-    transition:
-      background-color 200ms var(--rt-ease),
-      color 200ms var(--rt-ease),
-      box-shadow 200ms var(--rt-ease),
-      transform 200ms var(--rt-ease);
-  }
-
-  .rent-cal__day.is-free {
-    background: var(--pl-paper);
-  }
-
-  .rent-cal__day:disabled {
-    cursor: default;
-  }
-
-  .rent-cal__day.is-past,
-  .rent-cal__day.is-outside {
-    color: var(--pl-muted);
-    opacity: 0.4;
-  }
-
-  /* Ngày đã có người thuê: sọc chéo + gạch ngang, không chỉ dựa vào màu */
-  .rent-cal__day.is-booked,
-  .rent-cal__swatch.is-booked {
-    background: repeating-linear-gradient(
-      -45deg,
-      transparent 0 4px,
-      color-mix(in srgb, var(--pl-rule-strong) 55%, transparent) 4px 5.5px
-    );
-    color: var(--pl-muted);
-    text-decoration: line-through;
-  }
-
-  .rent-cal__day.is-today {
-    box-shadow: inset 0 0 0 1.5px var(--pl-accent);
-  }
-
-  .rent-cal__day.is-in-range {
-    background: transparent;
-    color: var(--pl-navy);
     font-weight: 600;
-  }
-
-  .rent-cal__day.is-selected,
-  .rent-cal__swatch.is-selected {
-    background: var(--pl-navy);
-    color: var(--pl-on-navy);
-    font-weight: 600;
-  }
-
-  .rent-cal__day:focus-visible,
-  .rent-cal__step:focus-visible {
-    outline: 2px solid var(--pl-navy);
-    outline-offset: 2px;
-  }
-
-  .rent-cal__legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 14px;
-    margin-top: 10px;
-    padding-inline: 2px;
-    font-size: 12px;
-    color: var(--pl-muted);
-  }
-
-  .rent-cal__legend li {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .rent-cal__swatch {
-    width: 12px;
-    height: 12px;
-    border-radius: 3px;
-  }
-
-  .rent-cal__swatch.is-free {
-    border: 1px solid var(--pl-rule-strong);
-    background: var(--pl-paper);
-  }
-
-  .rent-cal__swatch.is-booked {
-    border: 1px solid var(--pl-rule-strong);
-  }
-
-  .rent-cal__error {
-    display: grid;
-    justify-items: start;
-    gap: 10px;
-    padding: 16px 4px;
-    font-size: 14px;
-    color: var(--color-tf-error);
-  }
-
-  /* ---------- Cuống vé: ngày nhận ── n ngày ── ngày trả ---------- */
-  .rent-ticket__dates {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: center;
-    gap: 8px;
-  }
-
-  .rent-ticket__date {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    min-width: 0;
-    padding: 10px 12px;
-    border: 1px solid var(--pl-rule);
-    border-radius: 8px;
-    transition:
-      border-color 220ms var(--rt-ease),
-      background-color 220ms var(--rt-ease);
-  }
-
-  .rent-ticket__date--end {
-    text-align: right;
-  }
-
-  .rent-ticket__date strong {
-    overflow: hidden;
-    font-size: 18px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font-variant-numeric: tabular-nums;
     color: var(--pl-ink);
   }
 
-  .rent-ticket__date strong.is-empty {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--pl-muted);
-  }
-
-  .rent-ticket__date small {
-    overflow: hidden;
-    font-size: 12px;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    color: var(--pl-muted);
-  }
-
-  .rent-ticket__date.is-set {
-    border-color: color-mix(in srgb, var(--pl-navy) 40%, transparent);
-    background: color-mix(in srgb, var(--pl-navy-soft) 45%, var(--pl-paper));
-  }
-
-  /* Nối hai ô ngày bằng nét đứt; có số ngày khi đã chọn đủ */
-  .rent-ticket__span {
-    position: relative;
-    display: grid;
-    place-items: center;
-    min-width: 28px;
-    height: 24px;
-    font-size: 12px;
-    font-weight: 600;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-    color: var(--pl-muted);
-  }
-
-  .rent-ticket__span::before {
-    content: '';
-    position: absolute;
-    inset: 50% 0 auto;
-    border-top: 1px dashed var(--pl-rule-strong);
-  }
-
-  .rent-ticket__span.is-set {
-    padding-inline: 8px;
-    border-radius: 999px;
-    background: var(--pl-navy-soft);
-    color: var(--pl-navy);
-  }
-
-  .rent-ticket__span.is-set::before {
-    display: none;
+  .rent-ticket__days .ant-input-number {
+    width: 120px;
   }
 
   /* ---------- Mã giảm giá (đang khoá) ---------- */
@@ -1154,19 +884,6 @@
   }
 
   @media (hover: hover) {
-    .rent-cal__step:hover:not(:disabled) {
-      background: var(--pl-paper);
-      color: var(--pl-navy);
-    }
-
-    .rent-cal__day.is-free:not(.is-selected, .is-in-range):hover {
-      transform: translateY(-2px);
-      box-shadow:
-        inset 0 0 0 1px var(--pl-navy),
-        0 3px 8px rgb(20 40 75 / 0.12);
-      color: var(--pl-navy);
-    }
-
     .rent-ticket__ghost-btn:hover:not(:disabled) {
       border-color: var(--pl-navy);
       background: var(--pl-navy-soft);
@@ -1191,33 +908,10 @@
     }
   }
 
-  /* Màn rất hẹp (≤ 359px): ô ngày gọn lại, mã giảm giá xuống dòng */
+  /* Màn rất hẹp (≤ 359px): thu gọn lề thẻ */
   @media (max-width: 359px) {
     .rent-ticket {
       --rt-pad: 14px;
-    }
-
-    .rent-cal {
-      padding: 6px;
-    }
-
-    .rent-cal__day {
-      height: 36px;
-      font-size: 13px;
-    }
-
-    .rent-ticket__dates {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    }
-
-    .rent-ticket__span {
-      grid-column: 1 / -1;
-      grid-row: 2;
-      justify-self: center;
-    }
-
-    .rent-ticket__span:not(.is-set) {
-      display: none;
     }
 
     .rent-ticket__ghost-btn {
@@ -1225,67 +919,9 @@
     }
   }
 
-  /* Tablet: thẻ nằm dưới nội dung, trải rộng — chia lịch và phần ngày/tiền thành hai cột */
   @media (min-width: 640px) {
     .rent-ticket {
       --rt-pad: 20px;
-    }
-
-    .rent-cal__day {
-      height: 42px;
-    }
-  }
-
-  @media (min-width: 768px) and (max-width: 1279px) {
-    .rent-ticket__body {
-      display: grid;
-      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-      grid-template-areas:
-        'head  head'
-        'cal   dates'
-        'cal   voucher';
-      align-items: start;
-      column-gap: 24px;
-    }
-
-    .rent-ticket__section-head {
-      grid-area: head;
-    }
-
-    .rent-cal {
-      grid-area: cal;
-    }
-
-    .rent-ticket__dates {
-      grid-area: dates;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 10px;
-    }
-
-    .rent-ticket__date--end {
-      text-align: left;
-    }
-
-    .rent-ticket__span {
-      justify-self: start;
-      margin-left: 12px;
-    }
-
-    .rent-ticket__span:not(.is-set) {
-      width: 1px;
-      min-width: 0;
-      height: 16px;
-    }
-
-    .rent-ticket__span:not(.is-set)::before {
-      inset: 0 auto 0 0;
-      border-top: 0;
-      border-left: 1px dashed var(--pl-rule-strong);
-    }
-
-    .rent-ticket__voucher {
-      grid-area: voucher;
-      align-self: end;
     }
   }
 

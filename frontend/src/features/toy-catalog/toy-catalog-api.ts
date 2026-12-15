@@ -78,12 +78,6 @@ export interface ToySearchResult {
   suggestions: SearchSuggestion[]
 }
 
-/** Khoảng ngày đã có đơn thuê (YYYY-MM-DD, tính cả hai đầu) */
-export interface OccupiedPeriod {
-  startDate: string
-  endDate: string
-}
-
 export async function searchToys(filters: CatalogFilters): Promise<ToySearchResult> {
   const { data } = await httpClient.get<ToySearchResult>('/toys', { params: filters })
   return data
@@ -94,9 +88,8 @@ export async function fetchToyDetail(toyId: string): Promise<ToyDetail> {
   return data
 }
 
-export async function fetchToyAvailability(toyId: string, from: string, to: string): Promise<OccupiedPeriod[]> {
-  const { data } = await httpClient.get<{ periods: OccupiedPeriod[] }>(`/toys/${toyId}/availability`, {
-    params: { from, to },
-  })
-  return data.periods
+/** Món đồ có đang rảnh để gửi yêu cầu thuê không (mỗi món chỉ có một đơn hoạt động) */
+export async function fetchToyAvailability(toyId: string): Promise<{ available: boolean }> {
+  const { data } = await httpClient.get<{ available: boolean }>(`/toys/${toyId}/availability`)
+  return data
 }
