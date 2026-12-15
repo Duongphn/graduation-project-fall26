@@ -19,7 +19,10 @@ export function RentalThumb({ src, className }: { src: string | undefined; class
 }
 
 /** Khối ngày nhận → ngày trả, dùng ở hàng danh sách và đầu trang chi tiết */
-export function RentalPeriod({ period }: { period: { startDate: string; endDate: string } }) {
+export function RentalPeriod({ period, days: orderDays }: { period?: { startDate: string; endDate: string }; days: number }) {
+  if (!period) {
+    return <span className="rental-period rental-period--pending">Bắt đầu khi nhận hàng · {orderDays} ngày</span>
+  }
   const days = rentalDays(period)
   return (
     <span className="rental-period">

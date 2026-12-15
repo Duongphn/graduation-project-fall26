@@ -89,9 +89,13 @@ export function RentalReturnPanel({ order, now }: { order: RentalOrderDetail; no
   const [missing, setMissing] = useState(false)
   const returning = useRentalReturn(order.id)
   const check = useHandoverCheck()
-  const due = describeReturnDue(order.period.endDate, now)
+  const endDate = order.period?.endDate
+  const due = describeReturnDue(endDate ?? '', now)
   const { lateDays, lateFee } = estimateLateFee(order, now)
   const { depositAmount, dailyRate } = order.pricing
+
+  // Kỳ thuê luôn có sau khi nhận đồ; chưa có thì chưa có gì để trả
+  if (!endDate) return null
 
   const confirm = () => {
     const files = photos.newFiles
@@ -124,7 +128,7 @@ export function RentalReturnPanel({ order, now }: { order: RentalOrderDetail; no
       ) : (
         <p className="rental-decision__due">
           <CalendarClock aria-hidden />
-          Hạn trả hết ngày {formatFullDate(order.period.endDate)} · <strong>{due.text}</strong>
+          Hạn trả hết ngày {formatFullDate(endDate)} · <strong>{due.text}</strong>
         </p>
       )}
 
