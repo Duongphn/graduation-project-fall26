@@ -4,6 +4,7 @@ import { ChevronRight, Home, Search, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AdvisorFloatingChat } from '../features/ai-chat/components/advisor-floating-chat'
+import { ChildProfileQuickBar } from '../features/child-profiles/components/child-profile-quick-bar'
 import { ActiveFilterChips } from '../features/toy-catalog/components/active-filter-chips'
 import { CatalogPagination } from '../features/toy-catalog/components/catalog-pagination'
 import { EmptySuggestions } from '../features/toy-catalog/components/empty-suggestions'
@@ -80,9 +81,13 @@ export function ToySearchPage() {
     limit: undefined,
   }).toString()
 
-  /** Mọi thay đổi bộ lọc đưa về trang 1 */
+  /** Mọi thay đổi bộ lọc đưa về trang 1; chọn 1 danh mục thủ công thì bỏ categoryIds đa danh mục */
   const updateFilters = (patch: Partial<CatalogFilters>) => {
-    setSearchParams(toCatalogSearch({ ...filters, ...patch, page: 1 }))
+    const normalizedPatch =
+      'categoryId' in patch && patch.categoryId !== undefined && !('categoryIds' in patch)
+        ? { ...patch, categoryIds: undefined }
+        : patch
+    setSearchParams(toCatalogSearch({ ...filters, ...normalizedPatch, page: 1 }))
   }
 
   const submitKeyword = (event: FormEvent<HTMLFormElement>) => {
@@ -200,8 +205,9 @@ export function ToySearchPage() {
           </form>
         </header>
 
-        {/* Hàng lọc nhanh: loại tin + độ tuổi, một chạm là áp dụng */}
+        {/* Hàng lọc nhanh: hồ sơ trẻ em + loại tin + độ tuổi, một chạm là áp dụng */}
         <div className="catalog-quick">
+          <ChildProfileQuickBar filters={filters} onChange={updateFilters} />
           <TypeSwitch filters={filters} />
           <AgeChips filters={filters} onChange={updateFilters} />
         </div>

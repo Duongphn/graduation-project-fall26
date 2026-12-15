@@ -66,7 +66,7 @@ export class ToyCatalogService {
         });
       }
 
-      if (query.categoryId) {
+      if (query.categoryId || (query.categoryIds && query.categoryIds.length > 0)) {
         suggestions.push({
           filter: 'category',
           action: 'remove',

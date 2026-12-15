@@ -168,11 +168,13 @@ function ProvinceField({
 function CategoryField({
   categories,
   value,
+  hasMultiCategory,
   onChange,
 }: {
   categories: Category[]
   value: string | undefined
-  onChange: (categoryId: string | undefined) => void
+  hasMultiCategory: boolean
+  onChange: (patch: { categoryId: string | undefined; categoryIds: undefined }) => void
 }) {
   const name = useId()
   const ordered = orderCategories(categories)
@@ -184,14 +186,26 @@ function CategoryField({
   const option = (id: string | undefined, label: string, depth = 0) => (
     <li key={id ?? 'all'}>
       <label className="filter-option" style={{ '--depth': depth } as CSSProperties}>
-        <input type="radio" name={name} checked={value === id} onChange={() => onChange(id)} />
+        <input
+          type="radio"
+          name={name}
+          checked={id === undefined ? value === undefined && !hasMultiCategory : value === id}
+          onChange={() => onChange({ categoryId: id, categoryIds: undefined })}
+        />
         <span>{label}</span>
       </label>
     </li>
   )
 
   return (
-    <PanelSection title="Danh mục">
+    <PanelSection
+      title="Danh mục"
+      hint={
+        hasMultiCategory
+          ? 'Đang lọc theo nhiều danh mục từ hồ sơ bé. Chọn "Tất cả danh mục" hoặc 1 danh mục bên dưới để thay đổi.'
+          : undefined
+      }
+    >
       <ul className="filter-options">
         {option(undefined, 'Tất cả danh mục')}
         {visible.map(({ category, depth }) => option(category.id, category.name, depth))}
@@ -236,7 +250,12 @@ export function FilterPanel({ filters, categories, onChange, footer }: FilterPan
 
       <ProvinceField value={filters.province} onChange={(province) => onChange({ province })} />
 
-      <CategoryField categories={categories} value={filters.categoryId} onChange={(categoryId) => onChange({ categoryId })} />
+      <CategoryField
+        categories={categories}
+        value={filters.categoryId}
+        hasMultiCategory={Boolean(filters.categoryIds)}
+        onChange={(patch) => onChange(patch)}
+      />
 
       {footer && <div className="filter-panel__foot">{footer}</div>}
     </div>

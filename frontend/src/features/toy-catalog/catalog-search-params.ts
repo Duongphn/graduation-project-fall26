@@ -42,6 +42,16 @@ export function parseCatalogSearch(params: URLSearchParams): CatalogFilters {
   const type = rawType === 'rent' || rawType === 'sell' || rawType === 'donate' ? rawType : undefined
   const rawCategory = params.get('categoryId') ?? ''
   const categoryId = OBJECT_ID_REGEX.test(rawCategory) ? rawCategory : undefined
+  const rawCategoryIds = params.get('categoryIds') ?? ''
+  const parsedCategoryIds = Array.from(
+    new Set(
+      rawCategoryIds
+        .split(',')
+        .map((id) => id.trim())
+        .filter((id) => OBJECT_ID_REGEX.test(id)),
+    ),
+  ).slice(0, 5)
+  const categoryIds = parsedCategoryIds.length > 0 ? parsedCategoryIds.join(',') : undefined
 
   let ageMin = readInteger(params, 'ageMin', 0)
   let ageMax = readInteger(params, 'ageMax', 0)
@@ -68,6 +78,7 @@ export function parseCatalogSearch(params: URLSearchParams): CatalogFilters {
     q,
     type,
     categoryId,
+    categoryIds,
     ageMin,
     ageMax,
     minPrice,
@@ -102,6 +113,7 @@ export const hasLocation = (filters: CatalogFilters) => filters.lat !== undefine
 /** Patch xoá các điều kiện trong panel Bộ lọc; giữ từ khoá, loại tin và độ tuổi (nằm ở hàng lọc nhanh) */
 export const CLEARED_FILTERS: Partial<CatalogFilters> = {
   categoryId: undefined,
+  categoryIds: undefined,
   minPrice: undefined,
   maxPrice: undefined,
   province: undefined,
@@ -114,7 +126,7 @@ export const CLEARED_FILTERS: Partial<CatalogFilters> = {
 export function countActiveFilters(filters: CatalogFilters): number {
   // Chỉ đếm điều kiện trong panel Bộ lọc (số trên nút mở drawer); loại tin và độ tuổi đã hiện ở hàng lọc nhanh
   return [
-    filters.categoryId,
+    filters.categoryId ?? filters.categoryIds,
     filters.minPrice ?? filters.maxPrice,
     filters.province,
     filters.radiusKm,

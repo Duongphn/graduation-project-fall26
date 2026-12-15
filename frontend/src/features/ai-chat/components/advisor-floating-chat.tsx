@@ -1,8 +1,13 @@
+import { useQuery } from '@tanstack/react-query'
 import { RotateCcw, SendHorizontal, SlidersHorizontal, X } from 'lucide-react'
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { useIsAdminAccount } from '../../../hooks/use-is-admin-account'
 import { useIsSignedIn } from '../../../hooks/use-is-signed-in'
 import { PATHS } from '../../../routes/paths'
+import { buildChildAdvisorRequest } from '../../child-profiles/child-profile-api'
+import { childProfilesQuery } from '../../child-profiles/child-profile-queries'
+import { getAvatarEmoji } from '../../child-profiles/child-profile-schema'
 import { EMPTY_ADVISOR_FILTERS } from '../advisor-filters'
 import { AI_CHAT_CONTENT, AI_CHAT_MAX_LENGTH } from '../ai-chat-content'
 import type { AdvisorFilters } from '../ai-chat-api'
@@ -34,12 +39,18 @@ const ICON_BUTTON =
 export function AdvisorFloatingChat() {
   const chat = useAdvisorChat()
   const isSignedIn = useIsSignedIn()
+  const isAdmin = useIsAdminAccount()
   const location = useLocation()
   const panelId = useId()
   const inputId = useId()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const [showFilters, setShowFilters] = useState(false)
+  const childProfiles = useQuery({
+    ...childProfilesQuery,
+    enabled: isSignedIn && !isAdmin && open,
+    retry: false,
+  })
   const inputRef = useRef<HTMLInputElement>(null)
   const toggleRef = useRef<HTMLButtonElement>(null)
   const logRef = useRef<HTMLDivElement>(null)
@@ -169,6 +180,27 @@ export function AdvisorFloatingChat() {
           </div>
 
           <form className="flex flex-col gap-2 px-4 pt-3 pb-3" onSubmit={handleSubmit}>
+            {isSignedIn && !isAdmin && (childProfiles.data?.length ?? 0) > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <span className="shrink-0 text-[11px] font-medium text-white/65">Hỏi cho bé:</span>
+                {childProfiles.data!.map((child) => (
+                  <button
+                    key={child.id}
+                    type="button"
+                    disabled={chat.isPending}
+                    onClick={() => {
+                      const req = buildChildAdvisorRequest(child)
+                      applyFilters(req.filters, req.label)
+                    }}
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <span aria-hidden="true">{getAvatarEmoji(child.avatarKey)}</span>
+                    <span>{child.nickname}</span>
+                    <span className="text-white/70">({child.ageLabel})</span>
+                  </button>
+                ))}
+              </div>
+            )}
             {showFilters && (
               <AdvisorFilterPanel
                 initial={chat.filters ?? EMPTY_ADVISOR_FILTERS}

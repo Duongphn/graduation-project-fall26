@@ -97,7 +97,19 @@ export class AtlasToyCatalogRepository implements ToyCatalogReadPort {
       });
     }
 
-    if (query.categoryId) {
+    if (query.categoryIds && query.categoryIds.length > 0) {
+      filterClauses.push({
+        compound: {
+          should: query.categoryIds.map((id) => ({
+            equals: {
+              path: 'categoryId',
+              value: new mongoose.Types.ObjectId(id),
+            },
+          })),
+          minimumShouldMatch: 1,
+        },
+      });
+    } else if (query.categoryId) {
       filterClauses.push({
         equals: {
           path: 'categoryId',

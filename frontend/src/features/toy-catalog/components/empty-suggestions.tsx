@@ -19,7 +19,7 @@ function toAction(suggestion: SearchSuggestion, filters: CatalogFilters): { labe
         patch: { q: undefined, sort: filters.sort === 'relevance' ? undefined : filters.sort },
       }
     case 'category':
-      return { label: suggestion.message, patch: { categoryId: undefined } }
+      return { label: suggestion.message, patch: { categoryId: undefined, categoryIds: undefined } }
     case 'type':
       return { label: suggestion.message, patch: { type: undefined } }
     case 'ageRange':
