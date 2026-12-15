@@ -61,7 +61,7 @@ describe('UC07: Owner Review, List, Detail and History', () => {
     const created = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     orderId = unwrap(created).id;
   });
 
@@ -108,7 +108,7 @@ describe('UC07: Owner Review, List, Detail and History', () => {
     const newBooking = await request(app)
       .post('/api/v1/rentals')
       .set(strangerAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     expect(newBooking.status).toBe(201);
   });
 
