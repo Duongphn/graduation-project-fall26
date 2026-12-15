@@ -10,19 +10,19 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
 
 | Method | Path | Use Case | Actor | Description |
 |---|---|---|---|---|
-| `POST` | `/quote` | UC06 | Renter | Calculates price quote and checks calendar availability without booking |
-| `POST` | `/` | UC06 | Renter | Creates a rental request (`PENDING`) and holds the calendar dates |
+| `POST` | `/quote` | UC06 | Renter | Calculates price quote for a number of days and checks the toy has no active order, without booking |
+| `POST` | `/` | UC06 | Renter | Creates a rental request (`PENDING`) for a number of days; the toy then has an active order (no dates are held, the period starts at receipt) |
 | `GET` | `/` | UC07 | Renter / Owner | Lists rental orders filtered by role (`renter` or `owner`) and optional status |
 | `GET` | `/:id` | UC07 | Party | Retrieves order details (includes Renter trust details if actor is Owner) |
 | `GET` | `/:id/history` | UC07 | Party | Retrieves chronological order status transition history |
 | `POST` | `/:id/accept` | UC07 | Owner | Accepts a pending rental request (`ACCEPTED`), starts 12h payment timer |
 | `POST` | `/:id/reject` | UC07 | Owner | Rejects a pending request (`REJECTED`) with a required reason, frees calendar |
-| `POST` | `/:id/cancel` | UC14 | Party | Cancels the order under the status policy (`CANCELLED`), refunds escrow for `PAID` orders, frees calendar |
+| `POST` | `/:id/cancel` | UC14 | Party | Cancels the order under the status policy (`CANCELLED`), refunds escrow for `PAID` orders, frees the toy |
 | `GET` | `/:id/vouchers` | UC09 | Renter | Vouchers the renter can pick on an `ACCEPTED` order, with the discount for this order |
 | `POST` | `/:id/voucher-preview` | UC09 | Renter | Previews the price after a voucher code on an `ACCEPTED` order; does not use up a voucher use |
 | `POST` | `/:id/pay` | UC08, UC09 | Renter | Debits Renter wallet into escrow (`PAID`), optionally with a voucher code |
 | `POST` | `/:id/ship` | UC09 | Owner | Uploads handover photos and ships toy (`SHIPPING`), starts 48h receipt timer |
-| `POST` | `/:id/receive` | UC09 | Renter | Uploads receipt photos and starts rental period (`IN_USE`) |
+| `POST` | `/:id/receive` | UC09 | Renter | Uploads receipt photos, starts the rental (`IN_USE`) and records the rental period from the receipt day |
 | `POST` | `/:id/return` | UC10 | Renter | Uploads return photos, computes late fee (`RETURNING`), starts 72h settlement timer |
 | `POST` | `/:id/damage-assessment` | UC12 | Owner/Admin | Uses Gemini to compare delivery and return photos; low confidence or any AI failure returns only manual-review guidance |
 | `POST` | `/:id/settle` | UC11 | Owner | Settles as `GOOD` (distributes escrow) or `DAMAGED` (opens Dispute, holds escrow) |
@@ -41,10 +41,10 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
   ```json
   {
     "toyId": "64b000000000000000000001",
-    "startDate": "2026-11-05",
-    "endDate": "2026-11-07"
+    "days": 3
   }
   ```
+  `days` is an integer from `MIN_RENTAL_DAYS` (2) to `rental.maxDays` (default 30). A string (`"3"`), a fraction (`2.5`), `1`, `31` or a missing value is `400 VALIDATION_ERROR`. The renter picks no dates: the period is recorded when the toy is received (see Confirm Receipt).
 - **Response (`200 OK`)**:
   ```json
   {
@@ -59,11 +59,11 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
         "platformFeeRate": 0.1,
         "platformFee": 15000,
         "totalPayable": 350000
-      },
-      "conflicts": []
+      }
     }
   }
   ```
+  `available` is `false` while the toy has a non-terminal rental order (each toy has at most one active order).
 
 ### 2. Create Rental Request (UC06)
 - **Method / Path**: `POST /api/v1/rentals`
@@ -72,10 +72,10 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
   ```json
   {
     "toyId": "64b000000000000000000001",
-    "startDate": "2026-11-05",
-    "endDate": "2026-11-07"
+    "days": 3
   }
   ```
+  `days` follows the same rule as the quote. If the toy already has a non-terminal order (or two renters submit at the same time and one loses), the response is `409 TOY_CURRENTLY_RENTED`, "Đồ chơi đang được thuê, vui lòng quay lại sau."
 - **Response (`201 Created`)**:
   ```json
   {
@@ -86,10 +86,6 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
       "toyId": "64b000000000000000000001",
       "renterId": "...",
       "ownerId": "...",
-      "period": {
-        "startDate": "2026-11-05",
-        "endDate": "2026-11-07"
-      },
       "pricing": {
         "days": 3,
         "dailyRate": 50000,
@@ -109,6 +105,8 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
     }
   }
   ```
+
+  The order DTO has no `period` until the toy is received (`period?` is optional; see Confirm Receipt). Orders created before this change keep the `period` they were created with.
 
 ### 3. List Rental Orders (UC07)
 - **Method / Path**: `GET /api/v1/rentals`
@@ -155,7 +153,7 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
 ### 6. Accept Rental Request (UC07)
 - **Method / Path**: `POST /api/v1/rentals/:id/accept`
 - **Auth**: Owner only
-- **Response (`200 OK`)**: Updates status to `ACCEPTED` and sets `timer { kind: 'PAYMENT', dueAt }`, where `dueAt = min(now + 12h, end of start day)`. Accepting after the 24h response deadline returns `409 INVALID_RENTAL_TRANSITION`, even if the scheduler has not expired the request yet. The Owner response deadline on a new request uses the same cap with 24h, so a same-day booking keeps its deadline until 00:00 VN of the next day.
+- **Response (`200 OK`)**: Updates status to `ACCEPTED` and sets `timer { kind: 'PAYMENT', dueAt }`, where `dueAt = now + rental.paymentHours`. Legacy orders that already have a `period` keep the old cap: `min(now + paymentHours, end of start day)`. Accepting after the 24h response deadline returns `409 INVALID_RENTAL_TRANSITION`, even if the scheduler has not expired the request yet. The Owner response deadline is `now + rental.ownerResponseHours` with no end-of-day cap.
 
 ### 7. Reject Rental Request (UC07)
 - **Method / Path**: `POST /api/v1/rentals/:id/reject`
@@ -166,7 +164,7 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
     "reason": "Đồ chơi đang được bảo dưỡng định kỳ."
   }
   ```
-- **Response (`200 OK`)**: Updates status to `REJECTED`, unsets timer, and frees calendar dates.
+- **Response (`200 OK`)**: Updates status to `REJECTED`, unsets timer, and frees the toy for new requests.
 
 ### 8. Cancel Rental Order (UC14)
 - **Method / Path**: `POST /api/v1/rentals/:id/cancel`
@@ -183,7 +181,7 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
   |---|---|---|
   | `PENDING` | Allowed, no escrow movement | `409 RENTAL_CANCEL_USE_REJECT` (Owner must use reject) |
   | `ACCEPTED` | Allowed, no escrow movement | Allowed, no escrow movement |
-  | `PAID` | Allowed: cancel fee = `round(cancelFeeRate * rentalFee)` (default 20%), refund = `totalPayable - fee`. Fee waived (0 fee, 100% refund) if `now >= startOfRental(startDate)` (Owner has not shipped by rental start date) | Allowed: 0 fee, 100% refund (`totalPayable` returned to Renter) |
+  | `PAID` | Allowed: cancel fee = `round(cancelFeeRate * rentalFee)` (default 20%), refund = `totalPayable - fee`. Fee waived (0 fee, 100% refund) if `now >= shipDueAt` (new orders: Owner has not shipped within `rental.shipHours` after payment). Legacy orders (a `period` set at creation) have no `shipDueAt` and use `now >= startOfRental(startDate)` | Allowed: 0 fee, 100% refund (`totalPayable` returned to Renter) |
   | `SHIPPING`, `IN_USE`, `RETURNING`, `DISPUTING` | `409 RENTAL_CANCEL_NOT_ALLOWED` | `409 RENTAL_CANCEL_NOT_ALLOWED` |
   | `COMPLETED`, `REJECTED`, `EXPIRED`, `CANCELLED` | `409 INVALID_RENTAL_TRANSITION` | `409 INVALID_RENTAL_TRANSITION` |
 
@@ -209,7 +207,7 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
 ### 9. Pay Rental Order into Escrow (UC08)
 - **Method / Path**: `POST /api/v1/rentals/:id/pay`
 - **Auth**: Renter only
-- **Response (`200 OK`)**: Updates status to `PAID`, posts double-entry transaction debiting Renter `totalPayable` and crediting `escrow`.
+- **Response (`200 OK`)**: Updates status to `PAID`, posts double-entry transaction debiting Renter `totalPayable` and crediting `escrow`, and, for new orders (no `period` yet), sets `shipDueAt = now + rental.shipHours` (default 48h; the value is captured into the order's policy like the other deadlines, GB-38). The Owner must ship before `shipDueAt`; after it the Renter can cancel for free.
 - **Body (optional)**: `{ "voucherCode": "GIAM20" }` — case-insensitive.
 - **Voucher rules (UC09)**:
   - Only the rental fee is discounted; the deposit is never reduced. The discount is capped at the rental fee (`maxDiscount` also caps percentage vouchers).
@@ -250,7 +248,7 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
   - `photos`: 1–10 image files (receipt condition).
   - `complete` (`"true" | "false"`, optional on the API, required in the web client): the handover check of GB-41, "Complete as described" or "Something is missing". Left out, nothing is recorded (older clients).
   - `missingNote` (string): required when `complete` is `"false"`, 3–300 characters after trim, what is missing (GB-42). It is added to the notification of the other party.
-- **Response (`200 OK`)**: Updates status to `IN_USE`, sets `rentalStartedAt: now`, `handover.renterCheck` when sent, and sets `timer { kind: 'RETURN_REMINDER', dueAt: rentalEnd - 24h }`.
+- **Response (`200 OK`)**: Updates status to `IN_USE`, sets `rentalStartedAt: now`, writes `period` for orders without one (`startDate` = receipt day in Vietnam time, so a receipt at 23:30 VN is that VN day, not the UTC day; `endDate = startDate + days − 1`; orders that already have a legacy `period` keep it). The receipt auto-confirm (after `receiptAutoConfirmHours`) writes the period the same way. Also sets `handover.renterCheck` when sent, and sets `timer { kind: 'RETURN_REMINDER', dueAt: rentalEnd - 24h }`.
 
 ### 12. Request Return with Late Fee (UC10)
 - **Method / Path**: `POST /api/v1/rentals/:id/return`
@@ -312,7 +310,7 @@ All error responses adhere to the standard envelope `{ "success": false, "error"
 
 | Error Code | HTTP Status | Trigger Conditions |
 |---|---|---|
-| `VALIDATION_ERROR` | 400 | Invalid date format, invalid ObjectId, note > 500 chars, description < 10 or > 1000 chars, invalid status/query, missing or blank cancel/reject reason (< 5 or > 500 chars) |
+| `VALIDATION_ERROR` | 400 | Invalid `days` (not an integer in 2..`rental.maxDays`), invalid ObjectId, note > 500 chars, description < 10 or > 1000 chars, invalid status/query, missing or blank cancel/reject reason (< 5 or > 500 chars) |
 | `INVALID_IMAGE_UPLOAD` | 400 | Missing required photos (0 files), exceeded limit (> 10 files), or file size > 5 MB |
 | `INVALID_IMAGE_FORMAT` | 400 | Uploaded file signature does not match JPEG, PNG, or WebP |
 | `CANNOT_RENT_OWN_LISTING` | 403 | Owner attempts to rent their own toy listing |
@@ -321,7 +319,7 @@ All error responses adhere to the standard envelope `{ "success": false, "error"
 | `FORBIDDEN_RENTAL_ACTION` | 403 | Party invokes an endpoint restricted to the opposite role (e.g. Renter calls `ship` or Owner calls `pay`) |
 | `TOY_NOT_FOUND` | 404 | Toy listing does not exist, is inactive, or listingType is not 'rent' |
 | `RENTAL_NOT_FOUND` | 404 | Rental order ID does not exist or caller is not a party to the order |
-| `RENTAL_DATES_UNAVAILABLE` | 409 | Requested dates overlap an existing active booking. Returns `conflicts` and `suggestion` in `details` |
+| `TOY_CURRENTLY_RENTED` | 409 | The toy already has a non-terminal rental order (also when two renters submit at once and one loses). Message: "Đồ chơi đang được thuê, vui lòng quay lại sau." |
 | `RENTAL_CANCEL_USE_REJECT` | 409 | Owner attempts to cancel a `PENDING` order (must use reject instead) |
 | `RENTAL_CANCEL_NOT_ALLOWED` | 409 | Cancelling an order in `SHIPPING`, `IN_USE`, `RETURNING` or `DISPUTING` (open a dispute instead) |
 | `INVALID_RENTAL_TRANSITION` | 409 | Action cannot be performed in the current order status or deadline has expired |
