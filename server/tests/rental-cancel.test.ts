@@ -43,13 +43,15 @@ describe('UC14: Cancel Order & Escrow Refunds', () => {
   const cancel = (auth: any, id: string, reason = 'Đổi kế hoạch gia đình') =>
     request(app).post(`/api/v1/rentals/${id}/cancel`).set(auth).send({ reason });
 
-  const toPaid = async () => {
+  const toPaid = async (legacyPeriod?: { startDate: Date; endDate: Date }) => {
     const res = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     const orderId = unwrap(res).id;
     await request(app).post(`/api/v1/rentals/${orderId}/accept`).set(ownerAuth);
+    // Đơn cũ: period có từ lúc tạo, thanh toán không ghi shipDueAt
+    if (legacyPeriod) await RentalOrder.updateOne({ _id: orderId }, { $set: { period: legacyPeriod } });
     await fund(renterId, 350_000);
     await request(app).post(`/api/v1/rentals/${orderId}/pay`).set(renterAuth);
     return orderId;
@@ -93,7 +95,7 @@ describe('UC14: Cancel Order & Escrow Refunds', () => {
     const resCreate = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     const orderId = unwrap(resCreate).id;
 
     const res = await cancel(renterAuth, orderId);
@@ -115,7 +117,7 @@ describe('UC14: Cancel Order & Escrow Refunds', () => {
     const rebook = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     expect(rebook.status).toBe(201);
   });
 
@@ -123,7 +125,7 @@ describe('UC14: Cancel Order & Escrow Refunds', () => {
     const res1 = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     const id1 = unwrap(res1).id;
     await request(app).post(`/api/v1/rentals/${id1}/accept`).set(ownerAuth);
 
@@ -136,7 +138,7 @@ describe('UC14: Cancel Order & Escrow Refunds', () => {
     const res2 = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     const id2 = unwrap(res2).id;
     await request(app).post(`/api/v1/rentals/${id2}/accept`).set(ownerAuth);
 
@@ -153,7 +155,7 @@ describe('UC14: Cancel Order & Escrow Refunds', () => {
     const resCreate = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     const orderId = unwrap(resCreate).id;
 
     const res = await cancel(ownerAuth, orderId);
@@ -199,9 +201,10 @@ describe('UC14: Cancel Order & Escrow Refunds', () => {
     expect(cancelHistory?.notes?.startsWith('cancel:RENTER: ')).toBe(true);
   });
 
-  it('renter cancels PAID after rental start: fee waived, full refund', async () => {
+  it('người thuê huỷ đơn đã thanh toán khi quá hạn gửi hàng thì được hoàn đủ', async () => {
     const orderId = await toPaid();
-    clock.set('2026-11-04T17:00:00Z'); // startOfRental for 2026-11-05
+    // Thanh toán lúc 2026-11-01T03:00Z, shipHours = 48 -> hạn gửi hàng 2026-11-03T03:00Z
+    clock.set('2026-11-03T03:00:00Z');
 
     const res = await cancel(renterAuth, orderId);
     expect(res.status).toBe(200);
@@ -211,6 +214,16 @@ describe('UC14: Cancel Order & Escrow Refunds', () => {
     const ownerW = await Wallet.findOne({ userId: ownerId });
     expect(renterW?.balance).toBe(350_000);
     expect(ownerW?.balance ?? 0).toBe(0);
+  });
+
+  it('đơn cũ có period: người thuê huỷ đơn đã thanh toán sau ngày bắt đầu thì được hoàn đủ', async () => {
+    const orderId = await toPaid({ startDate: new Date('2026-11-02'), endDate: new Date('2026-11-04') });
+    expect((await RentalOrder.findById(orderId))?.shipDueAt).toBeFalsy();
+    clock.set('2026-11-01T17:00:00Z'); // startOfRental của 2026-11-02
+
+    const res = await cancel(renterAuth, orderId);
+    expect(res.status).toBe(200);
+    expect(unwrap(res).cancellation.fee).toBe(0);
   });
 
   it('owner cancels PAID: full refund, no owner fee', async () => {
@@ -296,7 +309,7 @@ describe('UC14: Cancel Order & Escrow Refunds', () => {
       const created = await request(app)
         .post('/api/v1/rentals')
         .set(renterAuth)
-        .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+        .send({ toyId, days: 3 });
       const orderId = unwrap(created).id;
       await request(app).post(`/api/v1/rentals/${orderId}/accept`).set(ownerAuth);
       expect((await cancel(renterAuth, orderId)).status).toBe(200);
@@ -362,7 +375,7 @@ describe('UC14: Cancel Order & Escrow Refunds', () => {
     const resCreate = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     const orderId = unwrap(resCreate).id;
     await request(app).post(`/api/v1/rentals/${orderId}/accept`).set(ownerAuth);
 
@@ -382,7 +395,7 @@ describe('UC14: Cancel Order & Escrow Refunds', () => {
     const resCreate = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     const orderId = unwrap(resCreate).id;
     await request(app).post(`/api/v1/rentals/${orderId}/accept`).set(ownerAuth);
 

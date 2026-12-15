@@ -50,11 +50,11 @@ let lowToyId: string;
 let renterId: string;
 
 const asAdmin = () => authHeader(adminId, 'ADMIN');
-const book = (userId: string, toyId: string, offset = 4) =>
+const book = (userId: string, toyId: string, _offset = 4) =>
   request(app)
     .post('/api/v1/rentals')
     .set(authHeader(userId))
-    .send({ toyId, startDate: day(offset), endDate: day(offset + 2) });
+    .send({ toyId, days: 3 });
 const decide = (action: 'lift' | 'keep' | 'lock', body: object, userId = renterId) =>
   request(app).post(`${BASE}/${userId}/trust-block/${action}`).set(asAdmin()).send(body);
 const detail = async (userId = renterId) =>
@@ -97,7 +97,7 @@ describe('the review list (UC29, R03 III.7.2.1)', () => {
 
   it('shows the review on the account detail', async () => {
     await book(renterId, highToyId);
-    await book(renterId, highToyId, 8);
+    await book(renterId, highToyId);
     const view = (await detail()).trustBlock;
     expect(view).toMatchObject({
       threshold: 50,

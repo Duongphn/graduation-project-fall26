@@ -98,13 +98,9 @@ export interface ToySearchResult {
   suggestions: SearchSuggestion[];
 }
 
-export interface OccupiedRentalPeriod {
-  startDate: string;
-  endDate: string;
-}
-
 export interface ToyCatalogReadPort {
   search(query: ToySearchQuery): Promise<{ items: ToyCardDto[]; total: number }>;
   findActiveDetail(toyId: string): Promise<ToyDetailDto | null>;
-  findAvailability(toyId: string, from: Date, toInclusive: Date): Promise<OccupiedRentalPeriod[]>;
+  /** Món có đơn thuê chưa kết thúc (mỗi món chỉ có tối đa một đơn hoạt động). */
+  hasActiveRental(toyId: string): Promise<boolean>;
 }

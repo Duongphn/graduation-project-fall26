@@ -271,6 +271,7 @@ describe('Admin system settings (UC30)', () => {
         receiptAutoConfirmHours: 48,
         renterComplaintHours: 24,
         settlementHours: 48,
+        shipHours: 48,
         lateFeeMultiplier: 1,
         cancelFeeRate: 0.2,
       },

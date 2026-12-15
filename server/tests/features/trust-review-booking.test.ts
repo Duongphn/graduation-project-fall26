@@ -31,7 +31,7 @@ let highToyId: string;
 let otherHighToyId: string;
 let lowToyId: string;
 
-const dates = () => ({ startDate: day(4), endDate: day(6) });
+const dates = () => ({ days: 3 });
 const book = (userId: string, toyId: string, period = dates()) =>
   request(app).post('/api/v1/rentals').set(authHeader(userId)).send({ toyId, ...period });
 const quote = (userId: string, toyId: string, period = dates()) =>
@@ -81,7 +81,7 @@ describe('blocked Renters go to the Admin (UC29, FE-09)', () => {
     expect((await quote(renterId, highToyId)).status).toBe(403);
     clock.advanceHours(0.25);
     // The booking card quotes again with other dates, then the Renter sends it.
-    expect((await quote(renterId, highToyId, { startDate: day(5), endDate: day(8) })).status).toBe(403);
+    expect((await quote(renterId, highToyId, { days: 4 })).status).toBe(403);
     expect((await book(renterId, highToyId)).status).toBe(403);
     let review = (await trustOf(renterId))?.review;
     expect(review?.attemptCount).toBe(1);

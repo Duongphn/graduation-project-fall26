@@ -15,7 +15,6 @@ import {
   type RenterComplaintReason,
 } from '../constants/rental-complaint.js';
 import { HANDOVER_MISSING_NOTE_MAX, HANDOVER_MISSING_NOTE_MIN } from '../constants/handover-check.js';
-import { parseDateOnly } from '../services/rental-time.js';
 import {
   STATUS_GROUP_MAP,
   type RentalStatusGroup,
@@ -25,36 +24,27 @@ import { AppError } from '../utils/app-error.js';
 
 export type { RentalListQuery } from '../types/rental-order.types.js';
 
-export interface RentalPeriodInput {
+export interface RentalDaysInput {
   toyId: string;
-  startDate: string;
-  endDate: string;
+  days: number;
 }
 
-export function validateRentalPeriodInput(body: unknown): RentalPeriodInput {
+export function validateRentalDaysInput(body: unknown): RentalDaysInput {
   if (typeof body !== 'object' || body === null) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Dữ liệu không hợp lệ.');
   }
 
-  const { toyId, startDate, endDate } = body as Record<string, unknown>;
+  const { toyId, days } = body as Record<string, unknown>;
 
   if (typeof toyId !== 'string' || !mongoose.Types.ObjectId.isValid(toyId)) {
     throw new AppError(400, 'VALIDATION_ERROR', 'toyId không hợp lệ.');
   }
 
-  if (typeof startDate !== 'string' || !parseDateOnly(startDate)) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'startDate không đúng định dạng YYYY-MM-DD.');
+  if (typeof days !== 'number' || !Number.isInteger(days)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'days phải là số nguyên.');
   }
 
-  if (typeof endDate !== 'string' || !parseDateOnly(endDate)) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'endDate không đúng định dạng YYYY-MM-DD.');
-  }
-
-  return {
-    toyId,
-    startDate,
-    endDate,
-  };
+  return { toyId, days };
 }
 
 export function validateRejectRentalInput(body: unknown): { reason: string } {

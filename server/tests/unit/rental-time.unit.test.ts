@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  assertBookablePeriod,
+  assertRentalDays,
   endOfStartDay,
   formatDateOnly,
   inclusiveDays,
@@ -10,10 +10,13 @@ import {
   paymentDue,
   receiptDue,
   rentalEnd,
+  rentalPeriodFromReceipt,
+  requireRentalPeriod,
+  resolveRentalPeriod,
   returnReminderDue,
   settlementDue,
   startOfRental,
-  suggestFreeRange,
+  shipDue,
   vnToday,
 } from '../../src/services/rental-time.js';
 import { DEFAULT_RENTAL_SETTINGS } from '../../src/types/rental-order.types.js';
@@ -61,104 +64,17 @@ describe('Thời gian thuê (rental-time)', () => {
     expect(inclusiveDays(period('2026-12-30', '2027-01-02'))).toBe(4);
   });
 
-  describe('assertBookablePeriod (UC06/UC07: 2–30 ngày, trong 180 ngày tới)', () => {
-    const now = new Date('2026-12-02T03:00:00Z'); // 10:00 giờ VN ngày 02/12
-
-    it('UT-RT-08 chấp nhận kỳ thuê 2 ngày bắt đầu từ hôm nay', () => {
-      expect(() => assertBookablePeriod(period('2026-12-02', '2026-12-03'), now, S)).not.toThrow();
-    });
-
-    it('UT-RT-09 từ chối ngày bắt đầu trong quá khứ', () => {
-      expect(() => assertBookablePeriod(period('2026-12-01', '2026-12-03'), now, S)).toThrow(AppError);
-    });
-
-    it('UT-RT-10 sau 17:00 UTC đã sang ngày mới ở VN nên "hôm nay UTC" bị coi là quá khứ', () => {
-      const lateNight = new Date('2026-12-02T18:00:00Z');
-      expect(() => assertBookablePeriod(period('2026-12-02', '2026-12-04'), lateNight, S)).toThrow(
-        /hôm nay/,
-      );
-    });
-
-    it('UT-RT-11 từ chối ngày kết thúc trước ngày bắt đầu', () => {
-      expect(() => assertBookablePeriod(period('2026-12-05', '2026-12-04'), now, S)).toThrow(
-        /không được trước/,
-      );
-    });
-
-    it('UT-RT-12 từ chối kỳ thuê 1 ngày (dưới tối thiểu 2 ngày)', () => {
-      expect(() => assertBookablePeriod(period('2026-12-05', '2026-12-05'), now, S)).toThrow(
-        /từ 2 đến 30/,
-      );
-    });
-
-    it('UT-RT-13 biên tối đa: 30 ngày hợp lệ, 31 ngày bị từ chối', () => {
-      expect(() => assertBookablePeriod(period('2026-12-05', '2027-01-03'), now, S)).not.toThrow();
-      expect(() => assertBookablePeriod(period('2026-12-05', '2027-01-04'), now, S)).toThrow(
-        /tối đa là 30/,
-      );
-    });
-
-    it('UT-RT-14 từ chối ngày kết thúc vượt cửa sổ đặt trước 180 ngày', () => {
-      // hôm nay 02/12/2026 -> ngày cuối được đặt là 30/05/2027 (hôm nay + 179 = ngày thứ 180)
-      expect(() => assertBookablePeriod(period('2027-05-29', '2027-05-30'), now, S)).not.toThrow();
-      expect(() => assertBookablePeriod(period('2027-05-30', '2027-05-31'), now, S)).toThrow(
-        /giới hạn đặt trước/,
-      );
-    });
-
-    it('UT-RT-15 lỗi trả về là AppError 400 VALIDATION_ERROR', () => {
-      try {
-        assertBookablePeriod(period('2026-12-05', '2026-12-05'), now, S);
-        expect.unreachable();
-      } catch (e) {
-        expect(e).toBeInstanceOf(AppError);
-        expect((e as AppError).statusCode).toBe(400);
-        expect((e as AppError).code).toBe('VALIDATION_ERROR');
-      }
-    });
-  });
-
-  describe('suggestFreeRange (gợi ý khoảng trống khi trùng lịch)', () => {
-    const win = [d('2026-12-01'), d('2026-12-31')] as const;
-
-    it('UT-RT-16 không có preferredStart: trả khoảng trống sớm nhất', () => {
-      const r = suggestFreeRange([period('2026-12-02', '2026-12-04')], 3, ...win);
-      expect(r && formatDateOnly(r.startDate)).toBe('2026-12-05');
-      expect(r && formatDateOnly(r.endDate)).toBe('2026-12-07');
-    });
-
-    it('UT-RT-17 có preferredStart: chọn khoảng có ngày bắt đầu gần ngày người thuê chọn nhất', () => {
-      const r = suggestFreeRange([period('2026-12-05', '2026-12-07')], 3, ...win, d('2026-12-03'));
-      expect(r && formatDateOnly(r.startDate)).toBe('2026-12-02');
-    });
-
-    it('UT-RT-18 trả null khi cửa sổ không đủ chỗ trống', () => {
-      expect(
-        suggestFreeRange([period('2026-12-01', '2026-12-31')], 2, ...win),
-      ).toBeNull();
-    });
-
-    it('UT-RT-19 khoảng gợi ý không bao giờ chồng lên lịch đã đặt', () => {
-      const occupied = [period('2026-12-03', '2026-12-06'), period('2026-12-09', '2026-12-10')];
-      const r = suggestFreeRange(occupied, 3, ...win, d('2026-12-05'))!;
-      for (const o of occupied) {
-        const overlap = r.startDate <= o.endDate && r.endDate >= o.startDate;
-        expect(overlap).toBe(false);
-      }
-    });
-  });
-
   describe('Các mốc hạn (timer)', () => {
-    it('UT-RT-20 ownerResponseDue = min(tạo đơn + 24h, hết ngày bắt đầu)', () => {
+    it('UT-RT-20 ownerResponseDue = tạo đơn + 24h (không còn bị cắt theo ngày bắt đầu)', () => {
       const created = new Date('2026-12-02T03:00:00Z');
-      expect(ownerResponseDue(created, d('2026-12-02'), S).toISOString()).toBe('2026-12-02T17:00:00.000Z');
-      expect(ownerResponseDue(created, d('2026-12-20'), S).toISOString()).toBe('2026-12-03T03:00:00.000Z');
+      expect(ownerResponseDue(created, S).toISOString()).toBe('2026-12-03T03:00:00.000Z');
     });
 
-    it('UT-RT-21 paymentDue = min(chấp nhận + 12h, hết ngày bắt đầu)', () => {
+    it('UT-RT-21 paymentDue = chấp nhận + 12h; đơn cũ có startDate thì bị cắt ở hết ngày bắt đầu', () => {
       const accepted = new Date('2026-12-02T10:00:00Z');
-      expect(paymentDue(accepted, d('2026-12-02'), S).toISOString()).toBe('2026-12-02T17:00:00.000Z');
-      expect(paymentDue(accepted, d('2026-12-10'), S).toISOString()).toBe('2026-12-02T22:00:00.000Z');
+      expect(paymentDue(accepted, S, d('2026-12-02')).toISOString()).toBe('2026-12-02T17:00:00.000Z');
+      expect(paymentDue(accepted, S, d('2026-12-10')).toISOString()).toBe('2026-12-02T22:00:00.000Z');
+      expect(paymentDue(accepted, S).toISOString()).toBe('2026-12-02T22:00:00.000Z');
     });
 
     it('UT-RT-22 receiptDue = gửi hàng + 48h; settlementDue = yêu cầu trả + 48h', () => {
@@ -186,6 +102,66 @@ describe('Thời gian thuê (rental-time)', () => {
       expect(nextOverdueReminder(new Date('2026-12-07T11:00:00Z'), now).toISOString()).toBe(
         '2026-12-11T11:00:00.000Z',
       );
+    });
+  });
+
+  describe('Kỳ thuê tính từ lúc nhận đồ', () => {
+    it('UT-RT-25: ngày nhận là ngày 1, thuê 3 ngày thì kết thúc ngày thứ 3 (giờ VN)', () => {
+      const p = rentalPeriodFromReceipt(new Date('2026-12-10T16:30:00Z'), 3); // 23:30 VN ngày 10
+      expect(formatDateOnly(p.startDate)).toBe('2026-12-10');
+      expect(formatDateOnly(p.endDate)).toBe('2026-12-12');
+    });
+
+    it('UT-RT-26: nhận lúc 00:30 VN tính ngày VN, không phải ngày UTC', () => {
+      const p = rentalPeriodFromReceipt(new Date('2026-12-10T17:30:00Z'), 2);
+      expect(formatDateOnly(p.startDate)).toBe('2026-12-11');
+    });
+
+    it('UT-RT-27: đơn cũ đã có period thì giữ nguyên', () => {
+      const old = { startDate: new Date('2026-12-01T00:00:00Z'), endDate: new Date('2026-12-05T00:00:00Z') };
+      expect(resolveRentalPeriod(old, new Date('2026-12-03T03:00:00Z'), 5)).toBe(old);
+      const created = resolveRentalPeriod(undefined, new Date('2026-12-03T03:00:00Z'), 5);
+      expect(formatDateOnly(created.startDate)).toBe('2026-12-03');
+      expect(formatDateOnly(created.endDate)).toBe('2026-12-07');
+    });
+
+    it.each([1, 31, 2.5, Number.NaN])('UT-RT-28: số ngày %s không hợp lệ', (days) => {
+      expect(() => assertRentalDays(days, { maxDays: 30 })).toThrow(AppError);
+    });
+
+    it('UT-RT-28b: số ngày 2 và 30 hợp lệ; lỗi là 400 VALIDATION_ERROR', () => {
+      expect(() => assertRentalDays(2, { maxDays: 30 })).not.toThrow();
+      expect(() => assertRentalDays(30, { maxDays: 30 })).not.toThrow();
+      try {
+        assertRentalDays(31, { maxDays: 30 });
+        expect.unreachable();
+      } catch (e) {
+        expect((e as AppError).statusCode).toBe(400);
+        expect((e as AppError).code).toBe('VALIDATION_ERROR');
+        expect((e as AppError).message).toBe('Thời gian thuê từ 2 đến 30 ngày');
+      }
+    });
+
+    it('UT-RT-29: hạn thanh toán đơn mới chỉ theo số giờ, đơn cũ vẫn cắt ở hết ngày bắt đầu', () => {
+      const at = new Date('2026-12-10T10:00:00Z');
+      expect(paymentDue(at, { ...S, paymentHours: 12 })).toEqual(new Date('2026-12-10T22:00:00Z'));
+      expect(paymentDue(at, { ...S, paymentHours: 12 }, new Date('2026-12-10T00:00:00Z'))).toEqual(
+        new Date('2026-12-10T17:00:00Z'),
+      );
+    });
+
+    it('UT-RT-30: hạn gửi hàng = lúc thanh toán + shipHours', () => {
+      expect(shipDue(new Date('2026-12-10T00:00:00Z'), { ...S, shipHours: 48 })).toEqual(
+        new Date('2026-12-12T00:00:00Z'),
+      );
+    });
+
+    it('UT-RT-31: requireRentalPeriod trả period nếu có, ném lỗi nếu thiếu', () => {
+      const p = period('2026-12-01', '2026-12-03');
+      expect(requireRentalPeriod({ period: p })).toBe(p);
+      expect(() => requireRentalPeriod({})).toThrow('Rental period missing');
+      expect(() => requireRentalPeriod({ period: null })).toThrow('Rental period missing');
+      expect(() => requireRentalPeriod({ period: {} as any })).toThrow('Rental period missing');
     });
   });
 });

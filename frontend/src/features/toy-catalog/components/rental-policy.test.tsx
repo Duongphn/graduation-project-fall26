@@ -20,6 +20,7 @@ const SETTINGS: PublicSettings = {
     ownerResponseHours: 24,
     paymentHours: 12,
     maxDays: 30,
+    shipHours: 48,
     receiptAutoConfirmHours: 48,
     renterComplaintHours: 24,
     settlementHours: 48,
@@ -48,6 +49,16 @@ describe('Chính sách thuê & cọc ở trang chi tiết đồ chơi', () => {
     expect(screen.getByText(/1,5 × giá thuê một ngày/)).toBeInTheDocument()
     // Phí huỷ 20% tiền thuê
     expect(screen.getByText('20% tiền thuê')).toBeInTheDocument()
+  })
+
+  it('chính sách huỷ nêu hạn gửi hàng theo shipHours', async () => {
+    publicSettings.mockResolvedValue({ ...SETTINGS, rental: { ...SETTINGS.rental, shipHours: 36 } })
+    renderWithProviders(<RentalPolicy dailyRate={30_000} deposit={200_000} />)
+
+    const heading = await screen.findByRole('heading', { name: 'Huỷ đơn' })
+    const card = heading.closest('li') as HTMLElement
+    expect(card.textContent).toContain(`Hạn gửi hàng là ${formatHours(36)} kể từ lúc bạn thanh toán`)
+    expect(card.textContent).not.toMatch(/ngày nhận/)
   })
 
   it('món không có tiền cọc vẫn nói rõ cách hoàn cọc, không hiện số tiền', async () => {

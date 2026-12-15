@@ -41,7 +41,7 @@ describe('UC09: nhập voucher khi thanh toán đơn thuê', () => {
     const created = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId: toy, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId: toy, days: 3 });
     expect(created.status).toBe(201);
     const orderId = unwrap(created).id as string;
     const accepted = await request(app).post(`/api/v1/rentals/${orderId}/accept`).set(ownerAuth);
@@ -262,7 +262,7 @@ describe('UC09: nhập voucher khi thanh toán đơn thuê', () => {
     const created = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId: otherToy, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId: otherToy, days: 3 });
     const orderId = unwrap(created).id as string;
     await request(app)
       .post(`/api/v1/rentals/${orderId}/accept`)
@@ -362,7 +362,7 @@ describe('UC09: nền tảng chịu phần giảm voucher, huỷ đơn trả l�
     const created = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     orderId = unwrap(created).id;
     await request(app).post(`/api/v1/rentals/${orderId}/accept`).set(ownerAuth);
     await fund(renterId, 400_000);
@@ -383,7 +383,7 @@ describe('UC09: nền tảng chịu phần giảm voucher, huỷ đơn trả l�
       .post(`/api/v1/rentals/${orderId}/receive`)
       .set(renterAuth)
       .attach('photos', JPEG, 'receive.jpg');
-    clock.set('2026-11-07T10:00:00Z');
+    clock.set('2026-11-03T10:00:00Z');
     await request(app)
       .post(`/api/v1/rentals/${orderId}/return`)
       .set(renterAuth)

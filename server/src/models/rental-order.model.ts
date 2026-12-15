@@ -34,10 +34,13 @@ export interface IRentalOrder {
   renterId: Types.ObjectId;
   ownerId: Types.ObjectId;
   toyId: Types.ObjectId;
-  period: {
+  /** Chỉ có từ lúc người thuê nhận đồ; đơn cũ có sẵn từ lúc tạo */
+  period?: {
     startDate: Date;
     endDate: Date;
   };
+  /** Hạn chủ đồ giao hàng, ghi lúc người thuê thanh toán */
+  shipDueAt?: Date;
   pricing: RentalPricing;
   /** Copy of the System Settings time limits taken at creation (GB-38); missing on older orders */
   policy?: Partial<RentalOrderPolicy>;
@@ -143,9 +146,10 @@ const rentalOrderSchema = new Schema<IRentalOrder>(
     ownerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     toyId: { type: Schema.Types.ObjectId, ref: 'Toy', required: true },
     period: {
-      startDate: { type: Date, required: true },
-      endDate: { type: Date, required: true },
+      startDate: { type: Date },
+      endDate: { type: Date },
     },
+    shipDueAt: { type: Date },
     pricing: { type: pricingSchema, required: true },
     policy: { type: policySchema },
     status: {
@@ -215,7 +219,7 @@ const rentalOrderSchema = new Schema<IRentalOrder>(
 rentalOrderSchema.index({ code: 1 }, { unique: true, name: 'code_unique' });
 rentalOrderSchema.index({ renterId: 1, createdAt: -1 }, { name: 'renter_orders' });
 rentalOrderSchema.index({ ownerId: 1, status: 1, createdAt: -1 }, { name: 'owner_orders' });
-rentalOrderSchema.index({ toyId: 1, status: 1, 'period.startDate': 1 }, { name: 'toy_calendar' });
+rentalOrderSchema.index({ toyId: 1, status: 1 }, { name: 'toy_active_orders' });
 rentalOrderSchema.index(
   { 'timer.dueAt': 1 },
   { partialFilterExpression: { 'timer.dueAt': { $exists: true } }, name: 'timer_due' },

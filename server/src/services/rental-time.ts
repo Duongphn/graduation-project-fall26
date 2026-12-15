@@ -74,116 +74,90 @@ export function addHours(date: Date, hours: number): Date {
   return new Date(date.getTime() + hours * HOUR_MS);
 }
 
-/**
- * Validates dates per business rules.
- */
 /** The shortest rental (R03 III.2.2.1 (8): minimum 2 days). */
 export const MIN_RENTAL_DAYS = 2;
 
-export function assertBookablePeriod(
-  period: RentalPeriod,
-  now: Date,
-  settings: RentalSettings,
-): void {
-  const today = vnToday(now);
-
-  if (period.startDate.getTime() < today.getTime()) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Ngày bắt đầu phải từ hôm nay trở đi (today or later)');
-  }
-
-  if (period.endDate.getTime() < period.startDate.getTime()) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Ngày kết thúc không được trước ngày bắt đầu');
-  }
-
-  const days = inclusiveDays(period);
-  // R03 III.2.2.1 (8) and UC07: a rental lasts 2 to maxDays (30) days, counted inclusively.
-  if (days < MIN_RENTAL_DAYS) {
+/**
+ * Số ngày thuê do người thuê chọn: số nguyên từ MIN_RENTAL_DAYS đến maxDays.
+ */
+export function assertRentalDays(days: number, settings: Pick<RentalSettings, 'maxDays'>): void {
+  if (!Number.isInteger(days) || days < MIN_RENTAL_DAYS || days > settings.maxDays) {
     throw new AppError(
       400,
       'VALIDATION_ERROR',
       `Thời gian thuê từ ${MIN_RENTAL_DAYS} đến ${settings.maxDays} ngày`,
     );
   }
-  if (days > settings.maxDays) {
-    throw new AppError(400, 'VALIDATION_ERROR', `Thời gian thuê tối đa là ${settings.maxDays} ngày`);
-  }
-
-  const maxBookingDate = new Date(today.getTime() + (settings.bookingWindowDays - 1) * DAY_MS);
-  if (period.endDate.getTime() > maxBookingDate.getTime()) {
-    throw new AppError(400, 'VALIDATION_ERROR', `Ngày thuê vượt quá giới hạn đặt trước (${settings.bookingWindowDays} ngày)`);
-  }
 }
 
 /**
- * Suggests a free range of `days` length between windowStart and windowEnd. Without `preferredStart`
- * it is the earliest one; with it (the dates the renter chose) it is the one whose start is closest to
- * that day, and on a tie the one that starts later (after the booking the renter ran into).
+ * Kỳ thuê tính từ lúc nhận đồ: ngày nhận (giờ VN) là ngày 1, nên endDate = startDate + days − 1.
  */
-export function suggestFreeRange(
-  occupied: RentalPeriod[],
-  days: number,
-  windowStart: Date,
-  windowEnd: Date,
-  preferredStart?: Date,
-): RentalPeriod | null {
-  const span = (days - 1) * DAY_MS;
-  const candidateStarts: Date[] = [windowStart];
-  if (preferredStart) {
-    candidateStarts.push(preferredStart);
-  }
-  for (const occ of occupied) {
-    // Right after a booking, and (when the renter chose dates) ending right before one
-    candidateStarts.push(new Date(occ.endDate.getTime() + DAY_MS));
-    if (preferredStart) {
-      candidateStarts.push(new Date(occ.startDate.getTime() - DAY_MS - span));
-    }
-  }
-
-  const free = candidateStarts
-    .filter((start) => {
-      const end = start.getTime() + span;
-      return (
-        start.getTime() >= windowStart.getTime() &&
-        end <= windowEnd.getTime() &&
-        !occupied.some(
-          (occ) => start.getTime() <= occ.endDate.getTime() && end >= occ.startDate.getTime(),
-        )
-      );
-    })
-    .sort((a, b) => a.getTime() - b.getTime());
-
-  let best = free[0];
-  if (!best) {
-    return null;
-  }
-  if (preferredStart) {
-    const target = preferredStart.getTime();
-    for (const start of free) {
-      if (Math.abs(start.getTime() - target) <= Math.abs(best.getTime() - target)) {
-        best = start;
-      }
-    }
-  }
-
-  return { startDate: best, endDate: new Date(best.getTime() + span) };
+export function rentalPeriodFromReceipt(receivedAt: Date, days: number): RentalPeriod {
+  const startDate = vnToday(receivedAt);
+  return { startDate, endDate: new Date(startDate.getTime() + (days - 1) * DAY_MS) };
 }
 
 /**
- * 00:00 VN time on the day after startDate. Hạn phản hồi/thanh toán không vượt quá mốc này,
- * nên đơn đặt trong ngày vẫn còn thời gian đến hết ngày bắt đầu.
+ * Đơn cũ đã có kỳ thuê từ lúc tạo thì giữ nguyên; đơn mới tính từ lúc nhận đồ.
+ */
+export function resolveRentalPeriod(
+  existing: RentalPeriod | undefined | null,
+  receivedAt: Date,
+  days: number,
+): RentalPeriod {
+  return existing?.startDate ? existing : rentalPeriodFromReceipt(receivedAt, days);
+}
+
+/**
+ * Kỳ thuê của đơn đã qua bước nhận đồ; thiếu là lỗi dữ liệu.
+ */
+export function requireRentalPeriod(order: { period?: RentalPeriod | null }): RentalPeriod {
+  if (!order.period?.startDate || !order.period?.endDate) {
+    throw new Error('Rental period missing');
+  }
+  return order.period;
+}
+
+/**
+ * 00:00 VN time on the day after startDate. Hạn thanh toán của đơn cũ không vượt quá mốc này.
  */
 export function endOfStartDay(startDate: Date): Date {
   return addHours(startOfRental(startDate), 24);
 }
 
-export function ownerResponseDue(createdAt: Date, startDate: Date, s: RentalSettings): Date {
-  const normalDue = addHours(createdAt, s.ownerResponseHours);
-  return new Date(Math.min(normalDue.getTime(), endOfStartDay(startDate).getTime()));
+export function ownerResponseDue(createdAt: Date, s: RentalSettings): Date {
+  return addHours(createdAt, s.ownerResponseHours);
 }
 
-export function paymentDue(acceptedAt: Date, startDate: Date, s: RentalSettings): Date {
+/**
+ * Hạn thanh toán. Chỉ đơn cũ (đã có ngày bắt đầu từ lúc tạo) mới bị cắt ở hết ngày bắt đầu.
+ */
+export function paymentDue(acceptedAt: Date, s: RentalSettings, legacyStartDate?: Date): Date {
   const normalDue = addHours(acceptedAt, s.paymentHours);
-  return new Date(Math.min(normalDue.getTime(), endOfStartDay(startDate).getTime()));
+  if (!legacyStartDate) {
+    return normalDue;
+  }
+  return new Date(Math.min(normalDue.getTime(), endOfStartDay(legacyStartDate).getTime()));
+}
+
+/** dd/mm/yyyy từ ngày lịch (UTC 00:00) */
+export function formatVnDate(d: Date): string {
+  const [y, m, day] = formatDateOnly(d).split('-');
+  return `${day}/${m}/${y}`;
+}
+
+/** HH:mm dd/mm/yyyy theo giờ Việt Nam từ một thời điểm */
+export function formatVnDateTime(d: Date): string {
+  const vn = new Date(d.getTime() + VN_OFFSET_HOURS * HOUR_MS);
+  const hh = String(vn.getUTCHours()).padStart(2, '0');
+  const mm = String(vn.getUTCMinutes()).padStart(2, '0');
+  return `${hh}:${mm} ${formatVnDate(vn)}`;
+}
+
+/** Hạn chủ đồ gửi hàng, tính từ lúc người thuê thanh toán. */
+export function shipDue(paidAt: Date, s: RentalSettings): Date {
+  return addHours(paidAt, s.shipHours);
 }
 
 /**

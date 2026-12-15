@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Wallet, WalletTransaction } from '../src/models/index.js';
+import { RentalOrder, Wallet, WalletTransaction } from '../src/models/index.js';
 import {
   authHeader,
   buildRentalApp,
@@ -64,7 +64,7 @@ describe('UC08: Pay Rental Order into Escrow', () => {
     const created = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     orderId = unwrap(created).id;
 
     // Owner accepts
@@ -92,6 +92,49 @@ describe('UC08: Pay Rental Order into Escrow', () => {
     expect(await sumBalances()).toBe(0);
 
     expect(notifier.sent.some((n: any) => n.userId === ownerId)).toBe(true);
+  });
+
+  it('chấp nhận đơn mới: hạn thanh toán chỉ theo paymentHours', async () => {
+    const res = await request(app).get(`/api/v1/rentals/${orderId}`).set(renterAuth);
+    // Chấp nhận lúc 03:00Z, paymentHours = 12 -> 15:00Z, không bị cắt theo ngày bắt đầu (đơn mới chưa có period)
+    expect(unwrap(res).timer).toEqual({ kind: 'PAYMENT', dueAt: '2026-11-01T15:00:00.000Z' });
+    expect(unwrap(res).period).toBeUndefined();
+  });
+
+  it('thanh toán ghi shipDueAt = lúc thanh toán + 48 giờ', async () => {
+    await fund(renterId, 400_000);
+    clock.set('2026-11-01T05:00:00Z');
+
+    const res = await request(app).post(`/api/v1/rentals/${orderId}/pay`).set(renterAuth);
+
+    expect(res.status).toBe(200);
+    expect(unwrap(res).shipDueAt).toBe('2026-11-03T05:00:00.000Z');
+  });
+
+  it('đơn mới: thông báo cho chủ đồ nêu hạn gửi hàng theo giờ VN', async () => {
+    await fund(renterId, 400_000);
+    clock.set('2026-11-01T05:00:00Z');
+    notifier.sent.length = 0;
+
+    await request(app).post(`/api/v1/rentals/${orderId}/pay`).set(renterAuth);
+
+    const toOwner = notifier.sent.find((n: any) => n.userId === ownerId);
+    // 2026-11-03T05:00Z = 12:00 03/11 giờ VN
+    expect(toOwner?.body).toContain('Vui lòng gửi hàng trước 12:00 03/11/2026 giờ VN.');
+  });
+
+  it('đơn cũ (đã có period): thanh toán không ghi shipDueAt, giữ quy tắc huỷ theo ngày nhận', async () => {
+    await fund(renterId, 400_000);
+    await RentalOrder.updateOne(
+      { _id: orderId },
+      { $set: { period: { startDate: new Date('2026-11-02'), endDate: new Date('2026-11-04') } } },
+    );
+
+    const res = await request(app).post(`/api/v1/rentals/${orderId}/pay`).set(renterAuth);
+
+    expect(res.status).toBe(200);
+    expect(unwrap(res).shipDueAt).toBeUndefined();
+    expect((await RentalOrder.findById(orderId))?.shipDueAt).toBeFalsy();
   });
 
   // Review Focus #1

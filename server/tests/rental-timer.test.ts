@@ -70,11 +70,19 @@ describe('UC12: Rental Timers and Scheduler', () => {
     toyId = toy._id.toString();
   });
 
-  it('expires unanswered requests after 24h and frees the dates', async () => {
+  // Đơn cũ: có period từ lúc tạo, hạn bị cắt ở 00:00 sau ngày bắt đầu
+  const makeLegacy = async (orderId: string, startDate: string, endDate: string) => {
+    await RentalOrder.updateOne(
+      { _id: orderId },
+      { $set: { period: { startDate: new Date(startDate), endDate: new Date(endDate) } } },
+    );
+  };
+
+  it('expires unanswered requests after 24h and frees the toy', async () => {
     const res = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     const orderId = unwrap(res).id;
 
     // At +23h: not due yet
@@ -102,13 +110,13 @@ describe('UC12: Rental Timers and Scheduler', () => {
     expect(history?.oldStatus).toBe('PENDING');
     expect(history?.newStatus).toBe('EXPIRED');
 
-    // A new booking on the same dates now succeeds
+    // Món đã rảnh: người khác gửi được yêu cầu mới
     const renter2 = await createUser();
     const renter2Auth = authHeader(renter2._id.toString());
     const newRes = await request(app)
       .post('/api/v1/rentals')
       .set(renter2Auth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     expect(newRes.status).toBe(201);
   });
 
@@ -116,7 +124,7 @@ describe('UC12: Rental Timers and Scheduler', () => {
     const res = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     const orderId = unwrap(res).id;
 
     await request(app).post(`/api/v1/rentals/${orderId}/accept`).set(ownerAuth);
@@ -150,8 +158,10 @@ describe('UC12: Rental Timers and Scheduler', () => {
       notifier.sent.filter((n: any) => n.userId === userId).map((n: any) => n.body).join(' | ');
     // 10:00 VN 01/11, thuê 01/11 → 02/11: chủ đồ phải phản hồi trước 00:00 02/11 (14 giờ)
     const orderId = unwrap(
-      await request(app).post('/api/v1/rentals').set(renterAuth).send({ toyId, startDate: '2026-11-01', endDate: '2026-11-02' }),
+      await request(app).post('/api/v1/rentals').set(renterAuth).send({ toyId, days: 2 }),
     ).id;
+    await makeLegacy(orderId, '2026-11-01', '2026-11-02');
+    await RentalOrder.updateOne({ _id: orderId }, { $set: { 'timer.dueAt': new Date('2026-11-01T17:00:00Z') } });
     notifier.sent.length = 0;
     clock.advanceHours(14);
     expect((await timerService.runDue()).processed).toBe(1);
@@ -164,7 +174,7 @@ describe('UC12: Rental Timers and Scheduler', () => {
 
   it('báo người thuê không bị trừ tiền khi đơn hết hạn thanh toán sau đủ số giờ', async () => {
     const orderId = unwrap(
-      await request(app).post('/api/v1/rentals').set(renterAuth).send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' }),
+      await request(app).post('/api/v1/rentals').set(renterAuth).send({ toyId, days: 3 }),
     ).id;
     await request(app).post(`/api/v1/rentals/${orderId}/accept`).set(ownerAuth);
     notifier.sent.length = 0;
@@ -176,7 +186,7 @@ describe('UC12: Rental Timers and Scheduler', () => {
 
   it('báo người thuê lý do từ chối và không bị trừ tiền', async () => {
     const orderId = unwrap(
-      await request(app).post('/api/v1/rentals').set(renterAuth).send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' }),
+      await request(app).post('/api/v1/rentals').set(renterAuth).send({ toyId, days: 3 }),
     ).id;
     notifier.sent.length = 0;
     const res = await request(app)
@@ -197,10 +207,10 @@ describe('UC12: Rental Timers and Scheduler', () => {
       { key: 'rental.receiptAutoConfirmHours', value: '24' },
     ]);
     const bodies = () => notifier.sent.map((n: any) => n.body).join(' | ');
-    const book = async (startDate: string, endDate: string) =>
-      unwrap(await request(app).post('/api/v1/rentals').set(renterAuth).send({ toyId, startDate, endDate })).id;
+    const book = async (days: number) =>
+      unwrap(await request(app).post('/api/v1/rentals').set(renterAuth).send({ toyId, days })).id;
 
-    await book('2026-11-05', '2026-11-07');
+    await book(3);
     notifier.sent.length = 0;
     clock.advanceHours(6);
     expect((await timerService.runDue()).processed).toBe(1);
@@ -208,7 +218,7 @@ describe('UC12: Rental Timers and Scheduler', () => {
     expect(bodies()).toContain('Thời hạn 6 giờ phản hồi đã hết');
     expect(bodies()).not.toMatch(/24 giờ/);
 
-    const unpaid = await book('2026-11-05', '2026-11-07');
+    const unpaid = await book(3);
     await request(app).post(`/api/v1/rentals/${unpaid}/accept`).set(ownerAuth);
     notifier.sent.length = 0;
     clock.advanceHours(3);
@@ -216,7 +226,7 @@ describe('UC12: Rental Timers and Scheduler', () => {
     expect(bodies()).toContain('Thời hạn 3 giờ thanh toán đã hết');
     expect(bodies()).toContain('không thanh toán đơn thuê trong vòng 3 giờ');
 
-    const shipped = await book('2026-11-10', '2026-11-12');
+    const shipped = await book(3);
     await request(app).post(`/api/v1/rentals/${shipped}/accept`).set(ownerAuth);
     await fund(renterId, 500_000);
     await request(app).post(`/api/v1/rentals/${shipped}/pay`).set(renterAuth);
@@ -232,7 +242,7 @@ describe('UC12: Rental Timers and Scheduler', () => {
     const res = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     const orderId = unwrap(res).id;
 
     await request(app).post(`/api/v1/rentals/${orderId}/accept`).set(ownerAuth);
@@ -254,11 +264,47 @@ describe('UC12: Rental Timers and Scheduler', () => {
     expect(checkOrder?.timer?.kind).toBe('RETURN_REMINDER');
   });
 
+  it('hết hạn xác nhận, hệ thống tự nhận đồ và ghi kỳ thuê từ ngày tự xác nhận', async () => {
+    const orderId = unwrap(
+      await request(app).post('/api/v1/rentals').set(renterAuth).send({ toyId, days: 3 }),
+    ).id;
+    await request(app).post(`/api/v1/rentals/${orderId}/accept`).set(ownerAuth);
+    await fund(renterId, 500_000);
+    await request(app).post(`/api/v1/rentals/${orderId}/pay`).set(renterAuth);
+    await request(app).post(`/api/v1/rentals/${orderId}/ship`).set(ownerAuth).attach('photos', JPEG, 'ship.jpg');
+
+    clock.advanceHours(48); // 2026-11-03T03:00Z = 10:00 giờ VN ngày 03/11
+    expect((await timerService.runDue()).processed).toBe(1);
+
+    const order = await RentalOrder.findById(orderId);
+    expect(order?.period?.startDate).toEqual(new Date('2026-11-03T00:00:00Z'));
+    expect(order?.period?.endDate).toEqual(new Date('2026-11-05T00:00:00Z'));
+    expect(order?.timer?.kind).toBe('RETURN_REMINDER');
+    // Thông báo cho cả hai bên nêu hạn trả
+    const bodies = notifier.sent.map((n: any) => n.body);
+    expect(bodies.filter((b: string) => b.includes('Hạn trả: hết ngày 05/11/2026.'))).toHaveLength(2);
+  });
+
+  it('đơn mới hết hạn phản hồi không lỗi khi chưa có period', async () => {
+    const orderId = unwrap(
+      await request(app).post('/api/v1/rentals').set(renterAuth).send({ toyId, days: 3 }),
+    ).id;
+    expect((await RentalOrder.findById(orderId))?.period?.startDate).toBeUndefined();
+
+    clock.advanceHours(24);
+    notifier.sent.length = 0;
+    const run = await timerService.runDue();
+
+    expect(run).toEqual({ processed: 1, failed: 0 });
+    expect((await RentalOrder.findById(orderId))?.status).toBe('EXPIRED');
+    expect(notifier.sent.map((n: any) => n.body).join(' | ')).toContain('trong vòng 24 giờ');
+  });
+
   it('reminds before the end and then daily when overdue', async () => {
     const res = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     const orderId = unwrap(res).id;
 
     await request(app).post(`/api/v1/rentals/${orderId}/accept`).set(ownerAuth);
@@ -273,8 +319,9 @@ describe('UC12: Rental Timers and Scheduler', () => {
       .set(renterAuth)
       .attach('photos', JPEG, 'receive.jpg');
 
-    // 1. Advance to reminder time: 2026-11-06T17:00:00Z
-    clock.set('2026-11-06T17:00:00Z');
+    // Nhận 2026-11-01 (giờ VN) thuê 3 ngày -> hết 2026-11-03T17:00Z.
+    // 1. Advance to reminder time: 2026-11-02T17:00:00Z
+    clock.set('2026-11-02T17:00:00Z');
     notifier.sent.length = 0;
     const run1 = await timerService.runDue();
     expect(run1.processed).toBe(1);
@@ -283,50 +330,49 @@ describe('UC12: Rental Timers and Scheduler', () => {
     expect(checkOrder?.status).toBe('IN_USE');
     expect(checkOrder?.timer).toMatchObject({
       kind: 'OVERDUE',
-      dueAt: new Date('2026-11-07T17:00:00.000Z'),
+      dueAt: new Date('2026-11-03T17:00:00.000Z'),
     });
     expect(notifier.sent.some((n: any) => n.userId === renterId)).toBe(true);
     expect(await OrderStatusHistory.countDocuments({ orderId, notes: /remind/i })).toBe(0);
 
-    // 2. Advance to overdue time: 2026-11-07T17:00:00Z
-    clock.set('2026-11-07T17:00:00Z');
+    // 2. Advance to overdue time: 2026-11-03T17:00:00Z
+    clock.set('2026-11-03T17:00:00Z');
     notifier.sent.length = 0;
     const run2 = await timerService.runDue();
     expect(run2.processed).toBe(1);
 
     checkOrder = await RentalOrder.findById(orderId);
     expect(checkOrder?.status).toBe('IN_USE');
-    expect(checkOrder?.lastReminderAt).toEqual(new Date('2026-11-07T17:00:00.000Z'));
-    // Next dueAt is rescheduled +24h -> 2026-11-08T17:00:00Z
+    expect(checkOrder?.lastReminderAt).toEqual(new Date('2026-11-03T17:00:00.000Z'));
+    // Next dueAt is rescheduled +24h -> 2026-11-04T17:00:00Z
     expect(checkOrder?.timer).toMatchObject({
       kind: 'OVERDUE',
-      dueAt: new Date('2026-11-08T17:00:00.000Z'),
+      dueAt: new Date('2026-11-04T17:00:00.000Z'),
     });
     expect(notifier.sent.some((n: any) => n.userId === renterId)).toBe(true);
     expect(notifier.sent.some((n: any) => n.userId === ownerId)).toBe(true);
   });
 
-  it('keeps a same-day booking pending until the end of the start day', async () => {
+  it('đơn mới đặt trong ngày: hạn phản hồi của chủ đồ = lúc tạo + ownerResponseHours', async () => {
     const res = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-01', endDate: '2026-11-02' });
+      .send({ toyId, days: 2 });
     expect(res.status).toBe(201);
-    expect(unwrap(res).timer).toMatchObject({
-      kind: 'OWNER_RESPONSE',
-      dueAt: '2026-11-01T17:00:00.000Z',
-    });
 
-    const run = await timerService.runDue();
-    expect(run.processed).toBe(0);
-    expect((await RentalOrder.findById(unwrap(res).id))?.status).toBe('PENDING');
+    const order = await RentalOrder.findById(unwrap(res).id);
+    expect(order?.timer?.kind).toBe('OWNER_RESPONSE');
+    expect(order?.timer?.dueAt).toEqual(new Date(clock.now().getTime() + 24 * 3_600_000));
+    // Chưa tới hạn thì timer không xử lý đơn
+    expect((await timerService.runDue()).processed).toBe(0);
+    expect(order?.status).toBe('PENDING');
   });
 
   it('sends one overdue reminder, not a backlog, after a late receipt', async () => {
     const res = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-01', endDate: '2026-11-02' });
+      .send({ toyId, days: 2 });
     const orderId = unwrap(res).id;
 
     await request(app).post(`/api/v1/rentals/${orderId}/accept`).set(ownerAuth);
@@ -337,7 +383,8 @@ describe('UC12: Rental Timers and Scheduler', () => {
       .set(ownerAuth)
       .attach('photos', JPEG, 'ship.jpg');
 
-    // Nhận đồ trễ ~6 ngày sau khi hết hạn thuê (hết hạn lúc 2026-11-02T17:00Z)
+    // Đơn cũ nhận đồ trễ ~6 ngày sau khi hết hạn thuê (hết hạn lúc 2026-11-02T17:00Z)
+    await makeLegacy(orderId, '2026-11-01', '2026-11-02');
     clock.set('2026-11-09T03:00:00Z');
     await request(app)
       .post(`/api/v1/rentals/${orderId}/receive`)
@@ -363,7 +410,7 @@ describe('UC12: Rental Timers and Scheduler', () => {
     const res = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     const orderId = unwrap(res).id;
 
     // Đã quá 24h nhưng scheduler chưa chạy
@@ -381,7 +428,7 @@ describe('UC12: Rental Timers and Scheduler', () => {
     const res = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     const orderId = unwrap(res).id;
 
     await request(app).post(`/api/v1/rentals/${orderId}/accept`).set(ownerAuth);
@@ -396,13 +443,13 @@ describe('UC12: Rental Timers and Scheduler', () => {
       .set(renterAuth)
       .attach('photos', JPEG, 'receive.jpg');
 
-    clock.set('2026-11-07T10:00:00Z');
+    clock.set('2026-11-03T10:00:00Z');
     await request(app)
       .post(`/api/v1/rentals/${orderId}/return`)
       .set(renterAuth)
       .attach('photos', JPEG, 'return.jpg');
 
-    // Advance 72h -> 2026-11-10T10:00:00Z
+    // Advance 72h -> 2026-11-06T10:00:00Z
     clock.advanceHours(72);
     const run = await timerService.runDue();
     expect(run.processed).toBe(1);
@@ -424,14 +471,14 @@ describe('UC12: Rental Timers and Scheduler', () => {
     const res1 = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     const orderId1 = unwrap(res1).id;
 
     const toy2 = await createRentToy(ownerId);
     const res2 = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId: toy2._id.toString(), startDate: '2026-11-10', endDate: '2026-11-12' });
+      .send({ toyId: toy2._id.toString(), days: 3 });
     const orderId2 = unwrap(res2).id;
 
     clock.advanceHours(24);
@@ -465,7 +512,7 @@ describe('UC12: Rental Timers and Scheduler', () => {
     const res = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     unwrap(res);
 
     clock.advanceHours(24);

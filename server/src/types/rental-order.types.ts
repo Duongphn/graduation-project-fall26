@@ -16,6 +16,8 @@ export interface HandoverCheckDto {
 export interface RentalSettings {
   ownerResponseHours: number;
   paymentHours: number;
+  /** Chủ đồ gửi hàng trong số giờ này kể từ lúc người thuê thanh toán */
+  shipHours: number;
   receiptAutoConfirmHours: number;
   settlementHours: number;
   returnReminderHours: number;
@@ -39,6 +41,7 @@ export interface RentalSettings {
 export const DEFAULT_RENTAL_SETTINGS: RentalSettings = {
   ownerResponseHours: 24,
   paymentHours: 12,
+  shipHours: 48,
   receiptAutoConfirmHours: 48,
   settlementHours: 48, // GB-22: the Owner inspects within 48 hours
   returnReminderHours: 24,
@@ -61,6 +64,7 @@ export const DEFAULT_RENTAL_SETTINGS: RentalSettings = {
 export const RENTAL_POLICY_FIELDS = [
   'ownerResponseHours',
   'paymentHours',
+  'shipHours',
   'receiptAutoConfirmHours',
   'settlementHours',
   'returnReminderHours',
@@ -151,7 +155,9 @@ export interface RentalOrderDto {
   toyId: string;
   renterId: string;
   ownerId: string;
-  period: DateRange;
+  /** Chỉ có từ lúc nhận đồ (đơn cũ có từ lúc tạo) */
+  period?: DateRange | undefined;
+  shipDueAt?: Date | undefined;
   pricing: RentalPricing;
   status: RentalOrderStatus;
   timer?: { kind: RentalTimerKind; dueAt: Date } | undefined;
@@ -378,7 +384,7 @@ export interface RentalOrderItemDto {
   code: string;
   role: 'renter' | 'owner' | 'admin';
   status: RentalOrderStatus;
-  period: DateRange;
+  period?: DateRange | undefined;
   pricing: RentalOrderItemPricingDto;
   toy?: RentalToySummaryDto | undefined;
   counterpart?: RentalCounterpartDto | undefined;
@@ -411,8 +417,6 @@ export interface RentalHistoryEntryDto {
 export interface RentalQuoteDto {
   available: boolean;
   pricing: RentalPricing;
-  conflicts: DateRange[];
-  suggestion?: DateRange | null | undefined;
 }
 
 export interface RentalListQuery {

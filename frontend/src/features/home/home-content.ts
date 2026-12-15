@@ -218,7 +218,7 @@ export interface Step {
 export const RENTAL_STEPS: Step[] = [
   {
     title: 'Chọn đồ, gửi yêu cầu',
-    description: 'Chọn ngày thuê. Chủ đồ xác nhận ngay trong ứng dụng.',
+    description: 'Chọn số ngày thuê. Chủ đồ xác nhận ngay trong ứng dụng.',
     image: stepChooseImage,
   },
   {

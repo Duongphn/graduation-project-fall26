@@ -1,7 +1,15 @@
 import { Types } from 'mongoose';
 import { type RentalOrderStatus, SYSTEM_ACTOR_ID } from '../constants/rental-order-status.js';
 import { type RentalOrderDoc } from '../models/rental-order.model.js';
-import { endOfStartDay, nextOverdueReminder, rentalEnd, returnReminderDue } from './rental-time.js';
+import {
+  endOfStartDay,
+  formatVnDate,
+  nextOverdueReminder,
+  rentalEnd,
+  requireRentalPeriod,
+  resolveRentalPeriod,
+  returnReminderDue,
+} from './rental-time.js';
 import { AppError } from '../utils/app-error.js';
 import { RentalOrderCore } from './rental-order-core.js';
 import { withOrderPolicy } from './rental-policy.js';
@@ -26,7 +34,9 @@ export class RentalSystemService extends RentalOrderCore {
     }
 
     const s = withOrderPolicy(await this.settings.getRentalSettings(), order.policy);
-    const dueAt = returnReminderDue(order.period.endDate, now, s);
+    // Đơn mới: kỳ thuê bắt đầu từ ngày tự xác nhận; đơn cũ giữ period đã có
+    const period = resolveRentalPeriod(order.period, now, order.pricing.days);
+    const dueAt = returnReminderDue(period.endDate, now, s);
 
     try {
       const updated = await this.transition({
@@ -42,6 +52,7 @@ export class RentalSystemService extends RentalOrderCore {
         set: {
           'handover.autoConfirmed': true,
           rentalStartedAt: now,
+          period,
           timer: {
             kind: 'RETURN_REMINDER',
             dueAt,
@@ -53,13 +64,13 @@ export class RentalSystemService extends RentalOrderCore {
         updated,
         'renter',
         'Đơn thuê đã tự động xác nhận nhận hàng',
-        `Thời hạn ${s.receiptAutoConfirmHours} giờ đã hết, đơn thuê tự động chuyển sang trạng thái đang sử dụng.`,
+        `Thời hạn ${s.receiptAutoConfirmHours} giờ đã hết, đơn thuê tự động chuyển sang trạng thái đang sử dụng. Hạn trả: hết ngày ${formatVnDate(period.endDate)}.`,
       );
       await this.notifyParty(
         updated,
         'owner',
         'Đơn thuê đã tự động xác nhận nhận hàng',
-        `Thời hạn ${s.receiptAutoConfirmHours} giờ đã hết, đơn thuê tự động chuyển sang trạng thái đang sử dụng.`,
+        `Thời hạn ${s.receiptAutoConfirmHours} giờ đã hết, đơn thuê tự động chuyển sang trạng thái đang sử dụng. Hạn trả: hết ngày ${formatVnDate(period.endDate)}.`,
       );
     } catch (err) {
       if (err instanceof AppError && err.code === 'INVALID_RENTAL_TRANSITION') {
@@ -138,6 +149,7 @@ export class RentalSystemService extends RentalOrderCore {
     const before = await this.rentalOrderModel.findById(orderId).select('timer period').lean();
     const cutAtStartDay =
       before?.timer?.dueAt != null &&
+      !!before.period?.startDate &&
       before.timer.dueAt.getTime() === endOfStartDay(before.period.startDate).getTime();
     // Chưa thanh toán nên không có tiền nào bị trừ
     const noCharge = ' Bạn không bị trừ tiền trong ví.';
@@ -212,7 +224,7 @@ export class RentalSystemService extends RentalOrderCore {
     }
 
     // Đã quá hạn (vd. nhận đồ trễ): bỏ lời nhắc "sắp hết hạn", gửi ngay một lời nhắc quá hạn
-    const end = rentalEnd(order.period.endDate);
+    const end = rentalEnd(requireRentalPeriod(order).endDate);
     const alreadyOverdue = end.getTime() <= now.getTime();
 
     const updated = await this.rentalOrderModel.findOneAndUpdate(

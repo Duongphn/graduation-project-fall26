@@ -69,11 +69,11 @@ describe('UC11: Settle Returned Rental (GOOD or DAMAGED)', () => {
     const toy = await createRentToy(ownerId);
     toyId = toy._id.toString();
 
-    // 1. Create order 11-05 to 11-07
+    // 1. Create order 3 ngày, nhận 11-01 -> hạn trả hết 11-03
     const created = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     orderId = unwrap(created).id;
 
     // 2. Accept
@@ -96,7 +96,7 @@ describe('UC11: Settle Returned Rental (GOOD or DAMAGED)', () => {
       .attach('photos', JPEG, 'receive.jpg');
 
     // 6. Return on-time
-    clock.set('2026-11-07T10:00:00Z');
+    clock.set('2026-11-03T10:00:00Z');
     await request(app)
       .post(`/api/v1/rentals/${orderId}/return`)
       .set(renterAuth)
@@ -114,7 +114,7 @@ describe('UC11: Settle Returned Rental (GOOD or DAMAGED)', () => {
     expect(data.status).toBe('COMPLETED');
     expect(data.settlement).toMatchObject({
       result: 'GOOD',
-      settledAt: '2026-11-07T10:00:00.000Z',
+      settledAt: '2026-11-03T10:00:00.000Z',
     });
     expect(data.timer).toBeUndefined();
 
@@ -158,7 +158,7 @@ describe('UC11: Settle Returned Rental (GOOD or DAMAGED)', () => {
     const created2 = await request(app)
       .post('/api/v1/rentals')
       .set(renter2Auth)
-      .send({ toyId: toy2._id.toString(), startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId: toy2._id.toString(), days: 3 });
     const orderId2 = unwrap(created2).id;
 
     await request(app).post(`/api/v1/rentals/${orderId2}/accept`).set(owner2Auth);
@@ -173,7 +173,7 @@ describe('UC11: Settle Returned Rental (GOOD or DAMAGED)', () => {
       .attach('photos', JPEG, 'receive.jpg');
 
     // Return 2 days late: L = 100_000
-    clock.set('2026-11-09T03:00:00Z');
+    clock.set('2026-11-05T03:00:00Z');
     await request(app)
       .post(`/api/v1/rentals/${orderId2}/return`)
       .set(renter2Auth)
@@ -210,7 +210,7 @@ describe('UC11: Settle Returned Rental (GOOD or DAMAGED)', () => {
     const created = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId: zeroDepToyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId: zeroDepToyId, days: 3 });
     const zeroOrderId = unwrap(created).id;
 
     await request(app).post(`/api/v1/rentals/${zeroOrderId}/accept`).set(ownerAuth);
@@ -225,7 +225,7 @@ describe('UC11: Settle Returned Rental (GOOD or DAMAGED)', () => {
       .attach('photos', JPEG, 'receive.jpg');
 
     // Return 2 days late: raw late fee 100k, capped at deposit 0 -> lateFee = 0
-    clock.set('2026-11-09T03:00:00Z');
+    clock.set('2026-11-05T03:00:00Z');
     await request(app)
       .post(`/api/v1/rentals/${zeroOrderId}/return`)
       .set(renterAuth)
@@ -346,12 +346,12 @@ describe('UC11: Settle Returned Rental (GOOD or DAMAGED)', () => {
     const orderIds: string[] = [];
 
     // A rental lasts at least 2 days (R03 III.2.2.1 (8)).
-    for (const [startDate, endDate] of [['2026-11-05', '2026-11-06'], ['2026-11-10', '2026-11-11']]) {
+    for (const days of [2, 2]) {
       const toy = await createRentToy(owner2Id);
       const created = await request(app)
         .post('/api/v1/rentals')
         .set(renterAuth)
-        .send({ toyId: toy._id.toString(), startDate, endDate });
+        .send({ toyId: toy._id.toString(), days });
       const id = unwrap(created).id;
       await request(app).post(`/api/v1/rentals/${id}/accept`).set(owner2Auth);
       await fund(renterId, 250_000);
@@ -402,8 +402,8 @@ describe('UC11: Settle Returned Rental (GOOD or DAMAGED)', () => {
   });
 
   it('rejects a damage report after the settlement deadline', async () => {
-    // Trả đồ lúc 2026-11-07T10:00Z, hạn đối soát là 72h sau; scheduler chưa chạy
-    clock.set('2026-11-10T10:00:00Z');
+    // Trả đồ lúc 2026-11-03T10:00Z, hạn đối soát là 72h sau; scheduler chưa chạy
+    clock.set('2026-11-06T10:00:00Z');
     const uploadedBefore = photoStorage.uploaded.length;
     const res = await request(app)
       .post(`/api/v1/rentals/${orderId}/settle`)

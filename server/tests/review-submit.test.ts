@@ -194,7 +194,7 @@ describe('UC24: submit and view rental reviews', () => {
     const created = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId: String(toy._id), startDate: '2026-11-05', endDate: '2026-11-06' });
+      .send({ toyId: String(toy._id), days: 2 });
     const id = created.body.data.id;
     await request(app).post(`/api/v1/rentals/${id}/accept`).set(ownerAuth);
     await fund(renterId, 500_000);

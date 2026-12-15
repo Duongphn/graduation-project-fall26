@@ -78,14 +78,14 @@ describe('UC19: Admin resolves a rental dispute', () => {
     renter: (await ledger.getOrCreateUserWallet(renterId)).balance,
   });
 
-  /** Đơn 05–07/11 (R = 150k, D = 200k), trả ngày `returnAt`, chủ đồ báo hư hỏng. */
-  const disputedOrder = async (returnAt = '2026-11-07T10:00:00Z') => {
+  /** Đơn 3 ngày, nhận 01/11 -> hạn trả hết 03/11 (R = 150k, D = 200k), trả ngày `returnAt`, chủ đồ báo hư hỏng. */
+  const disputedOrder = async (returnAt = '2026-11-03T10:00:00Z') => {
     clock.set('2026-11-01T03:00:00Z');
     const toy = await createRentToy(ownerId);
     const created = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId: toy._id.toString(), startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId: toy._id.toString(), days: 3 });
     const orderId = unwrap(created).id as string;
     await request(app).post(`/api/v1/rentals/${orderId}/accept`).set(ownerAuth);
     await fund(renterId, 500_000);
@@ -143,7 +143,7 @@ describe('UC19: Admin resolves a rental dispute', () => {
     const toAdmin = notifier.sent.find((n: any) => n.userId === adminId);
     expect(toAdmin.link).toBe(`/admin/disputes/${disputeId}`);
     const dispute = await Dispute.findById(disputeId);
-    expect(dispute?.timer?.dueAt?.toISOString()).toBe('2026-11-10T10:00:00.000Z');
+    expect(dispute?.timer?.dueAt?.toISOString()).toBe('2026-11-06T10:00:00.000Z');
   });
 
   it('lists open disputes and shows the evidence of both sides, Admin only', async () => {
@@ -159,7 +159,7 @@ describe('UC19: Admin resolves a rental dispute', () => {
       status: 'open',
       claimant: 'owner',
       frozenAmount: 350_000,
-      replyDueAt: '2026-11-10T10:00:00.000Z',
+      replyDueAt: '2026-11-06T10:00:00.000Z',
       order: { id: orderId, status: 'DISPUTING' },
       owner: { fullName: 'Chủ Đồ' },
       renter: { fullName: 'Người Thuê', trustScore: 80 },
@@ -259,7 +259,7 @@ describe('UC19: Admin resolves a rental dispute', () => {
 
   it('caps the compensation at the deposit left after the late fee (L + K ≤ D)', async () => {
     // Trả trễ 2 ngày: L = 100k
-    const { orderId, disputeId } = await disputedOrder('2026-11-09T03:00:00Z');
+    const { orderId, disputeId } = await disputedOrder('2026-11-05T03:00:00Z');
     afterReplyWindow();
     const res = await resolve(disputeId, {
       ruling: 'RENTER_AT_FAULT',
@@ -277,7 +277,7 @@ describe('UC19: Admin resolves a rental dispute', () => {
   // E2E 26/11 bug 3: after a ruling the cost breakdown follows the ruling, like the wallets
   it('shows the ruling split in the order breakdown for renter, owner and Admin', async () => {
     // Late 2 days (L = 100k), renter at fault 50%: K = min(100k, 200k − 100k) = 100k
-    const { orderId, disputeId } = await disputedOrder('2026-11-09T03:00:00Z');
+    const { orderId, disputeId } = await disputedOrder('2026-11-05T03:00:00Z');
     afterReplyWindow();
     const res = await resolve(disputeId, { ruling: 'RENTER_AT_FAULT', compensationRate: 50, adminDecision: DECISION });
     expect(res.status).toBe(200);

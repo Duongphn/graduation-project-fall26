@@ -362,7 +362,7 @@ export function ToyDetailPage() {
 
       <SimilarToys toy={data} />
 
-      {/* Màn hẹp, tin cho thuê: giá và lối tới lịch đặt thuê luôn trong tầm tay */}
+      {/* Màn hẹp, tin cho thuê: giá và lối tới thẻ đặt thuê luôn trong tầm tay */}
       {isRent && (
         <div className="toy-detail__bar">
           <p className="toy-detail__bar-price">
@@ -370,7 +370,7 @@ export function ToyDetailPage() {
             <span> / ngày</span>
           </p>
           <a href="#dat-thue" className="tf-btn tf-btn--primary tf-btn--inline">
-            Chọn ngày thuê
+            Chọn số ngày thuê
           </a>
         </div>
       )}

@@ -57,11 +57,11 @@ describe('UC10: Rental Return with Late Fee', () => {
     const toy = await createRentToy(ownerId);
     toyId = toy._id.toString();
 
-    // 1. Create order 2026-11-05 to 2026-11-07 (3 days: 150k rent + 200k deposit = 350k)
+    // 1. Create order 3 ngày, kỳ thuê tính từ lúc nhận 2026-11-01 -> 2026-11-03 (3 days: 150k rent + 200k deposit = 350k)
     const created = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId, days: 3 });
     orderId = unwrap(created).id;
 
     // 2. Owner accepts
@@ -85,8 +85,8 @@ describe('UC10: Rental Return with Late Fee', () => {
   });
 
   it('on-time return has no late fee', async () => {
-    // rentalEnd is 2026-11-07T17:00:00Z. Return at 10:00:00Z (on-time)
-    clock.set('2026-11-07T10:00:00Z');
+    // rentalEnd is 2026-11-03T17:00:00Z. Return at 10:00:00Z (on-time)
+    clock.set('2026-11-03T10:00:00Z');
 
     const res = await request(app)
       .post(`/api/v1/rentals/${orderId}/return`)
@@ -100,14 +100,14 @@ describe('UC10: Rental Return with Late Fee', () => {
     expect(data.returnInfo).toMatchObject({
       lateDays: 0,
       lateFee: 0,
-      requestedAt: '2026-11-07T10:00:00.000Z',
+      requestedAt: '2026-11-03T10:00:00.000Z',
       note: 'Đồ chơi còn rất mới, bé chơi rất thích!',
     });
     expect(data.returnInfo.photos).toHaveLength(1);
-    // Settlement timer is now + 48h (GB-22) -> 2026-11-09T10:00:00.000Z
+    // Settlement timer is now + 48h (GB-22) -> 2026-11-05T10:00:00.000Z
     expect(data.timer).toEqual({
       kind: 'SETTLEMENT',
-      dueAt: '2026-11-09T10:00:00.000Z',
+      dueAt: '2026-11-05T10:00:00.000Z',
     });
 
     const ownerNotif = notifier.sent.find(
@@ -118,10 +118,10 @@ describe('UC10: Rental Return with Late Fee', () => {
   });
 
   it('late return charges rounded-up days', async () => {
-    // rentalEnd is 2026-11-07T17:00:00Z.
-    // 2026-11-09T03:00:00Z is 34 hours past end -> ceil(34/24) = 2 days late
+    // rentalEnd is 2026-11-03T17:00:00Z.
+    // 2026-11-05T03:00:00Z is 34 hours past end -> ceil(34/24) = 2 days late
     // 2 days * 50_000 = 100_000
-    clock.set('2026-11-09T03:00:00Z');
+    clock.set('2026-11-05T03:00:00Z');
 
     const res = await request(app)
       .post(`/api/v1/rentals/${orderId}/return`)
@@ -134,7 +134,7 @@ describe('UC10: Rental Return with Late Fee', () => {
     expect(data.returnInfo).toMatchObject({
       lateDays: 2,
       lateFee: 100_000,
-      requestedAt: '2026-11-09T03:00:00.000Z',
+      requestedAt: '2026-11-05T03:00:00.000Z',
     });
 
     const ownerNotif = notifier.sent.find(
@@ -144,9 +144,22 @@ describe('UC10: Rental Return with Late Fee', () => {
     expect(ownerNotif.body).toContain('100.000');
   });
 
+  it('trả trễ 1 ngày so với hạn tính từ ngày nhận thì có phí trễ 1 ngày', async () => {
+    // Nhận 2026-11-01 (giờ VN), thuê 3 ngày -> hết ngày 2026-11-03 (17:00Z). 10 giờ sau hạn -> trễ 1 ngày
+    clock.set('2026-11-04T03:00:00Z');
+
+    const res = await request(app)
+      .post(`/api/v1/rentals/${orderId}/return`)
+      .set(renterAuth)
+      .attach('photos', JPEG, 'return.jpg');
+
+    expect(res.status).toBe(200);
+    expect(unwrap(res).returnInfo).toMatchObject({ lateDays: 1, lateFee: 50_000 });
+  });
+
   it('late fee never exceeds the deposit', async () => {
-    // 2026-11-12T03:00:00Z is > 4 days late (5 days * 50k = 250k > deposit 200k)
-    clock.set('2026-11-12T03:00:00Z');
+    // 2026-11-08T03:00:00Z is > 4 days late (5 days * 50k = 250k > deposit 200k)
+    clock.set('2026-11-08T03:00:00Z');
 
     const res = await request(app)
       .post(`/api/v1/rentals/${orderId}/return`)

@@ -56,7 +56,7 @@ const ROLE_VIEW: Record<RentalListRole, RoleView> = {
   renter: {
     title: 'Đơn thuê của tôi',
     lead: 'Theo dõi những món đồ chơi bạn đang thuê. Nhớ trả đúng hạn để được hoàn đủ tiền cọc nhé.',
-    emptyText: 'Chọn một món đồ chơi cho thuê, chọn ngày rồi gửi yêu cầu: đơn sẽ hiện ở đây.',
+    emptyText: 'Chọn một món đồ chơi cho thuê, chọn số ngày thuê rồi gửi yêu cầu: đơn sẽ hiện ở đây.',
     emptyAction: { to: PATHS.toys, label: 'Tìm đồ chơi để thuê' },
     actions: { ACCEPTED: 'Cần thanh toán', SHIPPING: 'Cần xác nhận nhận đồ' },
     waits: { PENDING: 'Chủ đồ phản hồi', RETURNING: 'Chủ đồ kiểm tra đồ trả' },
@@ -138,8 +138,9 @@ function RequestRow({ item, now, role }: { item: RentalOrderItem; now: number; r
   const untimed = UNTIMED_ACTIONS.includes(item.status)
   const actionText = view.actions[item.status]
   const waitText = view.waits[item.status]
-  const inUse = item.status === 'IN_USE'
-  const returnDue = inUse ? describeReturnDue(item.period.endDate, now) : null
+  const endDate = item.period?.endDate
+  const inUse = item.status === 'IN_USE' && Boolean(endDate)
+  const returnDue = inUse && endDate ? describeReturnDue(endDate, now) : null
   // Người thuê cần trả đồ từ ngày cuối của kỳ thuê
   const needsAction =
     Boolean(actionText && (untimed || remaining)) ||
@@ -156,8 +157,8 @@ function RequestRow({ item, now, role }: { item: RentalOrderItem; now: number; r
           </span>
           <span className="rental-row__title">{item.toy?.name ?? 'Tin đồ chơi đã ẩn hoặc bị xoá'}</span>
           <RowParties item={item} />
-          {inUse ? (
-            <ReturnDueLine endDate={item.period.endDate} now={now} role={role} />
+          {inUse && endDate ? (
+            <ReturnDueLine endDate={endDate} now={now} role={role} />
           ) : needsAction ? (
             <span className="rental-row__due">
               <Clock aria-hidden /> {actionText}
@@ -170,7 +171,7 @@ function RequestRow({ item, now, role }: { item: RentalOrderItem; now: number; r
           ) : null}
         </span>
         <span className="rental-row__period">
-          <RentalPeriod period={item.period} />
+          <RentalPeriod period={item.period} days={item.pricing.days} />
         </span>
         <span className="rental-row__money">
           <small>{view.moneyLabel}</small>

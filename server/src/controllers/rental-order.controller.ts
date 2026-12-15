@@ -4,7 +4,7 @@ import {
   validateCancelRentalInput,
   validateRejectRentalInput,
   validateRentalListQuery,
-  validateRentalPeriodInput,
+  validateRentalDaysInput,
   validateHandoverCheckInput,
   validateReturnRentalInput,
   validateSettleRentalInput,
@@ -20,7 +20,7 @@ export class RentalOrderController {
     next: NextFunction,
   ): Promise<void> => {
     try {
-      const input = validateRentalPeriodInput(req.body);
+      const input = validateRentalDaysInput(req.body);
       const data = await this.service.quote(req.auth!, input);
       res.status(200).json({ success: true, data });
     } catch (err) {
@@ -34,7 +34,7 @@ export class RentalOrderController {
     next: NextFunction,
   ): Promise<void> => {
     try {
-      const input = validateRentalPeriodInput(req.body);
+      const input = validateRentalDaysInput(req.body);
       const data = await this.service.create(req.auth!, input);
       res.status(201).json({ success: true, data });
     } catch (err) {

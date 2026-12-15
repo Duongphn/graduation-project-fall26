@@ -49,7 +49,9 @@ export function DisputeCaseCard({ dispute }: { dispute: DisputeDetail }) {
       <Descriptions column={1} size="small">
         <Descriptions.Item label="Đồ chơi">{dispute.toy?.title ?? '—'}</Descriptions.Item>
         <Descriptions.Item label="Đơn thuê">
-          {dispute.order.code} · {formatDate(dispute.rentalOrder.period.startDate)} → {formatDate(dispute.rentalOrder.period.endDate)}
+          {dispute.order.code}
+          {dispute.rentalOrder.period &&
+            ` · ${formatDate(dispute.rentalOrder.period.startDate)} → ${formatDate(dispute.rentalOrder.period.endDate)}`}
         </Descriptions.Item>
         <Descriptions.Item label="Chủ đồ">
           <Party party={dispute.owner} role="owner" />

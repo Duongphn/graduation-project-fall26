@@ -127,7 +127,7 @@ export function RentalPayPanel({ order, remaining }: RentalPayPanelProps) {
         Hạn thanh toán {order.timer ? formatDateTime(order.timer.dueAt) : ''} · <strong>{remaining}</strong>
       </p>
       <h2 id="pay-title" className="rental-decision__title">
-        Chủ đồ đã chấp nhận. Thanh toán để giữ lịch thuê
+        Chủ đồ đã chấp nhận. Thanh toán để giữ món đồ
       </h2>
 
       <dl className="rental-pay__ledger" aria-busy={wallet.isFetching}>

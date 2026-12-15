@@ -106,8 +106,8 @@ describe('rental-order.mapper', () => {
       expect(dto.pricing.platformFeeRate).toBeUndefined();
       expect(dto.toy).toEqual(toySummary);
       expect(dto.counterpart).toEqual(counterpartOwner);
-      expect(dto.period.startDate).toBe('2026-11-20');
-      expect(dto.period.endDate).toBe('2026-11-25');
+      expect(dto.period?.startDate).toBe('2026-11-20');
+      expect(dto.period?.endDate).toBe('2026-11-25');
     });
 
     it('preserves platformFee and platformFeeRate for owner', () => {
@@ -248,8 +248,21 @@ describe('rental-order.mapper', () => {
       expect(dto.toyId).toBe(dummyToyId.toString());
       expect(dto.renterId).toBe(dummyRenterId.toString());
       expect(dto.ownerId).toBe(dummyOwnerId.toString());
-      expect(dto.period.startDate).toBe('2026-11-20');
-      expect(dto.period.endDate).toBe('2026-11-25');
+      expect(dto.period?.startDate).toBe('2026-11-20');
+      expect(dto.period?.endDate).toBe('2026-11-25');
+    });
+
+    it('đơn chưa có period thì DTO không có key period', () => {
+      const dto = toRentalOrderDto({ ...baseOrderDoc, period: undefined } as any);
+      expect(dto).not.toHaveProperty('period');
+      const item = toRentalOrderItemDto({ ...baseOrderDoc, period: undefined, role: 'renter' } as any);
+      expect(item).not.toHaveProperty('period');
+    });
+
+    it('chuyển shipDueAt sang DTO khi có', () => {
+      const shipDueAt = new Date('2026-11-22T00:00:00.000Z');
+      expect(toRentalOrderDto({ ...baseOrderDoc, shipDueAt } as any).shipDueAt).toEqual(shipDueAt);
+      expect(toRentalOrderDto(baseOrderDoc as any)).not.toHaveProperty('shipDueAt');
     });
   });
 });

@@ -89,6 +89,7 @@ export const SETTING_KEYS = {
   rentalLateFeeMultiplier: 'rental.lateFeeMultiplier',
   rentalOwnerResponseHours: 'rental.ownerResponseHours',
   rentalPaymentHours: 'rental.paymentHours',
+  rentalShipHours: 'rental.shipHours',
   rentalReceiptAutoConfirmHours: 'rental.receiptAutoConfirmHours',
   rentalSettlementHours: 'rental.settlementHours',
   rentalDisputeReplyHours: 'rental.disputeReplyHours',
@@ -164,6 +165,16 @@ export const SYSTEM_SETTINGS: readonly SettingDefinition[] = [
     appliesTo: NEW_RENTALS,
     ...HOURS,
     defaultValue: DEFAULT_RENTAL_SETTINGS.paymentHours,
+  },
+  {
+    key: SETTING_KEYS.rentalShipHours,
+    group: 'RENTAL',
+    label: 'Hạn chủ đồ gửi hàng',
+    description:
+      'Tính từ lúc người thuê thanh toán. Quá hạn mà chủ đồ chưa gửi thì người thuê được huỷ không mất phí.',
+    appliesTo: NEW_RENTALS,
+    ...HOURS,
+    defaultValue: DEFAULT_RENTAL_SETTINGS.shipHours,
   },
   {
     key: SETTING_KEYS.rentalReceiptAutoConfirmHours,

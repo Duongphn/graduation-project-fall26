@@ -81,23 +81,13 @@ These endpoints do not require authentication (`request.auth`).
   ```
 - **Privacy & Status Guard**: Returns `404` for listings that are not `active`, missing, or marked as sold. Owner information strictly exposes only `id` and `displayName` (`fullName`).
 
-#### 3. Get Rental Availability Periods
-- **Method / Path**: `GET /api/v1/toys/:toyId/availability?from=YYYY-MM-DD&to=YYYY-MM-DD`
-- **Query Parameters**:
-  - `from` (string YYYY-MM-DD): Start date in UTC (must be current or future).
-  - `to` (string YYYY-MM-DD): Inclusive end date in UTC (window must not exceed 180 days).
+#### 3. Get Rental Availability
+- **Method / Path**: `GET /api/v1/toys/:toyId/availability` (no query parameters)
 - **Response Shape (`200 OK`)**:
   ```json
-  {
-    "periods": [
-      {
-        "startDate": "2026-10-20",
-        "endDate": "2026-10-25"
-      }
-    ]
-  }
+  { "available": false }
   ```
-- **Availability Rules**: Returns occupied date ranges from non-terminal rental orders. For sell listings, returns an empty array `[]`.
+- **Availability Rules**: `available` is `false` while the toy has a non-terminal rental order (each toy has at most one active order), otherwise `true`. Returns `404` for missing, inactive or sold listings.
 
 #### 4. Home Page Showcase
 - **Method / Path**: `GET /api/v1/toys/showcase`

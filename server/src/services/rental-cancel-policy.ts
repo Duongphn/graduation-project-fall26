@@ -13,9 +13,10 @@ export interface RentalCancelOrderInput {
     rentalFee: number;
     totalPayable: number;
   };
-  period: {
+  period?: {
     startDate: Date;
-  };
+  } | null;
+  shipDueAt?: Date | null;
 }
 
 export const decideRentalCancel = (
@@ -43,9 +44,11 @@ export const decideRentalCancel = (
         return { allowed: true, fee: 0, refund: order.pricing.totalPayable };
       }
       // RENTER cancels PAID
-      const rentalStartTime = startOfRental(order.period.startDate).getTime();
-      if (now.getTime() >= rentalStartTime) {
-        // Owner has not shipped by rental start date -> cancel without fee
+      // Quá hạn gửi hàng (đơn mới) hoặc đã tới ngày bắt đầu (đơn cũ có period) mà chủ đồ chưa gửi -> huỷ miễn phí
+      const pastShipDue = !!order.shipDueAt && now.getTime() >= order.shipDueAt.getTime();
+      const pastRentalStart =
+        !!order.period?.startDate && now.getTime() >= startOfRental(order.period.startDate).getTime();
+      if (pastShipDue || pastRentalStart) {
         return { allowed: true, fee: 0, refund: order.pricing.totalPayable };
       }
 

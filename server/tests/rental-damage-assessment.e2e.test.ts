@@ -81,7 +81,7 @@ describe('End-to-End: AI đối chiếu ảnh giao/trả & Tranh chấp Admin', 
     const created = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId: toy._id.toString(), startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId: toy._id.toString(), days: 3 });
     const orderId = created.body.data.id as string;
     await request(app).post(`/api/v1/rentals/${orderId}/accept`).set(ownerAuth);
     await request(app).post(`/api/v1/rentals/${orderId}/pay`).set(renterAuth).send({});

@@ -5,7 +5,7 @@ import { ImageGallery } from '../../../components/common'
 import { useListingPhotos } from '../../toy-listings/hooks/use-listing-photos'
 import type { ToyImage } from '../../toy-listings/toy-listing-api'
 import { useRentalHandover, type HandoverStep, type RentalOrderDetail } from '../rental-orders-api'
-import { formatDateTime, formatFullDate } from '../rental-display'
+import { endDateIfReceivedToday, formatDateTime, formatFullDate } from '../rental-display'
 import { HandoverCheckField, HandoverCheckNote } from './handover-check-field'
 import { handoverCheckSummary, useHandoverCheck } from './use-handover-check'
 import { RentalPhotoPicker } from './rental-photo-picker'
@@ -56,7 +56,9 @@ export function RentalHandoverPanel({ order, step, remaining }: RentalHandoverPa
       title: isShip ? 'Xác nhận đã giao đồ chơi?' : 'Xác nhận đã nhận đồ chơi?',
       content: isShip
         ? `Đơn chuyển sang “Đang giao” kèm ${files.length} ảnh tình trạng. Người thuê kiểm tra rồi xác nhận khi nhận được; ảnh không sửa được sau bước này. ${handoverCheckSummary(result)}`
-        : `Thời gian thuê bắt đầu tính ngay khi bạn xác nhận, hạn trả hết ngày ${formatFullDate(order.period.endDate)}. ${files.length} ảnh của bạn được lưu làm bằng chứng tình trạng lúc nhận.${
+        : `Thời gian thuê bắt đầu tính ${order.period ? 'ngay khi bạn xác nhận' : 'từ hôm nay'}, hạn trả hết ngày ${formatFullDate(
+            order.period?.endDate ?? endDateIfReceivedToday(order.pricing.days),
+          )}. ${files.length} ảnh của bạn được lưu làm bằng chứng tình trạng lúc nhận.${
             result.complete ? '' : ' Sau khi xác nhận, bạn có thể gửi khiếu nại thiếu bộ phận trong 24 giờ.'
           }`,
       okText: isShip ? 'Đã giao' : 'Đã nhận',
@@ -83,8 +85,16 @@ export function RentalHandoverPanel({ order, step, remaining }: RentalHandoverPa
 
       {isShip ? (
         <p className="rental-decision__text">
-          Người thuê đặt nhận ngày <strong>{formatFullDate(order.period.startDate)}</strong>. Trước khi gửi, chụp đồ chơi
-          từ nhiều góc: toàn thân, chi tiết dễ hỏng, vết xước sẵn có và phụ kiện kèm theo. Ảnh là căn cứ tình trạng khi
+          {order.shipDueAt ? (
+            <>
+              Gửi hàng trước <strong>{formatDateTime(order.shipDueAt)}</strong>, quá hạn người thuê được huỷ đơn miễn phí.
+            </>
+          ) : order.period ? (
+            <>
+              Người thuê đặt nhận ngày <strong>{formatFullDate(order.period.startDate)}</strong>.
+            </>
+          ) : null}{' '}
+          Trước khi gửi, chụp đồ chơi từ nhiều góc: toàn thân, chi tiết dễ hỏng, vết xước sẵn có và phụ kiện kèm theo. Ảnh là căn cứ tình trạng khi
           quyết toán tiền cọc.
         </p>
       ) : (

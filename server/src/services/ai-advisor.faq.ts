@@ -124,7 +124,7 @@ export const ADVISOR_FAQ: readonly FaqEntry[] = [
       'tu choi yeu cau',
     ],
     answer:
-      'Sau khi bạn gửi yêu cầu thuê, chủ đồ chơi có thời hạn để đồng ý hoặc từ chối; quá hạn không phản hồi thì yêu cầu tự hết hạn và bạn chưa bị trừ tiền. Sau khi chủ đồng ý, nếu bạn không thanh toán trong thời hạn thì đơn cũng tự hết hạn. Bạn cũng có thể tự huỷ: vào Đơn thuê của tôi, mở đơn và bấm "Huỷ đơn thuê" (nêu lý do). Đơn chưa thanh toán huỷ không mất phí; đơn đã thanh toán thì phí huỷ được tính trên tiền thuê theo mức ToyFlow quy định, phần còn lại (gồm tiền cọc) được hoàn về ví, và nếu tới ngày nhận mà chủ đồ chưa giao thì bạn được hoàn đủ. Khi chủ đồ chơi đã giao đồ thì không huỷ được nữa, nếu có vấn đề bạn mở khiếu nại.',
+      'Sau khi bạn gửi yêu cầu thuê, chủ đồ chơi có thời hạn để đồng ý hoặc từ chối; quá hạn không phản hồi thì yêu cầu tự hết hạn và bạn chưa bị trừ tiền. Sau khi chủ đồng ý, nếu bạn không thanh toán trong thời hạn thì đơn cũng tự hết hạn. Bạn cũng có thể tự huỷ: vào Đơn thuê của tôi, mở đơn và bấm "Huỷ đơn thuê" (nêu lý do). Đơn chưa thanh toán huỷ không mất phí; đơn đã thanh toán thì phí huỷ được tính trên tiền thuê theo mức ToyFlow quy định, phần còn lại (gồm tiền cọc) được hoàn về ví, và nếu quá hạn gửi hàng (tính từ lúc bạn thanh toán) mà chủ đồ chưa gửi thì bạn được huỷ miễn phí và hoàn đủ. Khi chủ đồ chơi đã gửi đồ thì không huỷ được nữa, nếu có vấn đề bạn mở khiếu nại.',
   },
   {
     topic: 'payment',
@@ -190,7 +190,7 @@ export const ADVISOR_FAQ: readonly FaqEntry[] = [
     topic: 'extend',
     keywords: ['gia han', 'thue them', 'keo dai', 'them ngay thue', 'muon them ngay'],
     answer:
-      'Hiện ToyFlow chưa có chức năng gia hạn đơn thuê. Nếu muốn dùng tiếp, bạn đặt thêm một đơn thuê mới cho những ngày tiếp theo khi lịch của đồ chơi còn trống; đơn hiện tại vẫn cần trả đúng hạn để tránh phí trễ.',
+      'Hiện ToyFlow chưa có chức năng gia hạn đơn thuê. Nếu muốn dùng tiếp, bạn đặt thêm một đơn thuê mới sau khi đơn hiện tại kết thúc, vì mỗi món đồ chỉ có một đơn đang hoạt động tại một thời điểm; đơn hiện tại vẫn cần trả đúng hạn để tránh phí trễ.',
   },
   {
     topic: 'rental_period',
@@ -205,7 +205,7 @@ export const ADVISOR_FAQ: readonly FaqEntry[] = [
       'lich trong',
     ],
     answer:
-      'Bạn chọn ngày nhận và ngày trả ngay trên trang chi tiết đồ chơi; lịch hiển thị những ngày đã có người thuê. Ngày bắt đầu phải từ hôm nay trở đi; số ngày thuê tối đa và khoảng thời gian được đặt trước theo quy định của ToyFlow, chọn quá thì hệ thống sẽ báo. Số ngày thuê tính cả ngày nhận và ngày trả.',
+      'Bạn chọn số ngày thuê ngay trên trang chi tiết đồ chơi. Thời gian thuê tính từ ngày bạn nhận được đồ (ngày nhận là ngày thứ nhất), nên không cần chọn ngày cụ thể. Số ngày thuê tối thiểu và tối đa theo quy định của ToyFlow, chọn quá thì hệ thống sẽ báo. Mỗi món đồ chỉ có một đơn đang hoạt động; nếu đồ đang được thuê thì bạn chờ đơn đó kết thúc.',
   },
   {
     topic: 'how_to_rent',
@@ -219,7 +219,7 @@ export const ADVISOR_FAQ: readonly FaqEntry[] = [
       'lam sao thue',
     ],
     answer:
-      'Các bước thuê trên ToyFlow: 1) Mở tin "Cho thuê", chọn ngày nhận và ngày trả rồi gửi yêu cầu. 2) Chủ đồ chơi đồng ý yêu cầu. 3) Bạn thanh toán tiền thuê và tiền cọc từ ví ToyFlow trong thời hạn quy định. 4) Khi giao nhận, hai bên chụp ảnh tình trạng đồ chơi. 5) Hết hạn thuê, bạn trả đồ kèm ảnh; chủ đồ chơi xác nhận xong thì tiền cọc được hoàn. Bạn cần xác minh danh tính trước khi thuê.',
+      'Các bước thuê trên ToyFlow: 1) Mở tin "Cho thuê", chọn số ngày thuê rồi gửi yêu cầu. 2) Chủ đồ chơi đồng ý yêu cầu. 3) Bạn thanh toán tiền thuê và tiền cọc từ ví ToyFlow trong thời hạn quy định; chủ đồ chơi gửi hàng trước hạn gửi hàng. 4) Khi giao nhận, hai bên chụp ảnh tình trạng đồ chơi; thời gian thuê tính từ ngày bạn nhận đồ. 5) Hết hạn thuê, bạn trả đồ kèm ảnh; chủ đồ chơi xác nhận xong thì tiền cọc được hoàn. Bạn cần xác minh danh tính trước khi thuê.',
   },
   {
     topic: 'buy',

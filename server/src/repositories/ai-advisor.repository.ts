@@ -56,16 +56,11 @@ export class MongoAiAdvisorRepository implements AdvisorCatalogPort, AdvisorUsag
   }
 
   public async findActive(query: AdvisorToyQuery): Promise<AdvisorToyRecord[]> {
-    // BR-01: tin đã được Admin duyệt (active), chưa bán, chưa có đơn thuê đang chiếm lịch hiện tại,
+    // BR-01: tin đã được Admin duyệt (active), chưa bán, chưa có đơn thuê đang hoạt động,
     // chủ đồ không bị khoá, không phải tin của người hỏi; chỉ tin cho thuê hoặc đang bán, không gợi ý đồ tặng.
-    const now = new Date();
     const [soldIds, rentedIds, lockedOwnerIds] = await Promise.all([
       this.catalogPorts.getSoldToyIds(),
-      RentalOrder.distinct('toyId', {
-        status: { $nin: TERMINAL_RENTAL_STATUSES },
-        'period.startDate': { $lte: now },
-        'period.endDate': { $gte: now },
-      }),
+      RentalOrder.distinct('toyId', { status: { $nin: TERMINAL_RENTAL_STATUSES } }),
       User.find({ status: { $ne: 'ACTIVE' } }).distinct('_id'),
     ]);
     const excludedToyIds = [
@@ -107,14 +102,9 @@ export class MongoAiAdvisorRepository implements AdvisorCatalogPort, AdvisorUsag
     const normalizedMessage = normalizeVietnamese(message);
     if (normalizedMessage.length < 4) return false;
 
-    const now = new Date();
     const [soldIds, rentedIds, lockedOwnerIds] = await Promise.all([
       this.catalogPorts.getSoldToyIds(),
-      RentalOrder.distinct('toyId', {
-        status: { $nin: TERMINAL_RENTAL_STATUSES },
-        'period.startDate': { $lte: now },
-        'period.endDate': { $gte: now },
-      }),
+      RentalOrder.distinct('toyId', { status: { $nin: TERMINAL_RENTAL_STATUSES } }),
       User.find({ status: { $ne: 'ACTIVE' } }).distinct('_id'),
     ]);
     const excludedToyIds = [

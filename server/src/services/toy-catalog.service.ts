@@ -1,6 +1,5 @@
 import { AppError } from '../utils/app-error.js';
 import type {
-  OccupiedRentalPeriod,
   SearchSuggestion,
   ToyCatalogReadPort,
   ToyDetailDto,
@@ -132,19 +131,15 @@ export class ToyCatalogService {
     return detail;
   }
 
-  public async getAvailability(
-    toyId: string,
-    from: Date,
-    to: Date,
-  ): Promise<{ periods: OccupiedRentalPeriod[] }> {
-    // Verify listing is active and available (a sold toy has no calendar)
+  public async getAvailability(toyId: string): Promise<{ available: boolean }> {
+    // Tin phải còn hoạt động và chưa bán
     const detail = await this.readPort.findActiveDetail(toyId);
     if (!detail || detail.sold) {
       throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin đồ chơi hoặc tin không còn hoạt động.');
     }
 
-    const periods = await this.readPort.findAvailability(toyId, from, to);
-    return { periods };
+    const rented = await this.readPort.hasActiveRental(toyId);
+    return { available: !rented };
   }
 
   public async list(query: ToyCatalogQuery): Promise<ToyCatalogPage> {

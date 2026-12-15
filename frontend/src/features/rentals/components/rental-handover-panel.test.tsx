@@ -21,6 +21,19 @@ const paid = {
   period: { startDate: '2026-11-05', endDate: '2026-11-07' },
 } as unknown as RentalOrderDetail
 
+const newPaid = {
+  id: '64b000000000000000000062',
+  status: 'PAID',
+  pricing: { days: 3 },
+  shipDueAt: '2026-11-07T03:00:00.000Z',
+} as unknown as RentalOrderDetail
+
+const newShipping = {
+  id: '64b000000000000000000063',
+  status: 'SHIPPING',
+  pricing: { days: 3 },
+} as unknown as RentalOrderDetail
+
 const renderShip = () => {
   const { container } = renderWithProviders(<RentalHandoverPanel order={paid} step="ship" />)
   return { container, user: userEvent.setup() }
@@ -85,6 +98,38 @@ describe('RentalHandoverPanel: completeness check', () => {
     )
     expect(screen.getByText('Đủ như mô tả')).toBeInTheDocument()
     expect(screen.getByText('Thiếu chi tiết: Thiếu pin sạc')).toBeInTheDocument()
+  })
+})
+
+describe('RentalHandoverPanel: đơn chưa có kỳ thuê', () => {
+  it('chủ đồ thấy hạn gửi hàng theo giờ Việt Nam', () => {
+    renderWithProviders(<RentalHandoverPanel order={newPaid} step="ship" />)
+    expect(screen.getByText(/Gửi hàng trước/)).toHaveTextContent(/10:00.*07\/11\/2026/)
+    expect(screen.queryByText(/Người thuê đặt nhận ngày/)).not.toBeInTheDocument()
+  })
+
+  it('đơn cũ vẫn hiện ngày người thuê đặt nhận', () => {
+    renderShip()
+    expect(screen.getByText(/Người thuê đặt nhận ngày/)).toBeInTheDocument()
+  })
+
+  it('người thuê thấy hạn trả tính từ hôm nay theo giờ Việt Nam', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 17:30Z ngày 06/11 = 00:30 ngày 07/11 giờ VN: ngày VN khác ngày UTC
+    vi.setSystemTime(new Date('2026-11-06T17:30:00Z'))
+    try {
+      const { container } = renderWithProviders(<RentalHandoverPanel order={newShipping} step="receive" />)
+      const user = userEvent.setup()
+      await addPhoto(container, user)
+      await user.click(screen.getByRole('radio', { name: /Đủ như mô tả/ }))
+      await user.click(screen.getByRole('button', { name: /Xác nhận đã nhận/ }))
+      const dialog = await screen.findByRole('dialog')
+      expect(
+        within(dialog).getByText(/Thời gian thuê bắt đầu tính từ hôm nay, hạn trả hết ngày 09\/11\/2026/),
+      ).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

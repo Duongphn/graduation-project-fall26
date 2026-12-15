@@ -37,7 +37,9 @@ export function RentalCancelAction({ order, role, now }: RentalCancelActionProps
     : !isRenter
       ? `Người thuê được hoàn đủ ${formatVnd(preview.refund)}.`
       : preview.feeWaived
-        ? `Chủ đồ chưa giao đúng ngày nhận nên bạn được hoàn đủ ${formatVnd(preview.refund)}.`
+        ? order.period
+          ? `Chủ đồ chưa giao đúng ngày nhận nên bạn được hoàn đủ ${formatVnd(preview.refund)}.`
+          : `Chủ đồ chưa gửi hàng trước hạn nên bạn được hoàn đủ ${formatVnd(preview.refund)}.`
         : `Huỷ bây giờ mất phí khoảng ${formatVnd(preview.fee)}, hoàn ${formatVnd(preview.refund)} về ví.`
 
   return (
@@ -87,8 +89,10 @@ export function RentalCancelAction({ order, role, now }: RentalCancelActionProps
           )}
           <p className="rental-cancel__calendar">
             <CalendarX2 aria-hidden />
-            Lịch từ {formatFullDate(order.period.startDate)} đến {formatFullDate(order.period.endDate)} được mở lại cho
-            người khác đặt. Không hoàn tác được sau khi huỷ.
+            {order.period
+              ? `Lịch từ ${formatFullDate(order.period.startDate)} đến ${formatFullDate(order.period.endDate)} được mở lại cho người khác đặt.`
+              : 'Đồ chơi được mở lại cho người khác thuê.'}{' '}
+            Không hoàn tác được sau khi huỷ.
           </p>
         </div>
       </ReasonModal>

@@ -15,7 +15,6 @@ import { type IUser, User } from '../models/user.model.js';
 import { vnToday } from '../services/rental-time.js';
 import {
   type RentalCounterpartDto,
-  type RentalPeriod,
   type RentalToySummaryDto,
 } from '../types/rental-order.types.js';
 import { slugify } from '../utils/slug.js';
@@ -46,28 +45,15 @@ export class RentalOrderRepository {
     this.userModel = userModel;
   }
 
-  public async findOccupied(
-    toyId: string,
-    from: Date,
-    to: Date,
-    session?: ClientSession,
-  ): Promise<RentalPeriod[]> {
-    const docs = await this.model
-      .find({
+  /** Món còn đơn chưa kết thúc: mỗi món chỉ có một đơn hoạt động tại một thời điểm */
+  public async hasActiveOrder(toyId: string, session?: ClientSession): Promise<boolean> {
+    const found = await this.model
+      .exists({
         toyId: new Types.ObjectId(toyId),
         status: { $nin: TERMINAL_RENTAL_STATUSES },
-        'period.startDate': { $lte: to },
-        'period.endDate': { $gte: from },
       })
-      .select('period')
-      .sort({ 'period.startDate': 1 })
-      .session(session ?? null)
-      .lean();
-
-    return docs.map((d) => ({
-      startDate: d.period.startDate,
-      endDate: d.period.endDate,
-    }));
+      .session(session ?? null);
+    return found !== null;
   }
 
   public async listForParty(

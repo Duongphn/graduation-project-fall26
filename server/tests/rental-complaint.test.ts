@@ -33,7 +33,7 @@ describe('UC17–UC18: renter complaint and the reply of the other party', () =>
     const created = await request(app)
       .post('/api/v1/rentals')
       .set(renterAuth)
-      .send({ toyId: toy._id.toString(), startDate: '2026-11-05', endDate: '2026-11-07' });
+      .send({ toyId: toy._id.toString(), days: 3 });
     const orderId = created.body.data.id as string;
     await request(app).post(`/api/v1/rentals/${orderId}/accept`).set(ownerAuth);
     await fund(renterId, 500_000);

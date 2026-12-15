@@ -82,6 +82,7 @@ export const publicSettingsSchema = z
         ownerResponseHours: z.number().describe('The Owner answers a rental request within these hours'),
         paymentHours: z.number().describe('The Renter pays an accepted request within these hours'),
         maxDays: z.number().describe('Longest rental period, in days'),
+        shipHours: z.number().describe('The Owner ships within these hours of payment'),
         receiptAutoConfirmHours: z
           .number()
           .describe('A shipped toy counts as received after these hours without confirmation'),
