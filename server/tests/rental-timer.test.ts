@@ -143,6 +143,52 @@ describe('UC12: Rental Timers and Scheduler', () => {
     expect(payRes.status).toBe(409);
   });
 
+  // Test prod 11/12: thuê từ hôm nay thì hạn bị cắt ở 00:00 sau ngày bắt đầu, thông báo không được ghi "24 giờ";
+  // người thuê được báo không bị trừ tiền
+  it('nói hạn hết theo ngày bắt đầu thuê và không trừ tiền khi hạn bị cắt ở 00:00 sau ngày bắt đầu', async () => {
+    const bodiesOf = (userId: string) =>
+      notifier.sent.filter((n: any) => n.userId === userId).map((n: any) => n.body).join(' | ');
+    // 10:00 VN 01/11, thuê 01/11 → 02/11: chủ đồ phải phản hồi trước 00:00 02/11 (14 giờ)
+    const orderId = unwrap(
+      await request(app).post('/api/v1/rentals').set(renterAuth).send({ toyId, startDate: '2026-11-01', endDate: '2026-11-02' }),
+    ).id;
+    notifier.sent.length = 0;
+    clock.advanceHours(14);
+    expect((await timerService.runDue()).processed).toBe(1);
+    expect((await RentalOrder.findById(orderId))?.status).toBe('EXPIRED');
+    expect(bodiesOf(renterId)).toContain('không phản hồi yêu cầu thuê trước khi hết ngày bắt đầu thuê');
+    expect(bodiesOf(renterId)).toContain('Bạn không bị trừ tiền trong ví.');
+    expect(bodiesOf(ownerId)).toContain('Đã hết ngày bắt đầu thuê mà bạn chưa phản hồi');
+    expect(bodiesOf(renterId) + bodiesOf(ownerId)).not.toMatch(/\d+ giờ/);
+  });
+
+  it('báo người thuê không bị trừ tiền khi đơn hết hạn thanh toán sau đủ số giờ', async () => {
+    const orderId = unwrap(
+      await request(app).post('/api/v1/rentals').set(renterAuth).send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' }),
+    ).id;
+    await request(app).post(`/api/v1/rentals/${orderId}/accept`).set(ownerAuth);
+    notifier.sent.length = 0;
+    clock.advanceHours(12);
+    expect((await timerService.runDue()).processed).toBe(1);
+    const renterBody = notifier.sent.find((n: any) => n.userId === renterId)?.body;
+    expect(renterBody).toBe('Thời hạn 12 giờ thanh toán đã hết. Đơn thuê đã hết hạn. Bạn không bị trừ tiền trong ví.');
+  });
+
+  it('báo người thuê lý do từ chối và không bị trừ tiền', async () => {
+    const orderId = unwrap(
+      await request(app).post('/api/v1/rentals').set(renterAuth).send({ toyId, startDate: '2026-11-05', endDate: '2026-11-07' }),
+    ).id;
+    notifier.sent.length = 0;
+    const res = await request(app)
+      .post(`/api/v1/rentals/${orderId}/reject`)
+      .set(ownerAuth)
+      .send({ reason: 'Đồ chơi đang cần sửa chữa.' });
+    expect(res.status).toBe(200);
+    expect(notifier.sent.find((n: any) => n.userId === renterId)?.body).toBe(
+      'Chủ đồ chơi đã từ chối yêu cầu thuê: Đồ chơi đang cần sửa chữa. Bạn không bị trừ tiền trong ví.',
+    );
+  });
+
   // Review 20/11, rental bug 9: the texts said 24 / 12 / 48 giờ whatever the Admin configured.
   it('writes the configured hours in the expiry and auto-confirm notifications', async () => {
     await SystemSetting.create([

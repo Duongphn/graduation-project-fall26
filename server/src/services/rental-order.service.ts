@@ -380,7 +380,8 @@ export class RentalOrderService extends RentalOrderCore {
       updated,
       'renter',
       'Yêu cầu thuê bị từ chối',
-      `Chủ đồ chơi đã từ chối yêu cầu thuê: ${reason}`,
+      // Test prod 11/12: yêu cầu chưa thanh toán nên không có tiền nào bị trừ
+      `Chủ đồ chơi đã từ chối yêu cầu thuê: ${reason.replace(/[.!?…]+$/u, '')}. Bạn không bị trừ tiền trong ví.`,
     );
 
     return toRentalOrderDto(updated);

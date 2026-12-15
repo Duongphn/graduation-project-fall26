@@ -296,7 +296,11 @@ export function computeFinancialBreakdown(
       }
       break;
     case 'WAITING_PAYMENT':
-      ownerDescription = 'Đang chờ người thuê thực hiện thanh toán.';
+      // Đơn Chờ duyệt đang chờ chủ đồ, chưa phải chờ người thuê thanh toán (test prod 11/12)
+      ownerDescription =
+        order.status === 'PENDING'
+          ? 'Yêu cầu đang chờ bạn duyệt. Người thuê chỉ thanh toán sau khi bạn chấp nhận.'
+          : 'Đang chờ người thuê thực hiện thanh toán.';
       break;
     case 'ESCROW_HELD':
       ownerDescription =
