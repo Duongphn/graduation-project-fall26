@@ -107,6 +107,49 @@ function parseResult(text: string): Omit<DamageAssessmentAiResult, 'usage'> {
   return result;
 }
 
+const MAX_TRANSIENT_ATTEMPTS = 5;
+const TRANSIENT_BACKOFF_MS = [600, 1_100, 1_800, 2_400] as const;
+const ATTEMPT_STALL_TIMEOUT_MS = 8_500;
+const MIN_RETRY_HEADROOM_MS = 2_500;
+const TRANSIENT_ERROR_RE =
+  /\b(429|502|503|504)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|ECONNRESET|ETIMEDOUT|fetch failed|socket hang up/i;
+
+class AttemptStallError extends Error {
+  public constructor(ms: number) {
+    super(`Gemini attempt stalled after ${ms} ms.`);
+  }
+}
+
+function isTransientGeminiError(error: unknown): boolean {
+  if (error instanceof InvalidDamageAssessmentResponseError) return false;
+  if (error instanceof AttemptStallError) return true;
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  if (/PerDay|GenerateRequestsPerDay/i.test(message)) return false;
+  if (typeof error === 'object' && error !== null && 'status' in error) {
+    const status = (error as { status?: unknown }).status;
+    if (status === 429 || status === 502 || status === 503 || status === 504) return true;
+  }
+  return TRANSIENT_ERROR_RE.test(message);
+}
+
+function sleepAbortable(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new Error('Aborted'));
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new Error('Aborted'));
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 export class GeminiDamageAssessmentClient implements DamageAssessmentAi {
   private models: DamageGeminiModels | null;
 
@@ -132,36 +175,92 @@ export class GeminiDamageAssessmentClient implements DamageAssessmentAi {
     add('ẢNH TRẢ', request.returnPhotos);
 
     const controller = new AbortController();
+    const deadline = Date.now() + this.options.timeoutMs;
+    let timedOut = false;
     let timer: NodeJS.Timeout | undefined;
-    const call = this.getModels().generateContent({
-      model: this.options.modelName,
-      contents: [{ role: 'user', parts }],
-      config: {
-        systemInstruction: DAMAGE_ASSESSMENT_SYSTEM_INSTRUCTION,
-        responseMimeType: 'application/json',
-        responseJsonSchema: DAMAGE_ASSESSMENT_SCHEMA,
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        maxOutputTokens: 1_200,
-        abortSignal: controller.signal,
-      },
-    });
+    const timeoutError = new Error(`Gemini không phản hồi sau ${this.options.timeoutMs} ms.`);
     const timeout = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
+        timedOut = true;
         controller.abort();
-        reject(new Error(`Gemini không phản hồi sau ${this.options.timeoutMs} ms.`));
+        reject(timeoutError);
       }, this.options.timeoutMs);
     });
+    // Prevent unhandled rejection if timeout fires right after a non-timeout error settles
+    timeout.catch(() => undefined);
+
+    const runWithTransientRetry = async (): Promise<DamageAssessmentAiResult> => {
+      let lastError: unknown;
+      for (let attempt = 1; attempt <= MAX_TRANSIENT_ATTEMPTS; attempt += 1) {
+        const attemptController = new AbortController();
+        const forwardAbort = () => attemptController.abort();
+        if (controller.signal.aborted) {
+          attemptController.abort();
+        } else {
+          controller.signal.addEventListener('abort', forwardAbort, { once: true });
+        }
+        let attemptTimer: NodeJS.Timeout | undefined;
+        try {
+          const remainingBeforeAttempt = deadline - Date.now();
+          const useStallGuard =
+            attempt < MAX_TRANSIENT_ATTEMPTS &&
+            remainingBeforeAttempt > ATTEMPT_STALL_TIMEOUT_MS + MIN_RETRY_HEADROOM_MS;
+
+          const call = this.getModels().generateContent({
+            model: this.options.modelName,
+            contents: [{ role: 'user', parts }],
+            config: {
+              systemInstruction: DAMAGE_ASSESSMENT_SYSTEM_INSTRUCTION,
+              responseMimeType: 'application/json',
+              responseJsonSchema: DAMAGE_ASSESSMENT_SCHEMA,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              maxOutputTokens: 700,
+              abortSignal: attemptController.signal,
+            },
+          });
+
+          const response = useStallGuard
+            ? await Promise.race([
+                call,
+                new Promise<never>((_resolve, reject) => {
+                  attemptTimer = setTimeout(() => {
+                    attemptController.abort();
+                    reject(new AttemptStallError(ATTEMPT_STALL_TIMEOUT_MS));
+                  }, ATTEMPT_STALL_TIMEOUT_MS);
+                }),
+              ])
+            : await call;
+
+          const parsed = parseResult(response.text ?? '');
+          return {
+            ...parsed,
+            usage: {
+              input: response.usageMetadata?.promptTokenCount ?? 0,
+              output: response.usageMetadata?.candidatesTokenCount ?? 0,
+              thoughts: response.usageMetadata?.thoughtsTokenCount ?? 0,
+            },
+          };
+        } catch (error) {
+          lastError = error;
+          if (timedOut || controller.signal.aborted || attempt >= MAX_TRANSIENT_ATTEMPTS || !isTransientGeminiError(error)) {
+            throw error;
+          }
+          const backoffMs = error instanceof AttemptStallError ? 250 : (TRANSIENT_BACKOFF_MS[attempt - 1] ?? 1_000);
+          const remainingMs = deadline - Date.now();
+          if (remainingMs <= backoffMs + MIN_RETRY_HEADROOM_MS) {
+            throw error;
+          }
+          await sleepAbortable(backoffMs, controller.signal);
+        } finally {
+          clearTimeout(attemptTimer);
+          controller.signal.removeEventListener('abort', forwardAbort);
+        }
+      }
+      throw lastError instanceof Error ? lastError : new Error('Gemini damage assessment failed.');
+    };
+
     try {
-      const response = await Promise.race([call, timeout]);
-      const parsed = parseResult(response.text ?? '');
-      return {
-        ...parsed,
-        usage: {
-          input: response.usageMetadata?.promptTokenCount ?? 0,
-          output: response.usageMetadata?.candidatesTokenCount ?? 0,
-          thoughts: response.usageMetadata?.thoughtsTokenCount ?? 0,
-        },
-      };
+      return await Promise.race([runWithTransientRetry(), timeout]);
     } finally {
       clearTimeout(timer);
     }

@@ -212,9 +212,10 @@ export class RentalDamageAssessmentService {
     deliveryCount: number,
     returnCount: number,
   ): DamageAssessmentManualReason | null {
-    if (!result.analysisPossible || result.assessment === 'INSUFFICIENT_EVIDENCE') return 'POOR_IMAGE_QUALITY';
+    if (!result.analysisPossible) return 'POOR_IMAGE_QUALITY';
     if (!result.sameToy) return 'NOT_SAME_TOY';
     if (!result.comparableViews) return 'NOT_COMPARABLE';
+    if (result.assessment === 'INSUFFICIENT_EVIDENCE') return 'POOR_IMAGE_QUALITY';
     if (result.confidence < this.deps.settings.confidenceThreshold) return 'LOW_CONFIDENCE';
     const hasInvalidIndex = result.findings.some(
       (finding) =>
