@@ -1,6 +1,6 @@
-import { type RentalPeriod, type RentalPricing, type RentalSettings } from '../types/rental-order.types.js';
+import { type RentalPricing, type RentalSettings } from '../types/rental-order.types.js';
 import { type LedgerEntry } from '../interfaces/wallet.ports.js';
-import { inclusiveDays, rentalEnd } from './rental-time.js';
+import { rentalEnd } from './rental-time.js';
 
 const DAY_MS = 86_400_000;
 
@@ -9,10 +9,9 @@ const DAY_MS = 86_400_000;
  */
 export function quotePricing(
   toy: { priceOrRate: number; depositPrice?: number | undefined },
-  period: RentalPeriod,
+  days: number,
   settings: RentalSettings,
 ): RentalPricing {
-  const days = inclusiveDays(period);
   const dailyRate = toy.priceOrRate;
   const rentalFee = days * dailyRate;
   const depositAmount = toy.depositPrice ?? 0;
