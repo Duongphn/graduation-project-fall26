@@ -107,18 +107,28 @@ function parseResult(text: string): Omit<DamageAssessmentAiResult, 'usage'> {
   return result;
 }
 
-const MAX_TRANSIENT_ATTEMPTS = 3;
-const TRANSIENT_BACKOFF_MS = [700, 1_400] as const;
+const MAX_TRANSIENT_ATTEMPTS = 5;
+const TRANSIENT_BACKOFF_MS = [600, 1_100, 1_800, 2_400] as const;
+const ATTEMPT_STALL_TIMEOUT_MS = 8_500;
+const MIN_RETRY_HEADROOM_MS = 2_500;
 const TRANSIENT_ERROR_RE =
   /\b(429|502|503|504)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|ECONNRESET|ETIMEDOUT|fetch failed|socket hang up/i;
 
+class AttemptStallError extends Error {
+  public constructor(ms: number) {
+    super(`Gemini attempt stalled after ${ms} ms.`);
+  }
+}
+
 function isTransientGeminiError(error: unknown): boolean {
   if (error instanceof InvalidDamageAssessmentResponseError) return false;
+  if (error instanceof AttemptStallError) return true;
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  if (/PerDay|GenerateRequestsPerDay/i.test(message)) return false;
   if (typeof error === 'object' && error !== null && 'status' in error) {
     const status = (error as { status?: unknown }).status;
     if (status === 429 || status === 502 || status === 503 || status === 504) return true;
   }
-  const message = error instanceof Error ? error.message : String(error ?? '');
   return TRANSIENT_ERROR_RE.test(message);
 }
 
@@ -182,8 +192,21 @@ export class GeminiDamageAssessmentClient implements DamageAssessmentAi {
     const runWithTransientRetry = async (): Promise<DamageAssessmentAiResult> => {
       let lastError: unknown;
       for (let attempt = 1; attempt <= MAX_TRANSIENT_ATTEMPTS; attempt += 1) {
+        const attemptController = new AbortController();
+        const forwardAbort = () => attemptController.abort();
+        if (controller.signal.aborted) {
+          attemptController.abort();
+        } else {
+          controller.signal.addEventListener('abort', forwardAbort, { once: true });
+        }
+        let attemptTimer: NodeJS.Timeout | undefined;
         try {
-          const response = await this.getModels().generateContent({
+          const remainingBeforeAttempt = deadline - Date.now();
+          const useStallGuard =
+            attempt < MAX_TRANSIENT_ATTEMPTS &&
+            remainingBeforeAttempt > ATTEMPT_STALL_TIMEOUT_MS + MIN_RETRY_HEADROOM_MS;
+
+          const call = this.getModels().generateContent({
             model: this.options.modelName,
             contents: [{ role: 'user', parts }],
             config: {
@@ -191,10 +214,23 @@ export class GeminiDamageAssessmentClient implements DamageAssessmentAi {
               responseMimeType: 'application/json',
               responseJsonSchema: DAMAGE_ASSESSMENT_SCHEMA,
               thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-              maxOutputTokens: 1_200,
-              abortSignal: controller.signal,
+              maxOutputTokens: 700,
+              abortSignal: attemptController.signal,
             },
           });
+
+          const response = useStallGuard
+            ? await Promise.race([
+                call,
+                new Promise<never>((_resolve, reject) => {
+                  attemptTimer = setTimeout(() => {
+                    attemptController.abort();
+                    reject(new AttemptStallError(ATTEMPT_STALL_TIMEOUT_MS));
+                  }, ATTEMPT_STALL_TIMEOUT_MS);
+                }),
+              ])
+            : await call;
+
           const parsed = parseResult(response.text ?? '');
           return {
             ...parsed,
@@ -209,12 +245,15 @@ export class GeminiDamageAssessmentClient implements DamageAssessmentAi {
           if (timedOut || controller.signal.aborted || attempt >= MAX_TRANSIENT_ATTEMPTS || !isTransientGeminiError(error)) {
             throw error;
           }
-          const backoffMs = TRANSIENT_BACKOFF_MS[attempt - 1] ?? 1_000;
+          const backoffMs = error instanceof AttemptStallError ? 250 : (TRANSIENT_BACKOFF_MS[attempt - 1] ?? 1_000);
           const remainingMs = deadline - Date.now();
-          if (remainingMs <= backoffMs + 2_500) {
+          if (remainingMs <= backoffMs + MIN_RETRY_HEADROOM_MS) {
             throw error;
           }
           await sleepAbortable(backoffMs, controller.signal);
+        } finally {
+          clearTimeout(attemptTimer);
+          controller.signal.removeEventListener('abort', forwardAbort);
         }
       }
       throw lastError instanceof Error ? lastError : new Error('Gemini damage assessment failed.');
