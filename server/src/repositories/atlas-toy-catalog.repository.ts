@@ -1,4 +1,5 @@
 import mongoose, { type Model } from 'mongoose';
+import { TERMINAL_RENTAL_STATUSES } from '../constants/rental-order-status.js';
 import { Address, type IAddress } from '../models/address.model.js';
 import { Category, type ICategory } from '../models/category.model.js';
 import {
@@ -15,7 +16,6 @@ import { toRatingSummary } from '../services/review.mapper.js';
 import { AppError } from '../utils/app-error.js';
 import { provinceNamePattern } from '../utils/text.js';
 import type {
-  OccupiedRentalPeriod,
   ToyCardDto,
   ToyCatalogReadPort,
   ToyDetailDto,
@@ -32,8 +32,6 @@ export interface AtlasToyCatalogRepositoryDependencies {
   purchaseOrderModel?: Model<IPurchaseOrder>;
   rentalOrderModel?: Model<IRentalOrder>;
 }
-
-const TERMINAL_ORDER_STATUS_REGEX = /^(completed|rejected|cancell?ed|expired)$/i;
 
 interface AggregationToyDoc {
   _id: mongoose.Types.ObjectId;
@@ -465,57 +463,14 @@ export class AtlasToyCatalogRepository implements ToyCatalogReadPort {
     };
   }
 
-  public async findAvailability(
-    toyId: string,
-    from: Date,
-    toInclusive: Date,
-  ): Promise<OccupiedRentalPeriod[]> {
+  public async hasActiveRental(toyId: string): Promise<boolean> {
     if (!mongoose.Types.ObjectId.isValid(toyId)) {
-      return [];
+      return false;
     }
-
-    const toy = await this.toyModel.findOne({ _id: toyId, status: 'active' }).lean();
-    if (!toy) {
-      return [];
-    }
-
-    // Sell listings have no rental availability periods
-    if (toy.listingType === 'sell') {
-      return [];
-    }
-
-    const isSold = await this.purchaseOrderModel.exists({
-      toyId: toy._id,
-      status: { $regex: /^completed$/i },
+    const active = await this.rentalOrderModel.exists({
+      toyId: new mongoose.Types.ObjectId(toyId),
+      status: { $nin: TERMINAL_RENTAL_STATUSES },
     });
-    if (isSold) {
-      return [];
-    }
-
-    const orders = await this.rentalOrderModel
-      .find({
-        toyId: toy._id,
-        status: { $not: TERMINAL_ORDER_STATUS_REGEX },
-        'period.startDate': { $lte: toInclusive },
-        'period.endDate': { $gte: from },
-      })
-      .select('period.startDate period.endDate')
-      .sort({ 'period.startDate': 1 })
-      .lean();
-
-    return orders.map((order) => {
-      const start =
-        order.period.startDate instanceof Date
-          ? order.period.startDate
-          : new Date(order.period.startDate);
-      const end =
-        order.period.endDate instanceof Date
-          ? order.period.endDate
-          : new Date(order.period.endDate);
-      return {
-        startDate: start.toISOString().split('T')[0]!,
-        endDate: end.toISOString().split('T')[0]!,
-      };
-    });
+    return active !== null;
   }
 }
