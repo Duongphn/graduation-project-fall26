@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateRentalListQuery } from '../../src/validations/rental-order.validation.js';
+import { validateRentalDaysInput, validateRentalListQuery } from '../../src/validations/rental-order.validation.js';
 import { AppError } from '../../src/utils/app-error.js';
 
 describe('validateRentalListQuery', () => {
@@ -173,5 +173,28 @@ describe('validateRentalListQuery', () => {
       expect(() => validateRentalListQuery('query')).toThrow(AppError);
       expect(() => validateRentalListQuery(123)).toThrow(AppError);
     });
+  });
+});
+
+describe('validateRentalDaysInput', () => {
+  const toyId = '64b7f0c2a1b2c3d4e5f60718';
+
+  it('nhận toyId và days là số nguyên', () => {
+    expect(validateRentalDaysInput({ toyId, days: 3 })).toEqual({ toyId, days: 3 });
+  });
+
+  it.each(['3', 2.5, undefined])('days %s không hợp lệ', (days) => {
+    try {
+      validateRentalDaysInput({ toyId, days });
+      expect.unreachable('Phải ném lỗi');
+    } catch (err) {
+      expect(err).toBeInstanceOf(AppError);
+      expect((err as AppError).statusCode).toBe(400);
+    }
+  });
+
+  it('từ chối toyId sai và body không phải object', () => {
+    expect(() => validateRentalDaysInput({ toyId: 'abc', days: 3 })).toThrow(/toyId/);
+    expect(() => validateRentalDaysInput(null)).toThrow(AppError);
   });
 });

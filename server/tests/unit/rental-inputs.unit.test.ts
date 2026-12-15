@@ -3,7 +3,7 @@ import {
   validateCancelRentalInput,
   validateDisputeResponseInput,
   validateRejectRentalInput,
-  validateRentalPeriodInput,
+  validateRentalDaysInput,
   validateRenterComplaintInput,
   validateReturnRentalInput,
   validateSettleRentalInput,
@@ -13,19 +13,15 @@ import { AppError } from '../../src/utils/app-error.js';
 const TOY = '64b7f0c2a1b2c3d4e5f60718';
 
 describe('Kiểm tra dữ liệu đầu vào đơn thuê (rental-order.validation)', () => {
-  it('UT-RV-01 validateRentalPeriodInput nhận toyId + ngày hợp lệ', () => {
-    expect(validateRentalPeriodInput({ toyId: TOY, startDate: '2026-12-10', endDate: '2026-12-12' })).toEqual({
-      toyId: TOY,
-      startDate: '2026-12-10',
-      endDate: '2026-12-12',
-    });
+  it('UT-RV-01 validateRentalDaysInput nhận toyId + số ngày nguyên', () => {
+    expect(validateRentalDaysInput({ toyId: TOY, days: 3 })).toEqual({ toyId: TOY, days: 3 });
   });
 
-  it('UT-RV-02 validateRentalPeriodInput từ chối toyId sai, ngày sai định dạng, ngày không tồn tại', () => {
-    expect(() => validateRentalPeriodInput({ toyId: 'abc', startDate: '2026-12-10', endDate: '2026-12-12' })).toThrow(/toyId/);
-    expect(() => validateRentalPeriodInput({ toyId: TOY, startDate: '10/12/2026', endDate: '2026-12-12' })).toThrow(/startDate/);
-    expect(() => validateRentalPeriodInput({ toyId: TOY, startDate: '2026-12-10', endDate: '2026-02-30' })).toThrow(/endDate/);
-    expect(() => validateRentalPeriodInput(null)).toThrow(AppError);
+  it('UT-RV-02 validateRentalDaysInput từ chối toyId sai, days dạng chuỗi hoặc số lẻ', () => {
+    expect(() => validateRentalDaysInput({ toyId: 'abc', days: 3 })).toThrow(/toyId/);
+    expect(() => validateRentalDaysInput({ toyId: TOY, days: '3' })).toThrow(/days/);
+    expect(() => validateRentalDaysInput({ toyId: TOY, days: 2.5 })).toThrow(/days/);
+    expect(() => validateRentalDaysInput(null)).toThrow(AppError);
   });
 
   it('UT-RV-03 lý do từ chối/hủy: cắt khoảng trắng, phải dài 5–500 ký tự', () => {
