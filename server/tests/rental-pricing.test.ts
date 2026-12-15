@@ -7,7 +7,7 @@ describe('rental-pricing', () => {
   const period = { startDate: parseDateOnly('2026-11-05')!, endDate: parseDateOnly('2026-11-07')! };
 
   it('quotes rent, deposit and owner-paid fee', () => {
-    expect(quotePricing({ priceOrRate: 50_000, depositPrice: 200_000 }, period, DEFAULT_RENTAL_SETTINGS)).toEqual({
+    expect(quotePricing({ priceOrRate: 50_000, depositPrice: 200_000 }, 3, DEFAULT_RENTAL_SETTINGS)).toEqual({
       days: 3,
       dailyRate: 50_000,
       rentalFee: 150_000,
@@ -19,7 +19,7 @@ describe('rental-pricing', () => {
   });
 
   it('rounds the fee and defaults deposit to 0', () => {
-    const p = quotePricing({ priceOrRate: 33_333 }, { ...period, endDate: period.startDate }, DEFAULT_RENTAL_SETTINGS);
+    const p = quotePricing({ priceOrRate: 33_333 }, 1, DEFAULT_RENTAL_SETTINGS);
     expect(p.platformFee).toBe(3_333);
     expect(p.depositAmount).toBe(0);
     expect(p.totalPayable).toBe(33_333);
