@@ -10,6 +10,7 @@ import { createContainer } from './container.js';
 import { registerEventHandlers } from './event-handlers.js';
 import { startAccountUnlockJob } from './jobs/account-unlock.job.js';
 import { startDonationExpiryJob } from './jobs/donation-expiry.job.js';
+import { startKeepAwakeJob } from './jobs/keep-awake.job.js';
 import { startOrderTimersJob } from './jobs/order-timers.job.js';
 import { startPaymentExpiryJob } from './jobs/payment-expiry.job.js';
 import { startPurchaseOrderTimerJob } from './jobs/purchase-order-timer.job.js';
@@ -32,6 +33,7 @@ const startServer = async (): Promise<void> => {
   const paymentExpiryJob = startPaymentExpiryJob(container.payosTopupService);
   const purchaseOrderTimerJob = startPurchaseOrderTimerJob(container.purchaseOrderService);
   const toyBoxReminderJob = startToyBoxReminderJob(container.toyBoxService);
+  const keepAwakeJob = startKeepAwakeJob();
   const httpServer = createServer(createApp(undefined, container));
   const socketServer = createSocketServer(httpServer, env.corsOrigin);
   setNotificationPusher(createSocketPusher(socketServer));
@@ -40,6 +42,13 @@ const startServer = async (): Promise<void> => {
 
   httpServer.listen(env.port, () => {
     console.info(`ToyFlow backend is listening on port ${env.port}.`);
+    // Xử lý ngay các hạn đã qua trong lúc server ngủ hoặc khởi động lại, không chờ nhịp đầu tiên.
+    void orderTimersJob?.runNow();
+    void purchaseOrderTimerJob?.runNow();
+    void paymentExpiryJob?.runNow();
+    void donationExpiryJob?.runNow();
+    void accountUnlockJob?.runNow();
+    void toyBoxReminderJob?.runNow();
   });
 
   const shutdown = async (signal: string): Promise<void> => {
@@ -50,6 +59,7 @@ const startServer = async (): Promise<void> => {
     purchaseOrderTimerJob?.stop();
     accountUnlockJob?.stop();
     toyBoxReminderJob?.stop();
+    keepAwakeJob?.stop();
     socketServer.close();
     httpServer.close(async () => {
       await disconnectDatabase();
