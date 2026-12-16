@@ -51,5 +51,11 @@ export const featureEnv = Object.freeze({
       enabled: env.nodeEnv !== 'test' && process.env.TOY_BOX_REMINDER_JOB_ENABLED !== 'false',
       intervalMinutes: positiveNumber('TOY_BOX_REMINDER_JOB_INTERVAL_MINUTES', 360),
     },
+    // Tự gọi /api/v1/health để Render gói free không cho server ngủ (phải dưới 15 phút).
+    keepAwake: {
+      enabled: isProduction && process.env.KEEP_AWAKE_JOB_ENABLED !== 'false',
+      url: process.env.KEEP_AWAKE_URL?.trim() || process.env.RENDER_EXTERNAL_URL?.trim() || '',
+      intervalMinutes: positiveNumber('KEEP_AWAKE_JOB_INTERVAL_MINUTES', 10),
+    },
   },
 });

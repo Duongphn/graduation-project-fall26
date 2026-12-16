@@ -31,15 +31,22 @@ export const truncate = (text: string, max: number): string => {
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 };
 
-const PHONE_PATTERN = /(?:\+?84|0)(?:[\s.-]?\d){8,10}/g;
-const EMAIL_PATTERN = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
-const URL_PATTERN = /(?:https?:\/\/|www\.|(?:fb\.com|facebook\.com|zalo\.me|t\.me|bit\.ly)\/)\S+/gi;
+// Số VN viết liền hoặc ngăn bằng khoảng trắng . - / , _ và ngoặc: "(0912) 345 678", "(+84) 912/345/678".
+// Không bắt nhóm số 0 trong giá tiền ("1.000.000.000") và ngày giờ ("09/12/2026 10:30").
+const PHONE_PATTERN =
+  /(?<!\d)(?<!\d[.,])\(?(?:\+?84|0)(?!\d?[/.-]\d{1,2}[/.-](?:19|20)\d{2}(?!\d))(?:[\s./,_()-]{0,3}\d){8,10}(?!\d)/g;
+const EMAIL_PATTERN =
+  /[\w.+-]+\s*(?:@|\(at\)|\[at\])\s*[\w-]+(?:\s?(?:\.|\(dot\)|\[dot\])\s?[\w-]+)+/gi;
+// Có giao thức / www, hoặc tên miền trần như "shopee.vn/toy123", "m.me/shop".
+// Đuôi dễ trùng từ tiếng Việt không dấu ("dep.Co pin") chỉ bắt khi có "/" theo sau.
+const URL_PATTERN =
+  /(?:https?:\/\/|www\.)\S+|(?<![\w@.-])(?:[a-z0-9-]+\.)+(?:(?:vn|com|net|org|info|xyz)(?![\w-])(?:\/\S*)?|(?:me|ly|co|io|be|ee|gl|shop|store|app|link|site|page|top|online|asia)\/\S+)/gi;
 
 /** BR-09: che số điện thoại, email và liên kết trước khi gửi cho Gemini. */
 export const maskPersonalInfo = (text: string): string =>
   text
-    .replace(URL_PATTERN, '[liên kết]')
     .replace(EMAIL_PATTERN, '[email]')
+    .replace(URL_PATTERN, '[liên kết]')
     .replace(PHONE_PATTERN, '[SĐT]');
 
 /** Mục 8.2: 2 tin nhắn gần nhất, mỗi tin tối đa 300 ký tự, đã che thông tin cá nhân. */

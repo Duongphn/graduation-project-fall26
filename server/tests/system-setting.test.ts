@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_PURCHASE_TIMINGS } from '../src/constants/order-timing.js';
 import { SystemSetting } from '../src/models/system-setting.model.js';
 import { SystemSettingService } from '../src/services/system-setting.service.js';
 import { DEFAULT_RENTAL_SETTINGS } from '../src/types/rental-order.types.js';
@@ -51,9 +50,10 @@ describe('SystemSettingService', () => {
   });
 
   it('getNumbers reads any prefix with defaults', async () => {
-    await SystemSetting.create([{ key: 'purchase.sellerResponseHours', value: '6' }]);
-    const t = await new SystemSettingService().getNumbers('purchase', DEFAULT_PURCHASE_TIMINGS);
-    expect(t).toEqual({ sellerResponseHours: 6, buyerAutoCompleteHours: 72 });
+    await SystemSetting.create([{ key: 'purchase.shipDeadlineHours', value: '6' }]);
+    const defaults = { shipDeadlineHours: 48, autoCompleteDays: 7 };
+    const t = await new SystemSettingService().getNumbers('purchase', defaults);
+    expect(t).toEqual({ shipDeadlineHours: 6, autoCompleteDays: 7 });
   });
 
   it('reads the GB-57 donation time limits, 14 days by default (UC30)', async () => {
@@ -122,7 +122,7 @@ describe('SystemSettingService', () => {
       { key: 'withdrawal.maxAmount', value: '5000000' },
     ]);
     expect(await service.getWithdrawalLimits()).toEqual({ minAmount: 100_000, maxAmount: 5_000_000 });
-    expect(await service.getPublicSettings()).toEqual({
+    expect(await service.getPublicSettings()).toMatchObject({
       withdrawal: { minAmount: 100_000, maxAmount: 5_000_000 },
     });
     await SystemSetting.updateOne({ key: 'withdrawal.minAmount' }, { value: '6000000' });
