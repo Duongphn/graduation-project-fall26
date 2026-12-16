@@ -6,7 +6,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router-dom'
 
-import { useConfirmAction } from '../components/common'
+import { QueryErrorAlert, useConfirmAction } from '../components/common'
+import { RelistDraftNotice } from '../features/toy-box/components/relist-draft-notice'
+import { draftToDonationValues, TOY_BOX_PARAM } from '../features/toy-box/relist-prefill'
+import { markToyBoxItemRelisted, type ToyBoxRelistDraft } from '../features/toy-box/toy-box-api'
+import { relistDraftQuery, TOY_BOX_ROOT_KEY } from '../features/toy-box/toy-box-queries'
 import { ALL_PROVINCES, DonationReceiverSection } from '../features/donations/components/donation-receiver-section'
 import { DonationPostSummary } from '../features/donations/components/donation-post-summary'
 import { DonationSafetySection } from '../features/donations/components/donation-safety-section'
@@ -43,8 +47,33 @@ const NO_IMAGES: never[] = []
 /** Lỗi ở ô Danh mục khi máy chủ báo danh mục vừa chọn đã bị ẩn hoặc xoá (CATEGORY_NOT_FOUND) */
 const CATEGORY_GONE_ERROR = 'Danh mục vừa chọn không còn hoạt động, vui lòng chọn danh mục khác'
 
-/** Donor tạo phiếu quyên góp: đồ chơi, ảnh, kiểm duyệt an toàn, tổ chức mong muốn, cách bàn giao (UC27) */
+/**
+ * Donor tạo phiếu quyên góp. `?fromToyBox=<itemId>` (UC38): tải bản nháp từ Toy box trước, rồi mới
+ * dựng form để giá trị điền sẵn có ngay từ đầu.
+ */
 export function NewDonationPage() {
+  const [searchParams] = useSearchParams()
+  const toyBoxItemId = searchParams.get(TOY_BOX_PARAM)
+  const draftQuery = useQuery({ ...relistDraftQuery(toyBoxItemId ?? ''), enabled: Boolean(toyBoxItemId) })
+
+  if (toyBoxItemId && !draftQuery.data) {
+    return (
+      <AccountLayout activeItem="donations">
+        <div className="py-10">
+          {draftQuery.isError ? (
+            <QueryErrorAlert error={draftQuery.error} onRetry={() => void draftQuery.refetch()} />
+          ) : (
+            <p className="text-sm text-tf-ink-muted">Đang tải thông tin món đồ từ Toy box...</p>
+          )}
+        </div>
+      </AccountLayout>
+    )
+  }
+  return <NewDonationForm draft={toyBoxItemId ? draftQuery.data : undefined} />
+}
+
+/** Donor tạo phiếu quyên góp: đồ chơi, ảnh, kiểm duyệt an toàn, tổ chức mong muốn, cách bàn giao (UC27) */
+function NewDonationForm({ draft }: { draft?: ToyBoxRelistDraft }) {
   const [searchParams] = useSearchParams()
   const queryClient = useQueryClient()
   // ?organizationId=… khi bấm "Quyên góp cho tổ chức này" ở hồ sơ tổ chức
@@ -54,7 +83,11 @@ export function NewDonationPage() {
 
   const { control, handleSubmit, setError, setValue } = useForm<DonationPostValues>({
     resolver: zodResolver(donationPostSchema),
-    defaultValues: { ...EMPTY_DONATION_POST, receiver: presetOrganizationId ?? AUTO_MATCH },
+    defaultValues: {
+      ...EMPTY_DONATION_POST,
+      ...(draft ? draftToDonationValues(draft) : {}),
+      receiver: presetOrganizationId ?? AUTO_MATCH,
+    },
   })
   const [title, description, categoryId, minAge, maxAge, condition, safety, receiver, handoverMethod] = useWatch({
     control,
@@ -153,7 +186,15 @@ export function NewDonationPage() {
         setError(contactField, { type: 'server', message: CONTACT_DETAILS_MESSAGES[contactField] }, { shouldFocus: true })
       }
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: MY_LISTINGS_ROOT_KEY }),
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({ queryKey: MY_LISTINGS_ROOT_KEY })
+      // UC38: gắn tin quyên góp với món trong Toy box; lỗi gắn không ảnh hưởng phiếu đã gửi
+      if (draft) {
+        void markToyBoxItemRelisted(draft.itemId, created.id)
+          .catch(() => undefined)
+          .finally(() => void queryClient.invalidateQueries({ queryKey: TOY_BOX_ROOT_KEY }))
+      }
+    },
   })
 
   useEffect(() => {
@@ -291,6 +332,7 @@ export function NewDonationPage() {
 
         <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <Form layout="vertical" component="div" disabled={create.isPending} className="flex min-w-0 flex-col gap-6">
+            {draft && <RelistDraftNotice draft={draft} />}
             <DonationToySection
               control={control}
               setValue={setValue}

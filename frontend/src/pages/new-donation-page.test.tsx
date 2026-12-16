@@ -85,12 +85,12 @@ const mockSuggestions = (items: unknown[]) =>
 const chosen = (radio: HTMLElement) =>
   radio.closest('.ant-radio-wrapper')?.classList.contains('ant-radio-wrapper-checked') ?? false
 
-const renderPage = () => {
+const renderPage = (entry: string = PATHS.newDonation) => {
   const queryClient = createTestQueryClient()
   // What newDonationLoader puts in the cache before the page renders.
   queryClient.setQueryData(categoriesQuery.queryKey, [WOOD, CARS])
   const router = createMemoryRouter([{ path: PATHS.newDonation, element: <NewDonationPage /> }], {
-    initialEntries: [PATHS.newDonation],
+    initialEntries: [entry],
   })
   renderWithProviders(<RouterProvider router={router} />, queryClient)
   return { user: userEvent.setup() }
@@ -347,6 +347,57 @@ describe('NewDonationPage', () => {
     expect(screen.getByRole('link', { name: 'Xác minh danh tính' })).toHaveAttribute('href', PATHS.identityVerification)
     expect(screen.queryByRole('button', { name: 'Xác nhận & tạo phiếu quyên góp' })).toBeNull()
   })
+
+  it('UC38: điền sẵn từ món trong Toy box, bắt tải ảnh mới và gắn tin quyên góp với món đó', async () => {
+    get.mockImplementation(async (url) => {
+      if (url === '/categories') return { data: [WOOD] }
+      if (url === '/toy-box/i1/relist-draft') {
+        return {
+          data: {
+            success: true,
+            data: {
+              itemId: 'i1',
+              title: 'Bộ đồ chơi gỗ xếp hình',
+              description: 'Bộ xếp hình gỗ đủ 30 khối, đã lau sạch, không nứt vỡ, sơn còn đẹp và an toàn.',
+              condition: 'Như mới (90–99%)',
+              categoryId: WOOD.id,
+              categoryName: WOOD.name,
+              ageRange: { minAge: 3, maxAge: 6 },
+              originalListingType: 'sell',
+              referencePrice: 150_000,
+              referenceImageUrls: ['https://img.example/old.jpg'],
+            },
+          },
+        }
+      }
+      throw httpError(404, 'NOT_FOUND', 'Not found')
+    })
+    const { user } = renderPage(`${PATHS.newDonation}?fromToyBox=i1`)
+
+    expect(await screen.findByText(/Đăng lại “Bộ đồ chơi gỗ xếp hình” từ Toy box/)).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/^VD: Bộ đồ chơi lắp ráp/)).toHaveValue('Bộ đồ chơi gỗ xếp hình')
+    expect(within(categoryField()).getByText(WOOD.name)).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: '3 - 6 tuổi (Mẫu giáo)' })).toBeChecked()
+    expect(screen.getByAltText('Ảnh tin cũ')).toBeInTheDocument()
+
+    await user.upload(screen.getByLabelText(/Kéo thả ảnh vào đây/), [
+      new File(['1'], '1.jpg', { type: 'image/jpeg' }),
+      new File(['2'], '2.jpg', { type: 'image/jpeg' }),
+      new File(['3'], '3.jpg', { type: 'image/jpeg' }),
+    ])
+    for (const box of screen.getAllByRole('checkbox')) await user.click(box)
+    post.mockImplementation(async (url) =>
+      url === '/donation-posts'
+        ? { data: { success: true, data: { id: '64c000000000000000000009', title: 'Bộ đồ chơi gỗ xếp hình' } } }
+        : { data: { success: true, data: {} } },
+    )
+    await submitAndConfirm(user)
+
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/toy-box/i1/relisted', { toyId: '64c000000000000000000009' }),
+    )
+    expect((post.mock.calls[0]?.[1] as FormData).get('title')).toBe('Bộ đồ chơi gỗ xếp hình')
+  }, 30_000)
 
   it('shows the form to a verified user', async () => {
     get.mockImplementation(async (url) => {
