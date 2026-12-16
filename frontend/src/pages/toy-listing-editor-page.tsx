@@ -1,7 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronRight, Home } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { RelistDraftNotice } from '../features/toy-box/components/relist-draft-notice'
+import { draftToListingValues, parseRelistListingType, TOY_BOX_PARAM } from '../features/toy-box/relist-prefill'
+import { markToyBoxItemRelisted } from '../features/toy-box/toy-box-api'
+import { relistDraftQuery, TOY_BOX_ROOT_KEY } from '../features/toy-box/toy-box-queries'
 import { DonationPostEditForm } from '../features/donations/components/donation-post-edit-form'
 import { ToyListingForm } from '../features/toy-listings/components/toy-listing-form'
 import { getListingErrorMessage, isUnauthorizedError, type ToyListing } from '../features/toy-listings/toy-listing-api'
@@ -21,11 +25,16 @@ export function ToyListingEditorPage() {
   const queryClient = useQueryClient()
   const isEdit = Boolean(toyId)
   const code = toyId ? displayCode(toyId) : undefined
+  // UC38: /listings/new?fromToyBox=<itemId>&type=rent|sell mở form điền sẵn từ món trong Toy box
+  const [searchParams] = useSearchParams()
+  const toyBoxItemId = isEdit ? null : searchParams.get(TOY_BOX_PARAM)
 
   // Dữ liệu đã được loader của route tải sẵn vào cache; useQuery chỉ đọc lại và theo dõi trạng thái
   const categoriesResult = useQuery(categoriesQuery)
   const listingQuery = useQuery({ ...myListingQuery(toyId ?? ''), enabled: isEdit })
   const listing = listingQuery.data ?? undefined
+  const draftQuery = useQuery({ ...relistDraftQuery(toyBoxItemId ?? ''), enabled: Boolean(toyBoxItemId) })
+  const draft = toyBoxItemId ? draftQuery.data : undefined
   // MSG17 / GB-06: chỉ người đã xác minh danh tính mới đăng tin; báo ngay khi mở form thay vì lúc gửi.
   // Không tải được hồ sơ thì vẫn hiện form: backend vẫn chặn bằng USER_NOT_VERIFIED.
   const profileResult = useQuery({ ...profileQuery, enabled: !isEdit })
@@ -67,10 +76,18 @@ export function ToyListingEditorPage() {
             ? `Đã lưu thay đổi. Tin ${displayCode(saved.id)} vẫn đang ẩn, bấm "Hiện lại" ở Tin đăng của tôi để gửi duyệt.`
             : `Cập nhật tin thành công! Tin ${displayCode(saved.id)} đã được lưu an toàn.`,
       )
-    else navigate(toyListingEditPath(saved.id), { state: { justCreated: true } })
+    else {
+      // Gắn tin mới với món trong Toy box; lỗi gắn không ảnh hưởng tin đã tạo (món vẫn ở Toy box)
+      if (toyBoxItemId) {
+        void markToyBoxItemRelisted(toyBoxItemId, saved.id)
+          .catch(() => undefined)
+          .finally(() => void queryClient.invalidateQueries({ queryKey: TOY_BOX_ROOT_KEY }))
+      }
+      navigate(toyListingEditPath(saved.id), { state: { justCreated: true } })
+    }
   }
 
-  const loadError = categoriesResult.error ?? listingQuery.error
+  const loadError = categoriesResult.error ?? listingQuery.error ?? (toyBoxItemId ? draftQuery.error : null)
 
   return (
     <AccountLayout activeItem="listings">
@@ -110,7 +127,13 @@ export function ToyListingEditorPage() {
             <button
               type="button"
               className="tf-btn tf-btn--soft tf-btn--inline"
-              onClick={() => void Promise.all([categoriesResult.refetch(), listingQuery.refetch()])}
+              onClick={() =>
+                void Promise.all([
+                  categoriesResult.refetch(),
+                  listingQuery.refetch(),
+                  toyBoxItemId ? draftQuery.refetch() : undefined,
+                ])
+              }
             >
               Thử lại
             </button>
@@ -123,6 +146,8 @@ export function ToyListingEditorPage() {
             Xác minh danh tính
           </Link>
         </div>
+      ) : toyBoxItemId && draftQuery.isPending ? (
+        <div className="tf-card load-state">Đang tải thông tin món đồ từ Toy box...</div>
       ) : isEdit && listingQuery.isPending ? (
         <div className="tf-card load-state">Đang tải tin đăng...</div>
       ) : isEdit && !listing ? (
@@ -151,8 +176,12 @@ export function ToyListingEditorPage() {
         </div>
       ) : (
         <ToyListingForm
-          key={listing?.id ?? 'new'}
+          key={listing?.id ?? toyBoxItemId ?? 'new'}
           listing={listing}
+          initialValues={
+            draft ? draftToListingValues(draft, parseRelistListingType(searchParams.get('type'), draft)) : undefined
+          }
+          notice={draft ? <RelistDraftNotice draft={draft} /> : undefined}
           categories={categoriesResult.data ?? []}
           categoriesLoading={categoriesResult.isPending}
           categoriesLoaded={categoriesResult.isSuccess}

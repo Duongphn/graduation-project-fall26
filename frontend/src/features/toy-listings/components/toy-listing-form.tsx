@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { FormProvider, useForm, useWatch } from 'react-hook-form'
 import { Link, useLocation } from 'react-router-dom'
 import { ListingDetailsSection } from './listing-details-section'
@@ -46,8 +46,8 @@ const LISTING_PHOTO_RULES = { maxImages: LISTING_MAX_IMAGES, acceptedTypes: LIST
  * Đưa tin đăng từ backend về giá trị form. Cam kết an toàn luôn bắt đầu chưa tick, kể cả khi sửa
  * và sau mỗi lần lưu (UC05): mỗi lần gửi tin đi duyệt phải cam kết lại.
  */
-function toSavedValues(listing?: ToyListing): Partial<ListingFormValues> {
-  if (!listing) return EMPTY_LISTING_VALUES
+function toSavedValues(listing?: ToyListing, initialValues?: Partial<ListingFormValues>): Partial<ListingFormValues> {
+  if (!listing) return { ...EMPTY_LISTING_VALUES, ...initialValues }
   return {
     // Tin tặng không mở form này (trang sửa tin chặn trước), giữ kiểu cho chắc
     listingType: listing.listingType === 'donate' ? undefined : listing.listingType,
@@ -71,6 +71,10 @@ interface ToyListingFormProps {
   /** true khi GET /categories thành công: chỉ khi đó mới biết danh mục của tin đã bị ẩn */
   categoriesLoaded: boolean
   onSaved: (listing: ToyListing) => void
+  /** Chỉ khi tạo mới: giá trị điền sẵn (vd. đăng lại từ Toy box, UC38) */
+  initialValues?: Partial<ListingFormValues>
+  /** Khối thông tin hiện đầu form (vd. đang đăng lại từ Toy box) */
+  notice?: ReactNode
 }
 
 export function ToyListingForm({
@@ -79,6 +83,8 @@ export function ToyListingForm({
   categoriesLoading,
   categoriesLoaded,
   onSaved,
+  initialValues,
+  notice,
 }: ToyListingFormProps) {
   const location = useLocation()
   const queryClient = useQueryClient()
@@ -86,7 +92,7 @@ export function ToyListingForm({
 
   const form = useForm<ListingFormValues>({
     resolver: zodResolver(listingSchema),
-    defaultValues: toSavedValues(listing),
+    defaultValues: toSavedValues(listing, initialValues),
     mode: 'onTouched',
   })
   const { control, handleSubmit, reset, setError, setValue } = form
@@ -175,7 +181,7 @@ export function ToyListingForm({
   }
 
   const discardChanges = () => {
-    reset(toSavedValues(listing))
+    reset(toSavedValues(listing, initialValues))
     photos.resetTo(listing?.images ?? [])
     setSubmitAttempted(false)
     saveMutation.reset()
@@ -203,6 +209,7 @@ export function ToyListingForm({
         }}
       >
         <fieldset disabled={isSaving} className="listing-form__main">
+          {notice}
           <ListingPurposeSection typeLocked={typeLocked} />
           <ListingPhotoUploader
             photos={photos.photos}

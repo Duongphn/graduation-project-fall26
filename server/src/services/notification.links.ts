@@ -18,6 +18,8 @@ export const notificationLinks = {
   purchaseOrder: (orderId: string) => `/purchases/${orderId}`,
   /** A dispute case seen by the Admin (UC19). */
   adminDispute: (disputeId: string) => `/admin/disputes/${disputeId}`,
+  /** Toy box: đồ đã mua / được tặng, nhắc khi chật tuổi (UC38). */
+  toyBox: () => '/toy-box',
 } as const;
 
 /** Only app paths are stored: a notification never sends the user to another site. */

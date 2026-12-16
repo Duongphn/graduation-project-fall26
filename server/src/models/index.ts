@@ -26,6 +26,7 @@ export {
 } from './review.model.js';
 export { SystemSetting, type ISystemSetting } from './system-setting.model.js';
 export { Toy, type IToy } from './toy.model.js';
+export { ToyBoxItem, type IToyBoxItem } from './toy-box-item.model.js';
 export { User, type IUser } from './user.model.js';
 export { ViolationReport } from './violation-report.model.js';
 export { Voucher } from './voucher.model.js';

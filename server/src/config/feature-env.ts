@@ -46,5 +46,10 @@ export const featureEnv = Object.freeze({
       enabled: env.nodeEnv !== 'test' && process.env.ACCOUNT_UNLOCK_JOB_ENABLED !== 'false',
       intervalMinutes: positiveNumber('ACCOUNT_UNLOCK_JOB_INTERVAL_MINUTES', 15),
     },
+    // UC38: nhắc đồ chơi trong Toy box đã chật tuổi với mọi hồ sơ trẻ.
+    toyBoxReminder: {
+      enabled: env.nodeEnv !== 'test' && process.env.TOY_BOX_REMINDER_JOB_ENABLED !== 'false',
+      intervalMinutes: positiveNumber('TOY_BOX_REMINDER_JOB_INTERVAL_MINUTES', 360),
+    },
   },
 });

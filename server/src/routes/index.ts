@@ -41,6 +41,7 @@ import { createRentalOrderRouter } from './rental-order.routes.js';
 import { createToyCatalogRouter } from './toy-catalog.routes.js';
 import { createFavoriteRouter } from './favorite.routes.js';
 import { createToyListingRouter } from './toy-listing.routes.js';
+import { createToyBoxRouter } from './toy-box.routes.js';
 import { createUsersRouter } from './user.routes.js';
 import { createPaymentRouter } from './payment.routes.js';
 import { createPurchaseOrderRouter } from './purchase-order.routes.js';
@@ -77,6 +78,8 @@ export function createApiRouter(container: Container): Router {
       container.childProfileService,
     ),
   );
+  // UC38 Toy box: đồ đã mua / được tặng, nhắc chật tuổi và đăng lại.
+  router.use('/toy-box', authenticate, createToyBoxRouter(container.toyBoxService));
   router.use(
     '/identity-verifications',
     authenticate,

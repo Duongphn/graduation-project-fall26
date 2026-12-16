@@ -50,6 +50,8 @@ export const PATHS = {
   resaleToys: '/#do-choi-mua-lai',
   donations: '/#do-choi-quyen-gop',
   favorites: '/favorites',
+  /** UC38: đồ đã mua / được tặng, nhắc khi bé đã lớn (link của thông báo REMINDER từ server) */
+  toyBox: '/toy-box',
   aiAdvisor: '/ai-advisor',
   help: '/help',
 } as const
