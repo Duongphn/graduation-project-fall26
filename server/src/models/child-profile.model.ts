@@ -49,7 +49,7 @@ const childProfileSchema = new Schema(
     maxBudget: { type: Number, min: 0 },
     notes: { type: String, trim: true, maxlength: 200 },
     isDefault: { type: Boolean, required: true, default: false },
-    // Soft-delete nhất quán với Address: xóa chỉ ẩn hồ sơ, không xóa vật lý
+    // Xóa hồ sơ là xóa hẳn. 'hidden' chỉ còn ở dữ liệu cũ, dọn bằng db:purge-hidden-child-profiles
     status: { type: String, required: true, default: 'active', enum: ['active', 'hidden'] },
   },
   {

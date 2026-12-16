@@ -152,21 +152,24 @@ export class ChildProfileService {
     return this.toDto(profile.toObject(), categoryMap);
   }
 
-  /** Xóa mềm hồ sơ; nếu là mặc định thì tự chuyển mặc định sang hồ sơ active cũ nhất còn lại */
+  /** Xóa hẳn hồ sơ (dữ liệu trẻ em, UC37); nếu là mặc định thì tự chuyển mặc định sang hồ sơ active cũ nhất còn lại */
   public async remove(userId: string, childId: string): Promise<void> {
     const profile = await this.findOwned(userId, childId);
-    const wasDefault = profile.isDefault;
-    profile.status = 'hidden';
-    profile.isDefault = false;
-    await profile.save();
+    await this.childProfileModel.deleteOne({ _id: profile._id, userId });
 
-    if (wasDefault) {
+    if (profile.isDefault) {
       await this.childProfileModel.findOneAndUpdate(
         { userId, status: 'active' },
         { $set: { isDefault: true } },
         { sort: { createdAt: 1, _id: 1 } },
       );
     }
+  }
+
+  /** Xóa hẳn các hồ sơ từng bị xóa mềm (status hidden) trước khi remove() xóa thật */
+  public async purgeHidden(): Promise<number> {
+    const result = await this.childProfileModel.deleteMany({ status: 'hidden' });
+    return result.deletedCount;
   }
 
   private async findOwned(userId: string, childId: string) {

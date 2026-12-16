@@ -163,7 +163,7 @@ describe('Hồ sơ trẻ em /api/v1/users/child-profiles', () => {
     expect(profiles[1]!.isDefault).toBe(false);
   });
 
-  it('xóa mềm hồ sơ mặc định sẽ tự chuyển mặc định sang hồ sơ active cũ nhất còn lại', async () => {
+  it('xóa hẳn hồ sơ mặc định sẽ tự chuyển mặc định sang hồ sơ active cũ nhất còn lại', async () => {
     const p1 = (await createProfile({ nickname: 'Bé 1', birthYear: 2022, birthMonth: 1 })).body.data;
     const p2 = (await createProfile({ nickname: 'Bé 2', birthYear: 2023, birthMonth: 1 })).body.data;
     await createProfile({ nickname: 'Bé 3', birthYear: 2024, birthMonth: 1 });
@@ -175,9 +175,30 @@ describe('Hồ sơ trẻ em /api/v1/users/child-profiles', () => {
     expect(profiles.map((p) => p.nickname)).toEqual(['Bé 2', 'Bé 3']);
     expect(profiles[0]).toMatchObject({ id: p2.id, isDefault: true });
 
-    const rawHidden = await ChildProfile.findById(p1.id).lean();
-    expect(rawHidden?.status).toBe('hidden');
-    expect(rawHidden?.isDefault).toBe(false);
+    // Dữ liệu trẻ em không được giữ lại trong DB sau khi xóa
+    expect(await ChildProfile.findById(p1.id).lean()).toBeNull();
+    expect((await request(app).delete(`/api/v1/users/child-profiles/${p1.id}`).set(asUser())).status).toBe(404);
+  });
+
+  it('xóa hồ sơ không mặc định hoặc hồ sơ cuối cùng không làm sai hồ sơ mặc định', async () => {
+    const p1 = (await createProfile({ nickname: 'Bé 1', birthYear: 2022, birthMonth: 1 })).body.data;
+    const p2 = (await createProfile({ nickname: 'Bé 2', birthYear: 2023, birthMonth: 1 })).body.data;
+
+    await request(app).delete(`/api/v1/users/child-profiles/${p2.id}`).set(asUser());
+    expect(await listProfiles()).toMatchObject([{ id: p1.id, isDefault: true }]);
+
+    await request(app).delete(`/api/v1/users/child-profiles/${p1.id}`).set(asUser());
+    expect(await listProfiles()).toEqual([]);
+    expect(await ChildProfile.countDocuments({})).toBe(0);
+  });
+
+  it('purgeHidden chỉ xóa hẳn các hồ sơ đã bị xóa mềm trước đây', async () => {
+    const kept = (await createProfile({ nickname: 'Bé giữ', birthYear: 2022, birthMonth: 1 })).body.data;
+    const old = (await createProfile({ nickname: 'Bé cũ', birthYear: 2023, birthMonth: 1 })).body.data;
+    await ChildProfile.updateOne({ _id: old.id }, { $set: { status: 'hidden' } });
+
+    expect(await new ChildProfileService().purgeHidden()).toBe(1);
+    expect((await ChildProfile.find({}).lean()).map((p) => p._id.toString())).toEqual([kept.id]);
   });
 
   it('chặn tạo quá 10 hồ sơ active và cho phép tạo lại sau khi xóa bớt', async () => {
