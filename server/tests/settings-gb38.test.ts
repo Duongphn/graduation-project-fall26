@@ -349,7 +349,7 @@ describe('Withdrawal limits from System Settings', () => {
   });
 
   it('checks the minimum and maximum saved by the Admin, one step past each end', async () => {
-    const user = await createUser();
+    const user = await createUser({ fullName: 'Nguyễn Văn A' });
     await fund(user.id, 50_000_000);
     const withdraw = (amount: number) =>
       request(app)
@@ -380,7 +380,7 @@ describe('Withdrawal limits from System Settings', () => {
   });
 
   it('falls back to 50,000–20,000,000 when nothing valid is stored', async () => {
-    const user = await createUser();
+    const user = await createUser({ fullName: 'Nguyễn Văn A' });
     await fund(user.id, 50_000_000);
     await setSettings({ 'withdrawal.minAmount': 'abc' });
     const res = await request(app)

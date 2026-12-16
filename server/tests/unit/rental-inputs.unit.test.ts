@@ -59,11 +59,13 @@ describe('Kiểm tra dữ liệu đầu vào đơn thuê (rental-order.validatio
   });
 
   it('UT-RV-08 khiếu nại của người thuê (UC17): lý do trong danh sách, mô tả 10–1000 ký tự', () => {
-    expect(validateRenterComplaintInput({ reason: 'MISSING_PARTS', description: 'Thiếu 2 mảnh ghép' })).toEqual({
+    expect(validateRenterComplaintInput({ reason: 'MISSING_PARTS', missingParts: ['Mảnh ghép', ' mảnh ghép '], description: 'Thiếu 2 mảnh ghép' })).toEqual({
       reason: 'MISSING_PARTS',
+      missingParts: ['Mảnh ghép'],
       description: 'Thiếu 2 mảnh ghép',
     });
     expect(() => validateRenterComplaintInput({ reason: 'DAMAGED_ON_RETURN', description: 'x'.repeat(20) })).toThrow(/lý do/);
+    expect(() => validateRenterComplaintInput({ reason: 'MISSING_PARTS', description: 'Thiếu 2 mảnh ghép' })).toThrow(/ít nhất một bộ phận/);
     expect(() => validateRenterComplaintInput({ reason: 'OTHER', description: 'ngắn' })).toThrow(/10 đến 1000/);
   });
 
