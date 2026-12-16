@@ -20,6 +20,9 @@ import { addressesQuery, latestVerificationQuery, profileQuery } from '../featur
 import { IdentityVerificationPage } from '../pages/identity-verification-page'
 import { ChangePasswordPage } from '../pages/change-password-page'
 import { FavoritesPage } from '../pages/favorites-page'
+import { ToyBoxPage } from '../pages/toy-box-page'
+import { parseToyBoxFilter, relistDraftQuery, toyBoxQuery } from '../features/toy-box/toy-box-queries'
+import { TOY_BOX_PARAM } from '../features/toy-box/relist-prefill'
 import { HomePage } from '../pages/home-page'
 import { LoginPage } from '../pages/login-page'
 import { MyListingsPage } from '../pages/my-listings-page'
@@ -97,12 +100,21 @@ function homeLoader() {
   return null
 }
 
-async function newListingLoader() {
+async function newListingLoader({ request }: LoaderFunctionArgs) {
   if (skipsUserApis()) return null
+  const toyBoxItemId = new URL(request.url).searchParams.get(TOY_BOX_PARAM)
   await Promise.all([
     queryClient.query(categoriesQuery).catch(ignoreError), // GET /categories
     queryClient.query(profileQuery).catch(ignoreError), // GET /users/profile (đã xác minh danh tính chưa)
+    toyBoxItemId && queryClient.query(relistDraftQuery(toyBoxItemId)).catch(ignoreError), // GET /toy-box/:id/relist-draft
   ])
+  return null
+}
+
+async function toyBoxLoader({ request }: LoaderFunctionArgs) {
+  if (skipsUserApis()) return null
+  const filter = parseToyBoxFilter(new URL(request.url).searchParams)
+  await queryClient.query(toyBoxQuery(filter)).catch(ignoreError) // GET /toy-box?filter=
   return null
 }
 
@@ -197,8 +209,11 @@ async function donationHistoryLoader() {
 
 async function newDonationLoader({ request }: LoaderFunctionArgs) {
   if (skipsUserApis()) return null
-  const organizationId = new URL(request.url).searchParams.get('organizationId')
+  const searchParams = new URL(request.url).searchParams
+  const organizationId = searchParams.get('organizationId')
+  const toyBoxItemId = searchParams.get(TOY_BOX_PARAM)
   await Promise.all([
+    toyBoxItemId && queryClient.query(relistDraftQuery(toyBoxItemId)).catch(ignoreError), // GET /toy-box/:id/relist-draft
     queryClient.query(categoriesQuery).catch(ignoreError), // GET /categories
     queryClient.query(profileQuery).catch(ignoreError), // GET /users/profile (đã xác minh danh tính chưa)
     queryClient.query(organizationListQuery({ page: 1 })).catch(ignoreError), // GET /organizations
@@ -284,6 +299,16 @@ const appRoutes: RouteObject[] = [
     element: (
       <RequireAuth>
         <MyListingsPage />
+      </RequireAuth>
+    ),
+    HydrateFallback: PageLoadingFallback,
+  },
+  {
+    path: PATHS.toyBox,
+    loader: toyBoxLoader,
+    element: (
+      <RequireAuth>
+        <ToyBoxPage />
       </RequireAuth>
     ),
     HydrateFallback: PageLoadingFallback,
