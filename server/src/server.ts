@@ -13,6 +13,7 @@ import { startDonationExpiryJob } from './jobs/donation-expiry.job.js';
 import { startOrderTimersJob } from './jobs/order-timers.job.js';
 import { startPaymentExpiryJob } from './jobs/payment-expiry.job.js';
 import { startPurchaseOrderTimerJob } from './jobs/purchase-order-timer.job.js';
+import { startToyBoxReminderJob } from './jobs/toy-box-reminder.job.js';
 import { setOpenConnectionCloser } from './services/account-lock.service.js';
 import { setNotificationPusher } from './services/notification.service.js';
 import { createSocketPusher, createSocketServer, disconnectUser } from './sockets/socket.js';
@@ -30,6 +31,7 @@ const startServer = async (): Promise<void> => {
 
   const paymentExpiryJob = startPaymentExpiryJob(container.payosTopupService);
   const purchaseOrderTimerJob = startPurchaseOrderTimerJob(container.purchaseOrderService);
+  const toyBoxReminderJob = startToyBoxReminderJob(container.toyBoxService);
   const httpServer = createServer(createApp(undefined, container));
   const socketServer = createSocketServer(httpServer, env.corsOrigin);
   setNotificationPusher(createSocketPusher(socketServer));
@@ -47,6 +49,7 @@ const startServer = async (): Promise<void> => {
     paymentExpiryJob?.stop();
     purchaseOrderTimerJob?.stop();
     accountUnlockJob?.stop();
+    toyBoxReminderJob?.stop();
     socketServer.close();
     httpServer.close(async () => {
       await disconnectDatabase();
