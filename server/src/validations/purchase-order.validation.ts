@@ -120,3 +120,10 @@ export const confirmReceivedSchema = z.object({
 export type ConfirmShippingInput = z.infer<typeof confirmShippingSchema>;
 export type ConfirmDeliveredInput = z.infer<typeof confirmDeliveredSchema>;
 export type ConfirmReceivedInput = z.infer<typeof confirmReceivedSchema>;
+
+/** Người mua hoặc người bán hủy đơn chưa gửi hàng: lý do bắt buộc, bên còn lại sẽ thấy */
+export const cancelPurchaseSchema = z.object({
+  reason: z.string().trim().min(5, 'Lý do cần ít nhất 5 ký tự.').max(500, 'Lý do tối đa 500 ký tự.'),
+});
+
+export type CancelPurchaseInput = z.infer<typeof cancelPurchaseSchema>;

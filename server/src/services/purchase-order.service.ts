@@ -4,6 +4,7 @@ import { type WalletLedgerPort } from '../interfaces/wallet.ports.js';
 import {
   type IPurchaseOrder,
   PurchaseOrder,
+  type PurchaseCancelSource,
 } from '../models/purchase-order.model.js';
 import { Toy, type ToyDocument } from '../models/toy.model.js';
 import { User } from '../models/user.model.js';
@@ -15,7 +16,10 @@ import {
   type PurchaseSettings,
 } from '../constants/system-settings.js';
 import { SystemSettingService } from './system-setting.service.js';
+import { type PurchaseCancelActor } from '../types/order-cancel.types.js';
+import { decidePurchaseCancel } from './purchase-cancel-policy.js';
 import {
+  type CancelPurchaseInput,
   type ConfirmDeliveredInput,
   type ConfirmShippingInput,
   type CreateBuyNowInput,
@@ -84,6 +88,8 @@ export interface PurchaseOrderDto {
   receiptNote?: string | undefined;
   completedAt?: string | undefined;
   cancelledAt?: string | undefined;
+  /** Ai hủy và lý do; không có trên đơn hủy trước khi có chức năng tự hủy */
+  cancellation?: { by: PurchaseCancelSource; reason: string } | undefined;
   settlement?: {
     settledAt: string;
     sellerReceived: number;
@@ -113,6 +119,12 @@ const policyOf = (order: Pick<IPurchaseOrder, 'policy'>) => ({
   shipDeadlineHours: order.policy?.shipDeadlineHours ?? DEFAULT_PURCHASE_SETTINGS.shipDeadlineHours,
   autoCompleteDays: order.policy?.autoCompleteDays ?? DEFAULT_PURCHASE_SETTINGS.autoCompleteDays,
 });
+
+/** Lý do người dùng nhập thành một câu: thêm dấu chấm nếu chưa có dấu kết câu */
+const asSentence = (text: string) => {
+  const trimmed = text.trim();
+  return /[.!?…]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+};
 
 /** 0.05 → "5%", 0.075 → "7,5%" */
 const ratePercent = (rate: number) =>
@@ -712,43 +724,76 @@ export class PurchaseOrderService {
     return result;
   }
 
+  /**
+   * Người mua hoặc người bán hủy đơn chưa gửi hàng (PAID -> CANCELLED). Người mua luôn được hoàn 100%.
+   * Người mua hủy thì tin được mở bán lại; người bán hủy thì tin vẫn ẩn để người bán tự hiện lại.
+   */
+  public async cancel(
+    actor: RequestActor,
+    orderId: string,
+    input: CancelPurchaseInput,
+  ): Promise<PurchaseOrderDto> {
+    if (!Types.ObjectId.isValid(orderId)) {
+      throw new AppError(400, 'INVALID_ORDER_ID', 'Mã đơn hàng không hợp lệ.');
+    }
+
+    const order = await this.purchaseOrderModel.findById(orderId).lean();
+    if (!order) {
+      throw new AppError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
+    }
+
+    let by: PurchaseCancelActor;
+    if (order.buyerId.toString() === actor.userId) by = 'BUYER';
+    else if (order.sellerId.toString() === actor.userId) by = 'SELLER';
+    else throw new AppError(403, 'FORBIDDEN', 'Chỉ người mua hoặc người bán mới có quyền hủy đơn này.');
+
+    const decision = decidePurchaseCancel(order);
+    if (!decision.allowed) {
+      throw new AppError(409, decision.code, decision.message);
+    }
+
+    const cancelled = await this.cancelPaidOrder(
+      order._id,
+      { by, userId: actor.userId, reason: input.reason, reopenListing: by === 'BUYER' },
+      new Date(),
+    );
+    if (!cancelled) {
+      throw new AppError(409, 'INVALID_PURCHASE_TRANSITION', 'Trạng thái đơn mua không hợp lệ hoặc đã thay đổi.');
+    }
+
+    // Người hủy thấy kết quả ngay trên màn hình; notify() cũng không báo cho actorId
+    const refund = (cancelled.pricing?.totalPayable ?? cancelled.price).toLocaleString('vi-VN');
+    const link = `/purchases/${cancelled._id.toString()}`;
+    if (by === 'BUYER') {
+      notify({
+        type: 'PURCHASE_ORDER',
+        to: [cancelled.sellerId.toString()],
+        title: 'Người mua đã hủy đơn',
+        body: `Người mua đã hủy đơn ${cancelled.code}. Lý do: ${asSentence(input.reason)} Tiền đã hoàn cho người mua và tin được mở bán lại.`,
+        link,
+        actorId: actor.userId,
+      });
+    } else {
+      notify({
+        type: 'PURCHASE_ORDER',
+        to: [cancelled.buyerId.toString()],
+        title: 'Người bán đã hủy đơn - Đã hoàn tiền',
+        body: `Người bán đã hủy đơn ${cancelled.code}. Lý do: ${asSentence(input.reason)} ToyFlow đã hoàn ${refund} đ vào ví của bạn.`,
+        link,
+        actorId: actor.userId,
+      });
+    }
+
+    return this.toDto(cancelled);
+  }
+
   /** PAID quá hạn gửi: hoàn tiền từ Escrow về ví người mua, huỷ đơn, mở bán lại tin. */
   private async cancelUnshipped(orderId: Types.ObjectId, now: Date): Promise<boolean> {
-    const cancelled = await withTransaction(async (session: ClientSession) => {
-      const order = await this.purchaseOrderModel
-        .findOne({ _id: orderId, status: 'PAID', 'timer.dueAt': { $lte: now } })
-        .session(session);
-      if (!order) return null; // Người bán vừa gửi hàng, hoặc lượt chạy khác đã xử lý
-
-      const refund = order.pricing?.totalPayable ?? order.price;
-      const [escrowWallet, buyerWallet] = await Promise.all([
-        this.ledger.getOrCreateSystemWallet('escrow', session),
-        this.ledger.getOrCreateUserWallet(order.buyerId.toString(), session),
-      ]);
-      await this.ledger.post(
-        `purchase_order_refund_${order._id.toString()}`,
-        { kind: 'purchase_order', id: order._id.toString() },
-        [
-          { walletId: escrowWallet.id, amount: -refund },
-          { walletId: buyerWallet.id, amount: refund },
-        ],
-        session,
-        `Hoàn tiền đơn mua đồ chơi #${order.code}: người bán không gửi hàng trong ${policyOf(order).shipDeadlineHours} giờ`,
-      );
-
-      order.status = 'CANCELLED';
-      order.cancelledAt = now;
-      order.timer = undefined;
-      await order.save({ session });
-
-      // Gỡ khoá chống bán trùng mà lúc mua đã đặt (hidden, quantity − 1)
-      await this.toyModel.updateOne(
-        { _id: order.toyId, status: 'hidden' },
-        { $set: { status: 'active' }, $inc: { quantity: 1, bookingVersion: 1 } },
-        { session },
-      );
-      return order;
-    });
+    const cancelled = await this.cancelPaidOrder(
+      orderId,
+      { by: 'SYSTEM', reason: 'Người bán không gửi hàng đúng hạn', reopenListing: true, dueBefore: now },
+      now,
+    );
     if (!cancelled) return false;
 
     const link = `/purchases/${cancelled._id.toString()}`;
@@ -769,6 +814,75 @@ export class PurchaseOrderService {
       link,
     });
     return true;
+  }
+
+  /**
+   * Lõi hủy dùng chung cho job và người dùng: hoàn toàn bộ tiền từ Escrow về ví người mua, chuyển đơn
+   * sang CANCELLED và gỡ khoá chống bán trùng của tin. Chỉ đơn còn PAID mới được xử lý (đọc lại trong
+   * transaction), nên người dùng hủy, người bán gửi hàng và job chạy cùng lúc thì chỉ một bên thắng.
+   * Trả null khi đơn không còn PAID (hoặc chưa tới hạn với job).
+   */
+  private async cancelPaidOrder(
+    orderId: Types.ObjectId,
+    opts: {
+      by: PurchaseCancelSource;
+      userId?: string | undefined;
+      reason: string;
+      /** true: tin về active để bán tiếp; false: tin vẫn ẩn (người bán hủy) */
+      reopenListing: boolean;
+      /** Job: chỉ hủy khi hạn gửi hàng đã qua */
+      dueBefore?: Date | undefined;
+    },
+    now: Date,
+  ): Promise<HydratedDocument<IPurchaseOrder> | null> {
+    return withTransaction(async (session: ClientSession) => {
+      const filter: Record<string, unknown> = { _id: orderId, status: 'PAID' };
+      if (opts.dueBefore) filter['timer.dueAt'] = { $lte: opts.dueBefore };
+      const order = await this.purchaseOrderModel.findOne(filter).session(session);
+      if (!order) return null; // Người bán vừa gửi hàng, hoặc đơn đã được hủy
+
+      const refund = order.pricing?.totalPayable ?? order.price;
+      const [escrowWallet, buyerWallet] = await Promise.all([
+        this.ledger.getOrCreateSystemWallet('escrow', session),
+        this.ledger.getOrCreateUserWallet(order.buyerId.toString(), session),
+      ]);
+      const why =
+        opts.by === 'SYSTEM'
+          ? `người bán không gửi hàng trong ${policyOf(order).shipDeadlineHours} giờ`
+          : opts.by === 'BUYER'
+            ? 'người mua hủy đơn'
+            : 'người bán hủy đơn';
+      await this.ledger.post(
+        `purchase_order_refund_${order._id.toString()}`,
+        { kind: 'purchase_order', id: order._id.toString() },
+        [
+          { walletId: escrowWallet.id, amount: -refund },
+          { walletId: buyerWallet.id, amount: refund },
+        ],
+        session,
+        `Hoàn tiền đơn mua đồ chơi #${order.code}: ${why}`,
+      );
+
+      order.status = 'CANCELLED';
+      order.cancelledAt = now;
+      order.cancellation = {
+        by: opts.by,
+        userId: opts.userId ? new Types.ObjectId(opts.userId) : undefined,
+        reason: opts.reason,
+      };
+      order.timer = undefined;
+      await order.save({ session });
+
+      // Gỡ khoá chống bán trùng mà lúc mua đã đặt (hidden, quantity − 1). Người bán hủy thì tin vẫn ẩn.
+      await this.toyModel.updateOne(
+        { _id: order.toyId, status: 'hidden' },
+        opts.reopenListing
+          ? { $set: { status: 'active' }, $inc: { quantity: 1, bookingVersion: 1 } }
+          : { $inc: { quantity: 1, bookingVersion: 1 } },
+        { session },
+      );
+      return order;
+    });
   }
 
   /** SHIPPING / DELIVERED quá 7 ngày không xác nhận, không khiếu nại: tự hoàn tất và trả tiền người bán. */
@@ -928,6 +1042,9 @@ export class PurchaseOrderService {
       receiptNote: doc.receiptNote,
       completedAt: doc.completedAt?.toISOString(),
       cancelledAt: doc.cancelledAt?.toISOString(),
+      cancellation: doc.cancellation
+        ? { by: doc.cancellation.by, reason: doc.cancellation.reason }
+        : undefined,
       settlement,
       timer: doc.timer?.dueAt ? { dueAt: doc.timer.dueAt.toISOString() } : undefined,
       createdAt: doc.createdAt?.toISOString?.() ?? new Date().toISOString(),
