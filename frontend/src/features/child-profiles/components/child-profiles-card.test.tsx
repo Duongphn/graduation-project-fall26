@@ -149,4 +149,39 @@ describe('ChildProfilesCard', () => {
     expect(req.label).not.toContain('Bé Bo')
     expect(req.label).not.toContain('Thích khủng long')
   })
+
+  it('tự động thêm dấu chấm ngăn cách hàng nghìn khi nhập ngân sách và khi mở sửa hồ sơ', async () => {
+    mockHttpGet([CHILD_BO])
+    const postSpy = vi
+      .spyOn(httpClient, 'post')
+      .mockResolvedValueOnce({ data: { success: true, data: CHILD_BO } })
+    const user = userEvent.setup()
+
+    renderWithProviders(
+      <MemoryRouter>
+        <ChildProfilesCard onSaved={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Sửa hồ sơ Bé Bo' }))
+    const editBudgetInput = screen.getByLabelText(/Ngân sách tối đa/i)
+    expect(editBudgetInput).toHaveValue('120.000')
+    await user.click(screen.getByRole('button', { name: 'Huỷ' }))
+
+    await user.click(screen.getByRole('button', { name: /Thêm hồ sơ bé/i }))
+    await user.type(screen.getByPlaceholderText(/Bé Bo/i), 'Bé Sóc')
+    const budgetInput = screen.getByLabelText(/Ngân sách tối đa/i)
+    await user.type(budgetInput, '100000')
+    expect(budgetInput).toHaveValue('100.000')
+
+    await user.click(screen.getByRole('button', { name: 'Lưu hồ sơ' }))
+    await waitFor(() => expect(postSpy).toHaveBeenCalledTimes(1))
+    expect(postSpy).toHaveBeenCalledWith(
+      '/users/child-profiles',
+      expect.objectContaining({
+        nickname: 'Bé Sóc',
+        maxBudget: 100_000,
+      }),
+    )
+  })
 })

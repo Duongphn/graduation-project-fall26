@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Modal, Popconfirm } from 'antd'
 import { Baby, Pencil, Plus, Search, ShieldAlert, Star, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import { PATHS } from '../../../routes/paths'
 import { getApiErrorMessage } from '../../../services/http-client'
@@ -29,6 +29,7 @@ import {
   MAX_FAVORITE_CATEGORIES,
   RELATIONSHIP_LABELS,
   childProfileFormSchema,
+  formatBudgetInput,
   getAvatarEmoji,
   getBirthYearOptions,
   type ChildProfileFormValues,
@@ -126,7 +127,7 @@ export function ChildProfilesCard({ onSaved }: ChildProfilesCardProps) {
           avatarKey: editing.avatarKey,
           favoriteCategoryIds: editing.favoriteCategories.map((c) => c.id),
           preferredListingType: editing.preferredListingType,
-          maxBudgetText: editing.maxBudget !== undefined ? String(editing.maxBudget) : '',
+          maxBudgetText: editing.maxBudget !== undefined ? formatBudgetInput(String(editing.maxBudget)) : '',
           notes: editing.notes ?? '',
           isDefault: editing.isDefault,
         }
@@ -545,12 +546,40 @@ function ChildProfileForm({
         {preferredListingType !== 'donate' && (
           <label className="flex flex-col gap-1">
             <span className="text-sm font-medium text-tf-ink">Ngân sách tối đa (VND, tuỳ chọn)</span>
-            <input
-              type="text"
-              inputMode="numeric"
-              placeholder={preferredListingType === 'rent' ? 'VD: 50000 (mỗi ngày)' : 'VD: 300000'}
-              className="tf-input"
-              {...register('maxBudgetText')}
+            <Controller
+              control={control}
+              name="maxBudgetText"
+              render={({ field }) => (
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  placeholder={preferredListingType === 'rent' ? 'VD: 50.000 (mỗi ngày)' : 'VD: 300.000'}
+                  className="tf-input"
+                  value={field.value}
+                  onBlur={field.onBlur}
+                  name={field.name}
+                  ref={field.ref}
+                  onChange={(e) => {
+                    const input = e.target
+                    const raw = input.value
+                    const caret = input.selectionStart ?? raw.length
+                    const digitsBeforeCaret = raw.slice(0, caret).replace(/\D/g, '').length
+                    const formatted = formatBudgetInput(raw)
+                    field.onChange(formatted)
+                    if (caret < raw.length) {
+                      queueMicrotask(() => {
+                        let seen = 0
+                        let nextPos = 0
+                        while (nextPos < formatted.length && seen < digitsBeforeCaret) {
+                          if (/\d/.test(formatted[nextPos]!)) seen += 1
+                          nextPos += 1
+                        }
+                        input.setSelectionRange(nextPos, nextPos)
+                      })
+                    }
+                  }}
+                />
+              )}
             />
             {errors.maxBudgetText && <span className="text-xs text-rose-600">{errors.maxBudgetText.message}</span>}
           </label>
