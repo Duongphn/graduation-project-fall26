@@ -7,6 +7,7 @@ import {
   disconnectDatabase,
 } from './config/database.js';
 import { createContainer } from './container.js';
+import { cloudinaryConfigWarning } from './integrations/cloudinary/default-storages.js';
 import { registerEventHandlers } from './event-handlers.js';
 import { startAccountUnlockJob } from './jobs/account-unlock.job.js';
 import { startDonationExpiryJob } from './jobs/donation-expiry.job.js';
@@ -22,6 +23,9 @@ import { registerChatSocket } from './sockets/chat.socket.js';
 
 const startServer = async (): Promise<void> => {
   assertRequiredSecrets();
+  // DEF-ST-17: thiếu khóa Cloudinary thì báo ngay, không để tới lúc người dùng tải ảnh mới biết
+  const cloudinaryWarning = cloudinaryConfigWarning();
+  if (cloudinaryWarning) console.warn(cloudinaryWarning);
   await connectDatabase(env.mongoDbUri);
   registerEventHandlers();
   const donationExpiryJob = startDonationExpiryJob();
