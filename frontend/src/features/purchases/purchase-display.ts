@@ -32,6 +32,20 @@ export function nextAction(order: PurchaseOrder, role: PurchaseRole): string | u
   return undefined
 }
 
+/** Lý do huỷ chọn nhanh trong hộp huỷ đơn mua, theo vai người xem */
+export const PURCHASE_CANCEL_REASON_PRESETS: Record<PurchaseRole, readonly string[]> = {
+  buyer: [
+    'Mình đổi ý, không còn cần món đồ này nữa.',
+    'Mình đã tìm được món đồ chơi khác phù hợp hơn.',
+    'Mình đặt nhầm địa chỉ hoặc cách nhận hàng.',
+  ],
+  seller: [
+    'Đồ chơi bị hỏng, không còn bán được.',
+    'Món đồ đã được bán ở nơi khác.',
+    'Mình không sắp xếp được việc gửi hàng.',
+  ],
+}
+
 /** "12 Lý Thường Kiệt, Phường Hoàn Kiếm, Hà Nội" — bỏ phần trống */
 export const formatAddress = (address: DeliveryAddress) =>
   [address.street, address.ward, address.district, address.province].filter(Boolean).join(', ')
