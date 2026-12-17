@@ -19,6 +19,7 @@ import {
 } from '../../../constants/labels'
 import { adminHomeCrumb, adminPaths } from '../../../routes/paths'
 import { formatDateTime } from '../../../utils/format'
+import { REPORT_CONVERSATION_ANCHOR, ReportConversationCard } from '../components/ReportConversationCard'
 import { ResolveReportCard } from '../components/ResolveReportCard'
 import { useReport } from '../hooks'
 import type { ReportDetail } from '../types'
@@ -55,6 +56,11 @@ function ReportTarget({ report }: { report: ReportDetail }) {
         <Typography.Text type="secondary" className="text-xs">
           Gửi lúc {formatDateTime(report.message.sentAt)}
         </Typography.Text>
+        {report.conversation && (
+          <a href={`#${REPORT_CONVERSATION_ANCHOR}`} className="text-xs">
+            Xem trong cuộc trò chuyện
+          </a>
+        )}
       </div>
     )
   }
@@ -121,6 +127,12 @@ export function ViolationReportDetailPage() {
                 ]}
               />
             </Card>
+            {report.conversation && (
+              <ReportConversationCard
+                conversation={report.conversation}
+                reportedUserId={report.reportedUser?.id ?? null}
+              />
+            )}
             <Card title={`Ảnh bằng chứng (${report.evidence.length})`}>
               {report.evidence.length === 0 ? (
                 <Typography.Text type="secondary">Người báo cáo không gửi ảnh.</Typography.Text>

@@ -23,7 +23,7 @@ export const create = async (request: Request, response: Response): Promise<void
     getRequestUserId(request),
     getValidatedBody<CreateReportBody>(request),
   );
-  sendCreated(response, report, 'Đã gửi báo cáo. Admin sẽ xem xét sớm.');
+  sendCreated(response, report, 'Đã nhận được báo cáo của bạn.');
 };
 
 // GET /api/v1/admin/violation-reports
@@ -42,9 +42,9 @@ export const counts = async (_request: Request, response: Response): Promise<voi
 };
 
 // GET /api/v1/admin/violation-reports/:id
-export const detail = async (_request: Request, response: Response): Promise<void> => {
+export const detail = async (request: Request, response: Response): Promise<void> => {
   const { id } = getValidatedParams<IdParams>(response);
-  sendSuccess(response, await adminService.getReportDetail(id));
+  sendSuccess(response, await adminService.getReportDetail(id, getAdminContext(request)));
 };
 
 // POST /api/v1/admin/violation-reports/:id/resolve

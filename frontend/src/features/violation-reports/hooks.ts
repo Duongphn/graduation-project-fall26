@@ -56,7 +56,8 @@ export const useCreateReport = ({
 } = {}) =>
   useApiMutation({
     mutationFn: (input: CreateReportInput) => violationReportsApi.create(input),
-    successMessage: 'Đã gửi báo cáo. Admin sẽ xem xét và xử lý sớm.',
+    // MSG42
+    successMessage: 'Đã nhận được báo cáo của bạn.',
     ...(onSuccess ? { onSuccess } : {}),
     ...(onError ? { onError } : {}),
   })

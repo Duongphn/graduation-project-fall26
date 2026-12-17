@@ -59,6 +59,7 @@ export const auditActionLabels: Record<string, string> = {
   'report.remove_listing': 'Xử lý báo cáo: gỡ tin',
   'report.warn': 'Xử lý báo cáo: cảnh cáo',
   'report.lock': 'Xử lý báo cáo: khóa tài khoản',
+  'report.view_conversation': 'Xem cuộc trò chuyện của báo cáo',
   'chat.contact_masked': 'Che thông tin liên hệ trong tin nhắn',
   'wallet.credit': 'Cộng tiền vào ví',
   'setting.update': 'Thay đổi cấu hình hệ thống',

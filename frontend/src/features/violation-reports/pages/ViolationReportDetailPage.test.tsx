@@ -1,0 +1,144 @@
+import { screen, within } from '@testing-library/react'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { renderWithProviders } from '../../../test/render'
+import { violationReportsApi } from '../api'
+import type { ReportDetail } from '../types'
+import { ViolationReportDetailPage } from './ViolationReportDetailPage'
+
+// No network: the api module is replaced; each test decides what the server answers.
+vi.mock('../api', () => ({ violationReportsApi: { detail: vi.fn(), resolve: vi.fn() } }))
+
+const detail = vi.mocked(violationReportsApi.detail)
+
+const REPORTER = '64b000000000000000000030'
+const REPORTED = '64b000000000000000000040'
+const REPORTED_MESSAGE = '64b000000000000000000002'
+
+const base: ReportDetail = {
+  id: '64b000000000000000000010',
+  status: 'pending',
+  reason: 'contact_outside',
+  isUnsafe: false,
+  unsafeIssues: [],
+  description: 'Đòi liên hệ ngoài ToyFlow.',
+  target: { kind: 'user', id: REPORTED, label: 'Chủ đồ chơi' },
+  reporter: { id: REPORTER, fullName: 'Người báo cáo', maskedPhone: '+8490***0001' },
+  reportedUser: {
+    id: REPORTED,
+    fullName: 'Chủ đồ chơi',
+    maskedPhone: '+8490***0002',
+    role: 'USER',
+    accountStatus: 'ACTIVE',
+    lockedUntil: null,
+    violationCount: 0,
+    pendingReportCount: 1,
+  },
+  toy: null,
+  message: null,
+  conversation: null,
+  evidence: [],
+  evidenceCount: 0,
+  resolution: null,
+  otherPendingReports: 0,
+  createdAt: '2026-12-16T08:05:00.000Z',
+}
+
+const conversation: NonNullable<ReportDetail['conversation']> = {
+  id: '64b0000000000000000000c1',
+  participants: [
+    { id: REPORTER, fullName: 'Người báo cáo' },
+    { id: REPORTED, fullName: 'Chủ đồ chơi' },
+  ],
+  messages: [
+    {
+      id: '64b0000000000000000000a1',
+      senderId: REPORTER,
+      senderName: 'Người báo cáo',
+      text: 'Chào bạn, xe còn không?',
+      images: [],
+      masked: false,
+      isReported: false,
+      createdAt: '2026-12-16T08:00:00.000Z',
+    },
+    {
+      id: REPORTED_MESSAGE,
+      senderId: REPORTED,
+      senderName: 'Chủ đồ chơi',
+      text: 'Gọi mình qua số *** nhé',
+      images: [{ url: 'https://example.com/chat.jpg' }],
+      masked: true,
+      isReported: false,
+      createdAt: '2026-12-16T08:01:00.000Z',
+    },
+  ],
+  hasEarlier: false,
+  hasLater: false,
+}
+
+const renderPage = () => {
+  const router = createMemoryRouter(
+    [{ path: '/admin/violation-reports/:id', element: <ViolationReportDetailPage /> }],
+    { initialEntries: [`/admin/violation-reports/${base.id}`] },
+  )
+  renderWithProviders(<RouterProvider router={router} />)
+}
+
+beforeEach(() => detail.mockReset())
+
+describe('ViolationReportDetailPage (UC29, STC_COM_05)', () => {
+  it('hiển thị cuộc trò chuyện của báo cáo người dùng gửi từ phòng chat, chỉ đọc và đã che', async () => {
+    detail.mockResolvedValue({ ...base, conversation })
+    renderPage()
+
+    const list = await screen.findByRole('list', { name: 'Tin nhắn trong cuộc trò chuyện' })
+    const items = within(list).getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent('Chào bạn, xe còn không?')
+    expect(items[1]).toHaveTextContent('Gọi mình qua số *** nhé')
+    expect(items[1]).toHaveTextContent('Người bị báo cáo')
+    expect(within(items[1]).getByText('Thông tin liên hệ trong tin nhắn đã được che.')).toBeInTheDocument()
+    expect(within(items[1]).getByRole('img', { name: 'Ảnh 1 trong tin nhắn' })).toBeInTheDocument()
+    expect(screen.getByText('Cuộc trò chuyện (2 tin nhắn)')).toBeInTheDocument()
+    // Read-only: no message box or send button.
+    expect(within(list).queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Gửi/ })).not.toBeInTheDocument()
+  })
+
+  it('đánh dấu tin nhắn bị báo cáo và có liên kết tới cuộc trò chuyện', async () => {
+    detail.mockResolvedValue({
+      ...base,
+      target: { kind: 'message', id: REPORTED_MESSAGE, label: 'Gọi mình qua số *** nhé' },
+      message: {
+        id: REPORTED_MESSAGE,
+        content: 'Gọi mình qua số *** nhé',
+        sentAt: '2026-12-16T08:01:00.000Z',
+        conversationId: conversation.id,
+      },
+      conversation: {
+        ...conversation,
+        messages: conversation.messages.map((m) => ({ ...m, isReported: m.id === REPORTED_MESSAGE })),
+      },
+    })
+    renderPage()
+
+    const list = await screen.findByRole('list', { name: 'Tin nhắn trong cuộc trò chuyện' })
+    const highlighted = within(list).getByText('Tin nhắn bị báo cáo').closest('li')
+    expect(highlighted).toHaveAttribute('aria-current', 'true')
+    expect(highlighted).toHaveTextContent('Gọi mình qua số *** nhé')
+    expect(screen.getByRole('link', { name: 'Xem trong cuộc trò chuyện' })).toHaveAttribute(
+      'href',
+      '#report-conversation',
+    )
+  })
+
+  it('báo cáo cũ không có cuộc trò chuyện vẫn hiển thị bình thường', async () => {
+    detail.mockResolvedValue(base)
+    renderPage()
+
+    expect(await screen.findByText('Đòi liên hệ ngoài ToyFlow.')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Tin nhắn trong cuộc trò chuyện' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Cuộc trò chuyện \(/)).not.toBeInTheDocument()
+  })
+})

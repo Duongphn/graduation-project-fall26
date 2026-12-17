@@ -409,3 +409,195 @@ describe('UC29 Admin actions on a report', () => {
     expect(await AuditLog.countDocuments({ action: 'report.lock' })).toBe(1);
   });
 });
+
+describe('STC_COM_05 báo cáo từ màn hình chat kèm cuộc trò chuyện', () => {
+  let conversationId: Types.ObjectId;
+  let reportedMessageId: Types.ObjectId;
+
+  const insertMessage = (senderId: Types.ObjectId, content: string, createdAt: Date, extra = {}) =>
+    Message.collection.insertOne({
+      _id: newId(),
+      conversationId,
+      senderId,
+      content,
+      images: [],
+      hasSensitiveInfo: false,
+      maskedKinds: [],
+      isRead: false,
+      createdAt,
+      ...extra,
+    });
+
+  beforeEach(async () => {
+    conversationId = newId();
+    await Conversation.collection.insertOne({
+      _id: conversationId,
+      participants: [{ userId: reporter }, { userId: owner }],
+    });
+    await insertMessage(reporter, 'Chào bạn, xe còn không?', new Date('2026-12-16T08:00:00Z'));
+    const reported = await insertMessage(
+      owner,
+      'Gọi mình qua số *** nhé',
+      new Date('2026-12-16T08:01:00Z'),
+      { hasSensitiveInfo: true, maskedKinds: ['phone'] },
+    );
+    reportedMessageId = reported.insertedId as Types.ObjectId;
+    await insertMessage(reporter, 'Mình chỉ nói chuyện trên ToyFlow.', new Date('2026-12-16T08:02:00Z'));
+  });
+
+  it('lưu conversationId khi báo cáo người dùng từ phòng chat', async () => {
+    const response = await report(reporter, {
+      targetKind: 'user',
+      targetId: String(owner),
+      conversationId: String(conversationId),
+      reason: 'harassment',
+      description: 'Nhắn tin xúc phạm nhiều lần.',
+    });
+    expect(response.status).toBe(201);
+    expect(response.body.message).toBe('Đã nhận được báo cáo của bạn.');
+    const saved = await ViolationReport.findById(response.body.data.id).orFail();
+    expect(String(saved.conversationId)).toBe(String(conversationId));
+  });
+
+  it('báo cáo tin nhắn luôn lưu cuộc trò chuyện của tin nhắn đó', async () => {
+    const response = await report(reporter, {
+      targetKind: 'message',
+      targetId: String(reportedMessageId),
+      reason: 'contact_outside',
+      description: 'Đòi liên hệ ngoài ToyFlow.',
+    });
+    expect(response.status).toBe(201);
+    const saved = await ViolationReport.findById(response.body.data.id).orFail();
+    expect(String(saved.conversationId)).toBe(String(conversationId));
+  });
+
+  it('từ chối khi người báo cáo không thuộc cuộc trò chuyện', async () => {
+    const response = await report(secondReporter, {
+      targetKind: 'user',
+      targetId: String(owner),
+      conversationId: String(conversationId),
+      reason: 'harassment',
+      description: 'Nhắn tin xúc phạm nhiều lần.',
+    });
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('REPORT_CONVERSATION_NOT_FOUND');
+    expect(await ViolationReport.countDocuments()).toBe(0);
+  });
+
+  it('từ chối khi đối tượng không thuộc cuộc trò chuyện hoặc là tin đăng', async () => {
+    const notMember = await report(reporter, {
+      targetKind: 'user',
+      targetId: String(secondReporter),
+      conversationId: String(conversationId),
+      reason: 'harassment',
+      description: 'Nhắn tin xúc phạm nhiều lần.',
+    });
+    expect(notMember.status).toBe(422);
+    expect(notMember.body.error.code).toBe('REPORT_CONVERSATION_MISMATCH');
+
+    const otherConversation = newId();
+    await Conversation.collection.insertOne({
+      _id: otherConversation,
+      participants: [{ userId: reporter }, { userId: secondReporter }],
+    });
+    const wrongRoom = await report(reporter, {
+      targetKind: 'message',
+      targetId: String(reportedMessageId),
+      conversationId: String(otherConversation),
+      reason: 'spam',
+      description: 'Tin nhắn rác quảng cáo.',
+    });
+    expect(wrongRoom.body.error.code).toBe('REPORT_CONVERSATION_MISMATCH');
+
+    const toy = await report(reporter, {
+      targetKind: 'toy',
+      targetId: toyId,
+      conversationId: String(conversationId),
+      reason: 'scam',
+      description,
+    });
+    expect(toy.status).toBe(400);
+  });
+
+  it('Admin xem cuộc trò chuyện của báo cáo người dùng (chỉ đọc, đã che, có ghi nhật ký)', async () => {
+    const created = await report(reporter, {
+      targetKind: 'user',
+      targetId: String(owner),
+      conversationId: String(conversationId),
+      reason: 'contact_outside',
+      description: 'Đòi liên hệ ngoài ToyFlow.',
+    });
+    const detail = await adminGet(`/${created.body.data.id}`);
+    expect(detail.status).toBe(200);
+    const conversation = detail.body.data.conversation;
+    expect(conversation).toMatchObject({ id: String(conversationId), hasEarlier: false, hasLater: false });
+    expect(conversation.participants.map((p: { fullName: string }) => p.fullName).sort()).toEqual([
+      'Chủ đồ chơi',
+      'Người báo cáo',
+    ]);
+    expect(conversation.messages.map((m: { text: string }) => m.text)).toEqual([
+      'Chào bạn, xe còn không?',
+      'Gọi mình qua số *** nhé',
+      'Mình chỉ nói chuyện trên ToyFlow.',
+    ]);
+    expect(conversation.messages[1]).toMatchObject({
+      senderId: String(owner),
+      senderName: 'Chủ đồ chơi',
+      masked: true,
+      isReported: false,
+    });
+
+    const audit = await AuditLog.findOne({ action: 'report.view_conversation' }).lean();
+    expect(audit).toMatchObject({ target_type: 'VIOLATION_REPORT' });
+    expect(String(audit?.actor_id)).toBe(String(ADMIN_ID));
+  });
+
+  it('báo cáo tin nhắn: đánh dấu tin bị báo cáo, kể cả báo cáo cũ chưa có conversationId', async () => {
+    // A report saved before conversationId existed.
+    const legacy = await ViolationReport.create({
+      reporterId: reporter,
+      target: { kind: 'message', id: reportedMessageId, userId: owner },
+      reason: 'contact_outside',
+      description: 'Đòi liên hệ ngoài ToyFlow.',
+    });
+    const detail = await adminGet(`/${String(legacy._id)}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body.data.message.conversationId).toBe(String(conversationId));
+    const reported = detail.body.data.conversation.messages.filter(
+      (m: { isReported: boolean }) => m.isReported,
+    );
+    expect(reported).toHaveLength(1);
+    expect(reported[0].id).toBe(String(reportedMessageId));
+  });
+
+  it('báo cáo không có cuộc trò chuyện vẫn hiển thị, không ghi nhật ký xem chat', async () => {
+    const created = await report(reporter, {
+      targetKind: 'user',
+      targetId: String(owner),
+      reason: 'scam',
+      description: 'Yêu cầu chuyển khoản ngoài ToyFlow.',
+    });
+    const detail = await adminGet(`/${created.body.data.id}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body.data.conversation).toBeNull();
+    expect(await AuditLog.countDocuments({ action: 'report.view_conversation' })).toBe(0);
+  });
+
+  it('chỉ Admin xem được chi tiết báo cáo kèm cuộc trò chuyện', async () => {
+    const created = await report(reporter, {
+      targetKind: 'user',
+      targetId: String(owner),
+      conversationId: String(conversationId),
+      reason: 'harassment',
+      description: 'Nhắn tin xúc phạm nhiều lần.',
+    });
+    const asParticipant = await request(app)
+      .get(`/api/v1/admin/violation-reports/${created.body.data.id}`)
+      .set('x-test-user', String(reporter));
+    expect(asParticipant.status).toBe(403);
+    expect(asParticipant.body.data).toBeUndefined();
+    const asGuest = await request(app).get(`/api/v1/admin/violation-reports/${created.body.data.id}`);
+    expect(asGuest.status).toBe(401);
+    expect(await AuditLog.countDocuments({ action: 'report.view_conversation' })).toBe(0);
+  });
+});

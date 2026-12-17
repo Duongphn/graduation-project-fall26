@@ -51,11 +51,12 @@ export const emptyReportForm: Partial<ReportFormInput> = {
 
 /** The request body: unsafe issues only with "unsafe_toy", photos as { publicId, format }. */
 export const toCreateReportInput = (
-  target: { kind: ReportTargetKind; id: string },
+  target: { kind: ReportTargetKind; id: string; conversationId?: string },
   values: ReportFormValues,
 ): CreateReportInput => ({
   targetKind: target.kind,
   targetId: target.id,
+  ...(target.conversationId ? { conversationId: target.conversationId } : {}),
   reason: values.reason,
   ...(values.reason === UNSAFE_REASON ? { unsafeIssues: values.unsafeIssues } : {}),
   description: values.description,

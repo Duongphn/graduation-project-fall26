@@ -36,7 +36,9 @@ openApiRegistry.registerPath({
     '(purpose REPORT_EVIDENCE) and sent as { publicId, format }. 404 REPORT_TARGET_NOT_FOUND ' +
     '(toy not Active, user unknown, message not in a conversation of the reporter), 422 ' +
     'CANNOT_REPORT_SELF, 422 EVIDENCE_NOT_OWNED, 409 REPORT_ALREADY_PENDING (GB-37), 429 ' +
-    'REPORT_RATE_LIMITED (more than 10 reports in 24 hours).',
+    'REPORT_RATE_LIMITED (more than 10 reports in 24 hours). conversationId (user or message ' +
+    'reports from the chat screen): 404 REPORT_CONVERSATION_NOT_FOUND when the reporter is not ' +
+    'a member, 422 REPORT_CONVERSATION_MISMATCH when the target is not in it.',
   security: bearerAuthSecurity,
   request: { body: { content: jsonContent(createReportBodySchema) } },
   responses: {
@@ -86,6 +88,10 @@ openApiRegistry.registerPath({
   path: `${ADMIN_BASE}/{id}`,
   tags: adminTags,
   summary: 'A report with its target, the reported user and signed evidence links',
+  description:
+    'Admin only. For a report made from the chat (or a message report), `conversation` holds the ' +
+    'messages around the reported message, read-only and masked as stored (GB-11); every read ' +
+    'writes a report.view_conversation audit row.',
   security: bearerAuthSecurity,
   request: { params: idParamsSchema },
   responses: {
