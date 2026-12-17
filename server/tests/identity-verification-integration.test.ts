@@ -64,6 +64,7 @@ describe('UC03 End-to-End Integration Lifecycle', () => {
   let mockUserModel: any;
   let mockVerificationModel: any;
   let app: express.Express;
+  let identityVerificationService: IdentityVerificationService;
   let regularUserId: string;
   let adminUserId: string;
   let userToken: string;
@@ -219,7 +220,7 @@ describe('UC03 End-to-End Integration Lifecycle', () => {
     };
 
     const usersService = new UsersService(mockUserModel, mockAvatarStorage);
-    const identityVerificationService = new IdentityVerificationService(
+    identityVerificationService = new IdentityVerificationService(
       mockVerificationModel as any,
       mockUserModel,
       mockIdentityStorage,
@@ -265,27 +266,24 @@ describe('UC03 End-to-End Integration Lifecycle', () => {
       .set('Authorization', `Bearer ${userToken}`);
     expect(pendingProfile.body.data.verificationStatus).toBe('pending');
 
-    // 3. Admin lists queue and inspects detail
-    const queueRes = await request(app)
+    // 3. The older unaudited Admin routes are gone (DEF-IT-18): the Admin web uses
+    //    /api/v1/admin/identity-verifications, which writes the audit log.
+    const oldQueue = await request(app)
       .get('/api/v1/identity-verifications?status=pending')
       .set('Authorization', `Bearer ${adminToken}`);
-    expect(queueRes.status).toBe(200);
-    expect(queueRes.body.data.items.some((i: any) => i.id === firstSubmissionId)).toBe(true);
-
-    const detailRes = await request(app)
+    expect(oldQueue.status).toBe(404);
+    const oldDetail = await request(app)
       .get(`/api/v1/identity-verifications/${firstSubmissionId}`)
       .set('Authorization', `Bearer ${adminToken}`);
-    expect(detailRes.status).toBe(200);
-    expect(detailRes.body.data.frontImage.url).toContain('https://api.cloudinary.com');
+    expect(oldDetail.status).toBe(404);
+    expect(JSON.stringify(oldDetail.body)).not.toContain('cloudinary');
 
-    // 4. Admin rejects with reason
-    const rejectRes = await request(app)
-      .patch(`/api/v1/identity-verifications/${firstSubmissionId}/review`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ action: 'reject', rejectionReason: 'Ảnh mờ không rõ nét' });
-
-    expect(rejectRes.status).toBe(200);
-    expect(rejectRes.body.data.status).toBe('rejected');
+    // 4. Admin rejects with reason (the decision engine behind the audited Admin API)
+    const rejectReceipt = await identityVerificationService.review(adminUserId, firstSubmissionId, {
+      action: 'reject',
+      rejectionReason: 'Ảnh mờ không rõ nét',
+    });
+    expect(rejectReceipt.status).toBe('rejected');
     expect(publishedEvents).toContainEqual({
       userId: regularUserId,
       status: 'rejected',
@@ -316,13 +314,10 @@ describe('UC03 End-to-End Integration Lifecycle', () => {
     expect(verificationStore).toHaveLength(2); // History retained
 
     // 6. Admin approves second submission
-    const approveRes = await request(app)
-      .patch(`/api/v1/identity-verifications/${secondSubmissionId}/review`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ action: 'approve' });
-
-    expect(approveRes.status).toBe(200);
-    expect(approveRes.body.data.status).toBe('verified');
+    const approveReceipt = await identityVerificationService.review(adminUserId, secondSubmissionId, {
+      action: 'approve',
+    });
+    expect(approveReceipt.status).toBe('verified');
     expect(publishedEvents).toContainEqual({
       userId: regularUserId,
       status: 'verified',
@@ -353,9 +348,9 @@ describe('UC03 End-to-End Integration Lifecycle', () => {
     const unauth = await request(app).get('/api/v1/users/profile');
     expect(unauth.status).toBe(401);
 
-    // Regular USER cannot access Admin queue
+    // Regular USER cannot access the Admin queue
     const userOnAdminQueue = await request(app)
-      .get('/api/v1/identity-verifications')
+      .get('/api/v1/admin/identity-verifications')
       .set('Authorization', `Bearer ${userToken}`);
     expect(userOnAdminQueue.status).toBe(403);
   });

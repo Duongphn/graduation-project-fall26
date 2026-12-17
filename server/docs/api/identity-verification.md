@@ -9,12 +9,10 @@ Manages citizen identity verification submissions, status tracking, and Admin re
   - Limits: 5 MB per file, raster image signatures only (JPEG, PNG, WebP). SVG and MIME mismatches are rejected.
   - Concurrency: At most one pending submission per user enforced via database partial unique index.
   - Resubmission: Historical rejected submissions are retained; verified accounts cannot submit.
-- `GET /my-latest`: Retrieve user's latest verification status, timestamps, and rejection reason (if rejected). Does not leak private asset URLs.
+- `GET /my-latest`: Retrieve user's latest verification status, timestamps, and rejection reason (if rejected). Short-lived links to the three photos only while the request is pending; none once it is decided. Never the stored asset ids.
 
-### Admin Endpoints (Requires `ADMIN` role)
-- `GET /`: Paginated Admin queue filtered by status (default: `pending`).
-- `GET /:id`: Admin detail view with authorized expiring signed download URLs for private CCCD/selfie assets.
-- `PATCH /:id/review`: Approve or reject pending submission. Rejection requires a non-empty `rejectionReason`. Synchronizes user `verificationStatus`, creates persistent notification, and publishes realtime status change events.
+### Admin Endpoints
+Admin review is only at `/api/v1/admin/identity-verifications` (queue, counts, detail, `POST /:id/approve`, `POST /:id/reject`; see `src/routes/identity-review.routes.ts`). Every decision and every hand-out of photo links writes an `audit_logs` row. The older unaudited routes `GET /`, `GET /:id` and `PATCH /:id/review` under `/api/v1/identity-verifications` were removed (DEF-IT-18) and answer 404.
 
 ## Private Asset Delivery
 - All identity documents (CCCD front, back, selfie) are stored with Cloudinary's `type: 'authenticated'` mode in folder `toyflow/identity`.
