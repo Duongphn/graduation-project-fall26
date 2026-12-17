@@ -21,7 +21,7 @@ const LISTING_TYPE_LABELS: Record<PublicToy['listingType'], string> = {
 
 /** Khung thẻ dùng chung cho thẻ thật, thẻ skeleton và thẻ khung mờ (toy-grid-empty) */
 export const TOY_CARD_FRAME =
-  'relative flex min-w-0 flex-col gap-3 rounded-2xl border border-site-line p-2.5 transition-[border-color,box-shadow,transform] duration-300 ease-out-quint dark:border-night-700'
+  'relative flex min-w-0 flex-col gap-3 rounded-2xl border border-site-line p-2.5 transition-[border-color,box-shadow] duration-300 ease-out-quint dark:border-night-700'
 
 export const TOY_CARD_MEDIA = 'relative grid aspect-[4/3] place-items-center overflow-hidden rounded-xl'
 
@@ -47,7 +47,7 @@ export function ToyCard({ toy, category }: ToyCardProps) {
 
   return (
     <article
-      className={`${TOY_CARD_FRAME} bg-white hover:-translate-y-0.5 hover:border-site-primary/30 hover:shadow-[0_18px_36px_-26px_rgb(18_23_31/0.55)] focus-within:ring-2 focus-within:ring-site-primary dark:bg-night-900 dark:hover:border-site-primary/30`}
+      className={`${TOY_CARD_FRAME} bg-white hover:border-site-primary/30 hover:shadow-[0_18px_36px_-26px_rgb(18_23_31/0.55)] focus-within:ring-2 focus-within:ring-site-primary dark:bg-night-900 dark:hover:border-site-primary/30`}
     >
       <div className={TOY_CARD_MEDIA}>
         <ToyMedia imageUrl={toy.images[0]?.url} alt={toy.title} category={category} />
@@ -69,7 +69,7 @@ export function ToyCard({ toy, category }: ToyCardProps) {
             to={toyDetailPath(toy.id)}
             // Lưới dùng để focus vào thẻ đầu tiên của lượt "Xem thêm"
             data-toy-link
-            className="flex h-full flex-col overflow-hidden after:absolute after:inset-0 after:rounded-2xl after:content-[''] hover:-translate-y-px focus:outline-none"
+            className="flex h-full flex-col overflow-hidden after:absolute after:inset-0 after:rounded-2xl after:content-[''] hover:text-site-primary focus:outline-none dark:hover:text-indigo-300"
           >
             {toy.title}
           </Link>
