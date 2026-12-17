@@ -32,6 +32,7 @@ import {
   LISTING_PHOTO_LIMITS,
   listingSchema,
   SAFETY_REQUIRED_MESSAGE,
+  SMALL_PARTS_AGE_MESSAGE,
   tooFewPhotosMessage,
   type ListingFormValues,
 } from '../toy-listing-schema'
@@ -60,6 +61,8 @@ function toSavedValues(listing?: ToyListing, initialValues?: Partial<ListingForm
     priceOrRate: listing.priceOrRate,
     depositPrice: listing.depositPrice,
     safety: EMPTY_LISTING_SAFETY,
+    // Tin cũ chưa có câu trả lời GB-45 thì người đăng phải chọn khi sửa
+    hasSmallParts: listing.hasSmallParts,
   }
 }
 
@@ -128,6 +131,10 @@ export function ToyListingForm({
       // UC05: máy chủ đòi cam kết an toàn (vd. client cũ không gửi cờ): báo ngay ở mục cam kết
       if (getApiErrorCode(error) === 'SAFETY_DECLARATION_REQUIRED') {
         setError('safety', { type: 'server', message: SAFETY_REQUIRED_MESSAGE }, { shouldFocus: true })
+      }
+      // GB-45: có chi tiết nhỏ mà độ tuổi dưới 3 tuổi: báo ngay ở ô độ tuổi
+      if (getApiErrorCode(error) === 'SMALL_PARTS_AGE_TOO_LOW') {
+        setError('minAge', { type: 'server', message: SMALL_PARTS_AGE_MESSAGE }, { shouldFocus: true })
       }
     },
     onSuccess: (saved) => {

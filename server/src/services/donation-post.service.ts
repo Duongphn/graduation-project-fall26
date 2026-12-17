@@ -13,6 +13,7 @@ import { DONOR_REQUEST_NOTE_MAX } from '../constants/donation-request-transition
 import { assertOrganizationTakesToys } from './donation-request.service.js';
 import {
   assertDonationPostSafe,
+  assertSmallPartsAge,
   assertListingTextRules,
   assertNoContactDetails,
   validateCreateToyListingInput,
@@ -100,6 +101,8 @@ export const createDonationPost = async (
   assertNoContactDetails(input);
   // BUG-01: the safety checks and the refused-category words of the form, also on the server.
   assertDonationPostSafe(input);
+  // GB-45: small parts, small magnets or a button or coin cell need a minimum age of 3 years.
+  assertSmallPartsAge(input.hasSmallParts, input.ageRange);
   if (!(await isActiveCategory(input.categoryId))) {
     throw categoryNotAvailable();
   }
@@ -137,6 +140,7 @@ export const createDonationPost = async (
         moderation: { submittedAt: new Date() },
         safetyDeclaredAt: new Date(),
         ageRange: input.ageRange,
+        ...(input.hasSmallParts !== undefined ? { hasSmallParts: input.hasSmallParts } : {}),
         images: uploaded,
         quantity: 1,
         ...(target
@@ -163,6 +167,7 @@ export const createDonationPost = async (
       listingType: 'donate' as const,
       priceOrRate: 0,
       ageRange: input.ageRange,
+      ...(input.hasSmallParts !== undefined ? { hasSmallParts: input.hasSmallParts } : {}),
       images: uploaded,
       quantity: 1,
       status: 'pending' as const,

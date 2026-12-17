@@ -1,8 +1,9 @@
-import { Checkbox } from 'antd'
+import { Checkbox, Radio } from 'antd'
 import { CircleAlert, ShieldCheck, ShieldX } from 'lucide-react'
-import type { Control } from 'react-hook-form'
+import { useWatch, type Control, type UseFormTrigger } from 'react-hook-form'
 
 import { FormField } from '../../../components/common'
+import { SMALL_PARTS_MIN_AGE, SMALL_PARTS_QUESTION } from '../../toy-listings/toy-listing-schema'
 import { BANNED_TOY_TERMS, SAFETY_COMMITMENTS, type DonationPostValues } from '../donation-post-schema'
 import { DonationPostSection } from './donation-post-section'
 
@@ -11,10 +12,13 @@ interface DonationSafetySectionProps {
   checkedCount: number
   // Từ cấm tìm thấy trong tên/mô tả
   bannedTerms: string[]
+  /** Kiểm tra lại ô độ tuổi khi đổi câu trả lời chi tiết nhỏ (GB-45) */
+  trigger: UseFormTrigger<DonationPostValues>
 }
 
 /** Bước 02: cam kết 4 tiêu chí an toàn và chặn đồ chơi thuộc danh mục cấm */
-export function DonationSafetySection({ control, checkedCount, bannedTerms }: DonationSafetySectionProps) {
+export function DonationSafetySection({ control, checkedCount, bannedTerms, trigger }: DonationSafetySectionProps) {
+  const minAge = useWatch({ control, name: 'minAge' })
   const passed = checkedCount === SAFETY_COMMITMENTS.length && bannedTerms.length === 0
 
   return (
@@ -44,6 +48,29 @@ export function DonationSafetySection({ control, checkedCount, bannedTerms }: Do
               </li>
             ))}
           </ul>
+        )}
+      </FormField>
+
+      <FormField
+        control={control}
+        name="hasSmallParts"
+        label={SMALL_PARTS_QUESTION}
+        required
+        extra={`Có thì độ tuổi phù hợp phải từ ${SMALL_PARTS_MIN_AGE} tuổi trở lên (từ nhóm 3 - 6 tuổi).`}
+      >
+        {(field) => (
+          <Radio.Group
+            value={field.value}
+            onChange={(event) => {
+              field.onChange(event.target.value)
+              // Lỗi độ tuổi cũ phải mất ngay khi đổi câu trả lời
+              if (minAge !== undefined) void trigger('minAge')
+            }}
+            options={[
+              { value: true, label: 'Có' },
+              { value: false, label: 'Không' },
+            ]}
+          />
         )}
       </FormField>
 

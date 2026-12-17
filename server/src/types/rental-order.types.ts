@@ -11,6 +11,8 @@ import { type RentalCancelActor } from './order-cancel.types.js';
 export interface HandoverCheckDto {
   complete: boolean;
   missingNote?: string | undefined;
+  /** Tên các bộ phận thiếu; chỉ có ở lần chủ đồ nhận lại đồ (GB-42) */
+  missingParts?: string[] | undefined;
 }
 
 export interface RentalSettings {
@@ -194,6 +196,8 @@ export interface RentalOrderDto {
     description?: string | undefined;
     settledAt?: Date | undefined;
     autoSettled?: boolean | undefined;
+    /** Chủ đồ xác nhận lúc nhận lại đồ (GB-41) */
+    check?: HandoverCheckDto | undefined;
     disputeId?: string | undefined;
     resolution?: RentalRulingSummary | undefined;
   } | undefined;

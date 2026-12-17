@@ -25,6 +25,8 @@ export interface IToy {
   quantity: number;
   /** When the Owner last declared the toy safe (UC05): on create and on every edit. */
   safetyDeclaredAt?: Date | undefined;
+  /** GB-45: the Owner's answer to "small parts, small magnets or a button or coin cell?"; absent on older toys. */
+  hasSmallParts?: boolean | undefined;
   bookingVersion: number;
   // UC33: a new donation post sent to an organization (donation flow only).
   donationTarget?: ToyDonationTarget | undefined;
@@ -106,6 +108,8 @@ export const toySchema = new Schema<IToy>(
     quantity: { type: Number, required: true, default: 1 },
     // Not required: older listings and donation posts have none (UC05).
     safetyDeclaredAt: { type: Date },
+    // GB-45: not required, older listings and donation posts have no answer.
+    hasSmallParts: { type: Boolean },
     bookingVersion: { type: Number, required: true, default: 0 },
     // UC33 step 5 (donation flow): the organization and handover method chosen on a new donation
     // post. The donation request is created when the Admin approves the post, which clears it.

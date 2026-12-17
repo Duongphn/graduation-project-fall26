@@ -5,6 +5,8 @@ import {
   DESCRIPTION_MAX_LENGTH,
   DESCRIPTION_MIN_LENGTH,
   MAX_IMAGES,
+  SMALL_PARTS_REQUIRED_MESSAGE,
+  smallPartsAgeError,
   TITLE_MAX_LENGTH,
 } from '../toy-listings/toy-listing-schema'
 import type { PublicOrganization } from '../organizations/types'
@@ -116,6 +118,8 @@ export const donationPostSchema = z
       noSmallParts: z.boolean(),
       cleaned: z.boolean(),
     }),
+    // GB-45: có chi tiết nhỏ, nam châm nhỏ hoặc pin cúc áo thì độ tuổi từ 3 tuổi trở lên
+    hasSmallParts: z.boolean({ error: SMALL_PARTS_REQUIRED_MESSAGE }),
     // id tổ chức, hoặc AUTO_MATCH
     receiver: z.string(),
     handoverMethod: z.enum(handoverMethods),
@@ -133,6 +137,10 @@ export const donationPostSchema = z
   .refine((values) => findBannedTerms(values.title, values.description).length === 0, {
     message: 'Đồ chơi thuộc danh mục bị từ chối tiếp nhận, không thể tạo phiếu.',
     path: ['title'],
+  })
+  .superRefine((values, ctx) => {
+    const ageError = smallPartsAgeError(values.hasSmallParts, values.minAge)
+    if (ageError) ctx.addIssue({ code: 'custom', path: ['minAge'], message: ageError })
   })
 
 export type DonationPostValues = z.infer<typeof donationPostSchema>

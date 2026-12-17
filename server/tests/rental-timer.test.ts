@@ -262,6 +262,10 @@ describe('UC12: Rental Timers and Scheduler', () => {
     expect(checkOrder?.status).toBe('IN_USE');
     expect(checkOrder?.handover?.autoConfirmed).toBe(true);
     expect(checkOrder?.timer?.kind).toBe('RETURN_REMINDER');
+    // GB-41: tự xác nhận được ghi là "Đủ như mô tả" và trả về trong chi tiết đơn
+    expect(checkOrder?.handover?.renterCheck).toMatchObject({ complete: true });
+    const detail = await request(app).get(`/api/v1/rentals/${orderId}`).set(ownerAuth);
+    expect(detail.body.data.handover.renterCheck).toEqual({ complete: true });
   });
 
   it('hết hạn xác nhận, hệ thống tự nhận đồ và ghi kỳ thuê từ ngày tự xác nhận', async () => {
@@ -458,6 +462,8 @@ describe('UC12: Rental Timers and Scheduler', () => {
     expect(checkOrder?.status).toBe('COMPLETED');
     expect(checkOrder?.settlement?.result).toBe('GOOD');
     expect(checkOrder?.settlement?.autoSettled).toBe(true);
+    // GB-41: hết hạn kiểm tra mà chủ đồ chưa trả lời thì tính là "Đủ như mô tả"
+    expect(checkOrder?.settlement?.check).toMatchObject({ complete: true });
 
     const escrowWallet = await ledger.getOrCreateSystemWallet('escrow');
     expect(escrowWallet.balance).toBe(0);

@@ -35,7 +35,7 @@ import { ListingPhotoUploader } from '../features/toy-listings/components/listin
 import { useListingPhotos } from '../features/toy-listings/hooks/use-listing-photos'
 import { CONTACT_DETAILS_MESSAGES } from '../features/toy-listings/contact-details'
 import { getContactDetailsField, getListingErrorMessage } from '../features/toy-listings/toy-listing-api'
-import { AGE_OPTIONS, MAX_IMAGES } from '../features/toy-listings/toy-listing-schema'
+import { AGE_OPTIONS, MAX_IMAGES, SMALL_PARTS_AGE_MESSAGE } from '../features/toy-listings/toy-listing-schema'
 import { categoriesQuery, MY_LISTINGS_ROOT_KEY } from '../features/toy-listings/toy-listing-queries'
 import { addressesQuery } from '../features/profile/profile-queries'
 import { AccountLayout } from '../layouts/account/account-layout'
@@ -81,7 +81,7 @@ function NewDonationForm({ draft }: { draft?: ToyBoxRelistDraft }) {
   const [photoError, setPhotoError] = useState<string>()
   const photos = useListingPhotos(NO_IMAGES)
 
-  const { control, handleSubmit, setError, setValue } = useForm<DonationPostValues>({
+  const { control, handleSubmit, setError, setValue, trigger } = useForm<DonationPostValues>({
     resolver: zodResolver(donationPostSchema),
     defaultValues: {
       ...EMPTY_DONATION_POST,
@@ -185,6 +185,10 @@ function NewDonationForm({ draft }: { draft?: ToyBoxRelistDraft }) {
       if (contactField) {
         setError(contactField, { type: 'server', message: CONTACT_DETAILS_MESSAGES[contactField] }, { shouldFocus: true })
       }
+      // GB-45: có chi tiết nhỏ mà độ tuổi dưới 3 tuổi: báo ngay ở ô độ tuổi
+      if (code === 'SMALL_PARTS_AGE_TOO_LOW') {
+        setError('minAge', { type: 'server', message: SMALL_PARTS_AGE_MESSAGE }, { shouldFocus: true })
+      }
     },
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: MY_LISTINGS_ROOT_KEY })
@@ -234,6 +238,7 @@ function NewDonationForm({ draft }: { draft?: ToyBoxRelistDraft }) {
       images: photos.newFiles,
       // Schema đã bắt tick đủ 4 cam kết; server kiểm lại (BUG-01)
       safetyDeclaration: Object.values(values.safety).every(Boolean),
+      hasSmallParts: values.hasSmallParts,
       // UC33 bước 4–5: tổ chức, cách bàn giao và ghi chú lưu cùng tin; Admin duyệt tin thì yêu cầu
       // được tạo
       ...(organizationId
@@ -353,7 +358,7 @@ function NewDonationForm({ draft }: { draft?: ToyBoxRelistDraft }) {
               onRemove={photos.removePhoto}
               onMakeCover={photos.makeCover}
             />
-            <DonationSafetySection control={control} checkedCount={safetyChecked} bannedTerms={bannedTerms} />
+            <DonationSafetySection control={control} checkedCount={safetyChecked} bannedTerms={bannedTerms} trigger={trigger} />
             <DonationReceiverSection
               control={control}
               organizations={organizationOptions}

@@ -21,6 +21,8 @@ import {
 export interface HandoverCheck {
   complete: boolean;
   missingNote?: string;
+  /** Tên các bộ phận thiếu; chủ đồ khai khi nhận lại đồ (GB-42) */
+  missingParts?: string[];
 }
 
 export interface RentalPhoto {
@@ -84,6 +86,8 @@ export interface IRentalOrder {
     description?: string;
     settledAt: Date;
     autoSettled?: boolean;
+    /** Chủ đồ xác nhận lúc nhận lại đồ (GB-41); hệ thống tự quyết toán thì là "Đủ như mô tả" */
+    check?: HandoverCheck;
     disputeId?: Types.ObjectId;
     /** Kết quả Admin giải quyết khiếu nại (UC19), để hai bên xem trên trang đơn */
     resolution?: RentalRulingSummary;
@@ -135,6 +139,7 @@ const handoverCheckSchema = new Schema<HandoverCheck>(
   {
     complete: { type: Boolean, required: true },
     missingNote: { type: String },
+    missingParts: { type: [String], default: undefined },
   },
   { _id: false },
 );
@@ -194,6 +199,7 @@ const rentalOrderSchema = new Schema<IRentalOrder>(
       description: { type: String },
       settledAt: { type: Date },
       autoSettled: { type: Boolean, default: false },
+      check: { type: handoverCheckSchema },
       disputeId: { type: Schema.Types.ObjectId, ref: 'Dispute' },
       resolution: {
         type: new Schema(

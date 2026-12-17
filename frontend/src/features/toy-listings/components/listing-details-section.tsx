@@ -7,6 +7,7 @@ import {
   CONDITION_OPTIONS,
   DESCRIPTION_MAX_LENGTH,
   DESCRIPTION_MIN_LENGTH,
+  smallPartsAgeError,
   TITLE_MAX_LENGTH,
   type ListingFormValues,
 } from '../toy-listing-schema'
@@ -25,7 +26,12 @@ export function ListingDetailsSection({ categories, categoriesLoading }: Listing
     setValue,
     formState: { errors },
   } = useFormContext<ListingFormValues>()
-  const [title, minAge, maxAge, condition] = useWatch({ control, name: ['title', 'minAge', 'maxAge', 'condition'] })
+  const [title, minAge, maxAge, condition, hasSmallParts] = useWatch({
+    control,
+    name: ['title', 'minAge', 'maxAge', 'condition', 'hasSmallParts'],
+  })
+  // GB-45: báo ngay khi chọn, không đợi bấm lưu (lỗi của schema chỉ có khi các ô khác đã hợp lệ)
+  const ageError = errors.minAge?.message ?? smallPartsAgeError(hasSmallParts, minAge)
 
   const currentAgeKey = minAge !== undefined && maxAge !== undefined ? ageKey(minAge, maxAge) : ''
   // Tin cũ có khoảng tuổi ngoài danh sách gợi ý vẫn phải hiển thị đúng
@@ -94,10 +100,10 @@ export function ListingDetailsSection({ categories, categoriesLoading }: Listing
           <div className="tf-select">
             <select
               id="ageRange"
-              className={`tf-input ${errors.minAge ? 'is-invalid' : ''}`}
+              className={`tf-input ${ageError ? 'is-invalid' : ''}`}
               value={currentAgeKey}
-              aria-invalid={!!errors.minAge}
-              aria-describedby={errors.minAge ? 'ageRange-error' : undefined}
+              aria-invalid={!!ageError}
+              aria-describedby={ageError ? 'ageRange-error' : undefined}
               onChange={(event) => {
                 const [nextMin, nextMax] = event.target.value.split('-').map(Number)
                 setValue('minAge', nextMin, { shouldDirty: true, shouldValidate: true })
@@ -120,7 +126,7 @@ export function ListingDetailsSection({ categories, categoriesLoading }: Listing
             </select>
             <ChevronDown aria-hidden className="tf-select__chevron" />
           </div>
-          <FieldError id="ageRange-error" message={errors.minAge?.message} />
+          <FieldError id="ageRange-error" message={ageError} />
         </div>
       </div>
 

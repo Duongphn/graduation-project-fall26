@@ -85,6 +85,10 @@ const tickSafety = async (user: ReturnType<typeof userEvent.setup>) => {
   for (const box of within(screen.getByRole('group', { name: /Cam kết an toàn/ })).getAllByRole('checkbox')) {
     if (!(box as HTMLInputElement).checked) await user.click(box)
   }
+  // GB-45: câu hỏi chi tiết nhỏ là bắt buộc
+  await user.click(
+    within(screen.getByRole('group', { name: /Đồ chơi có chi tiết nhỏ, nam châm nhỏ/ })).getByRole('radio', { name: 'Không' }),
+  )
 }
 const categorySelect = () => screen.getByRole('combobox', { name: /^Danh mục/ })
 
@@ -268,6 +272,13 @@ describe('ToyListingEditorPage', () => {
     await user.click(screen.getByRole('button', { name: 'Gửi duyệt lại' }))
     expect(patch).not.toHaveBeenCalled()
     for (const box of screen.getAllByRole('checkbox')) await user.click(box)
+    // GB-45: tin tặng cũ chưa có câu trả lời chi tiết nhỏ
+    await user.click(
+      within(screen.getByText(/Đồ chơi có chi tiết nhỏ, nam châm nhỏ/).closest('.ant-form-item') as HTMLElement).getByRole(
+        'radio',
+        { name: 'Không' },
+      ),
+    )
     await user.click(screen.getByRole('button', { name: 'Gửi duyệt lại' }))
 
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1))

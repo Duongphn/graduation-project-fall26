@@ -92,6 +92,19 @@ export const EMPTY_LISTING_SAFETY: Record<ListingSafetyKey, boolean> = {
 
 export const SAFETY_REQUIRED_MESSAGE = 'Vui lòng xác nhận đủ các cam kết an toàn.'
 
+/** GB-45: câu hỏi có/không ở mục An toàn của form đăng tin thuê, bán và tặng */
+export const SMALL_PARTS_QUESTION = 'Đồ chơi có chi tiết nhỏ, nam châm nhỏ hoặc pin cúc áo không?'
+export const SMALL_PARTS_REQUIRED_MESSAGE = 'Vui lòng chọn Có hoặc Không.'
+/** Độ tuổi nhỏ nhất (năm, tức 36 tháng) của đồ chơi có chi tiết nhỏ; server kiểm tra cùng luật */
+export const SMALL_PARTS_MIN_AGE = 3
+/** Giống lời báo SMALL_PARTS_AGE_TOO_LOW của server */
+export const SMALL_PARTS_AGE_MESSAGE =
+  'Đồ chơi có chi tiết nhỏ, nam châm nhỏ hoặc pin cúc áo chỉ dành cho trẻ từ 3 tuổi trở lên. Vui lòng chọn độ tuổi từ 3 - 6 tuổi trở lên.'
+
+/** Lỗi ở ô độ tuổi khi đồ chơi có chi tiết nhỏ mà độ tuổi nhỏ nhất dưới 3 tuổi, hoặc undefined */
+export const smallPartsAgeError = (hasSmallParts: boolean | undefined, minAge: number | undefined) =>
+  hasSmallParts === true && minAge !== undefined && minAge < SMALL_PARTS_MIN_AGE ? SMALL_PARTS_AGE_MESSAGE : undefined
+
 export const listingSchema = z
   .object({
     listingType: z.enum(['rent', 'sell']),
@@ -120,11 +133,14 @@ export const listingSchema = z
       notBannedAndClean: z.boolean(),
       honestPhotos: z.boolean(),
     }),
+    hasSmallParts: z.boolean({ error: SMALL_PARTS_REQUIRED_MESSAGE }),
   })
   .superRefine((values, ctx) => {
     if (Object.values(values.safety).some((ticked) => !ticked)) {
       ctx.addIssue({ code: 'custom', path: ['safety'], message: SAFETY_REQUIRED_MESSAGE })
     }
+    const ageError = smallPartsAgeError(values.hasSmallParts, values.minAge)
+    if (ageError) ctx.addIssue({ code: 'custom', path: ['minAge'], message: ageError })
     const range = PRICE_RULES[values.listingType]
     if (values.priceOrRate < range.min || values.priceOrRate > range.max) {
       ctx.addIssue({

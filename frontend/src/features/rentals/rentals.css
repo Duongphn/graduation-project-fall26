@@ -1973,6 +1973,24 @@
   }
 
   /* Hai lựa chọn tình trạng như hai ô đánh dấu trên phiếu kiểm hàng */
+  /* UC12: các lần bàn giao trước, ảnh cạnh câu trả lời đủ/thiếu (GB-41) */
+  .rental-settle__earlier ul {
+    display: grid;
+    gap: 8px;
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .rental-settle__earlier-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid var(--rp-rule);
+    border-radius: 10px;
+  }
+
   .rental-settle__choices {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
