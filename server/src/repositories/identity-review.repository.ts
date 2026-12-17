@@ -49,14 +49,16 @@ export interface QueueFilter {
 
 export type QueueRow = VerificationSummary & { userId: Types.ObjectId };
 
+const toQueueQuery = (filter: QueueFilter) => ({
+  status: filter.status,
+  ...(filter.userIds ? { userId: { $in: filter.userIds } } : {}),
+});
+
 export const findQueuePage = async (
   filter: QueueFilter,
   paging: { skip: number; limit: number; sort: Record<string, 1 | -1> },
 ) => {
-  const query = {
-    status: filter.status,
-    ...(filter.userIds ? { userId: { $in: filter.userIds } } : {}),
-  };
+  const query = toQueueQuery(filter);
   const [items, total] = await Promise.all([
     IdentityVerification.find(query)
       .select(withoutImages)
@@ -68,6 +70,10 @@ export const findQueuePage = async (
   ]);
   return { items, total };
 };
+
+/** Same filter and total as findQueuePage (Admin Dashboard tile). */
+export const countQueue = (filter: QueueFilter) =>
+  IdentityVerification.countDocuments(toQueueQuery(filter));
 
 export const countByStatus = () =>
   IdentityVerification.aggregate<{ _id: VerificationStatus; count: number }>([

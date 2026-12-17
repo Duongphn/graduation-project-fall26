@@ -48,6 +48,12 @@ export const disputeEvidencePhotos = (
   order: Pick<IRentalOrder, 'settlement'>,
 ): ToyImage[] => dispute.evidencePhotos ?? order.settlement?.evidencePhotos ?? [];
 
+/** Bộ lọc của danh sách khiếu nại Admin theo tab; count() dùng chung nên số đếm luôn khớp danh sách. */
+const disputeListFilter = (status: DisputeListQuery['status']): FilterQuery<IDispute> => ({
+  orderType: 'rental_order',
+  status: status === 'open' ? { $in: [...OPEN_DISPUTE_STATUSES] } : 'resolved',
+});
+
 /**
  * Admin giải quyết khiếu nại đơn thuê (UC19): danh sách, hồ sơ bằng chứng hai bên và phán quyết.
  * Phán quyết trả toàn bộ R + D đang giữ ở escrow trong một bút toán rồi chuyển đơn sang Hoàn tất.
@@ -128,13 +134,15 @@ export class RentalDisputeService extends RentalOrderCore {
     };
   }
 
+  /** Total of the list in one tab, with the list's own filter (Admin Dashboard tile) */
+  public async count(status: DisputeListQuery['status']): Promise<number> {
+    return this.disputeModel.countDocuments(disputeListFilter(status));
+  }
+
   public async list(
     query: DisputeListQuery,
   ): Promise<{ items: DisputeListItemDto[]; total: number }> {
-    const filter: FilterQuery<IDispute> = {
-      orderType: 'rental_order',
-      status: query.status === 'open' ? { $in: [...OPEN_DISPUTE_STATUSES] } : 'resolved',
-    };
+    const filter = disputeListFilter(query.status);
     // Chờ quyết định: cũ nhất trước (mục tiêu xử lý 7 ngày); đã xong: mới nhất trước
     const sort: Record<string, 1 | -1> =
       query.status === 'open' ? { openedAt: 1, _id: 1 } : { resolvedAt: -1, _id: -1 };

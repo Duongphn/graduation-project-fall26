@@ -7,7 +7,7 @@ describe('lazyPage', () => {
   it('trả về component theo tên export', async () => {
     const Page = () => null
     const route = lazyPage(async () => ({ Page }), 'Page')
-    expect(await route.lazy!()).toEqual({ Component: Page })
+    expect(await (route.lazy as () => Promise<unknown>)()).toEqual({ Component: Page })
   })
 
   it('import trả về rỗng (chunk cũ bị xoá): ném lỗi chunk để route gốc tải lại trang', async () => {

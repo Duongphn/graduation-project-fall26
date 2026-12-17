@@ -5,7 +5,11 @@ import type { WalletLedgerPort } from '../interfaces/wallet.ports.js';
 import { Dispute, PurchaseOrder, RentalOrder, User } from '../models/index.js';
 import { adminAuditEntry, writeAuditLog } from '../repositories/audit-log.repository.js';
 import { withTransaction } from '../repositories/transaction.js';
-import type { WithdrawalRecord, WithdrawalRepository } from '../repositories/withdrawal.repository.js';
+import type {
+  AdminWithdrawalQueueFilter,
+  WithdrawalRecord,
+  WithdrawalRepository,
+} from '../repositories/withdrawal.repository.js';
 import type { RequestActor } from '../types/request-actor.js';
 import type { AdminContext } from '../utils/admin-context.js';
 import { AppError } from '../utils/app-error.js';
@@ -110,6 +114,15 @@ const vietnamDayBound = (date: Date, end: boolean) => {
   const day = Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate());
   return new Date(day - VIETNAM_OFFSET_MS + (end ? DAY_MS - 1 : 0));
 };
+
+/** Filters of the Admin queue (GET /wallets/admin/withdrawals); its count uses the same ones */
+export type AdminWithdrawalFilterQuery = Pick<AdminWithdrawalListQuery, 'status' | 'startDate' | 'endDate'>;
+
+const adminQueueFilter = (query: AdminWithdrawalFilterQuery): AdminWithdrawalQueueFilter => ({
+  status: query.status && query.status !== 'all' ? query.status : undefined,
+  from: query.startDate ? vietnamDayBound(query.startDate, false) : undefined,
+  to: query.endDate ? vietnamDayBound(query.endDate, true) : undefined,
+});
 
 const notFound = () => new AppError(404, 'WITHDRAWAL_NOT_FOUND', 'Không tìm thấy yêu cầu rút tiền.');
 
@@ -224,13 +237,10 @@ export class WithdrawalService {
   }
   /** GET /wallets/admin/withdrawals: the queue with each request's owner */
   public async listForAdmin(query: AdminWithdrawalListQuery): Promise<PaginatedAdminWithdrawalsDto> {
-    const status = query.status && query.status !== 'all' ? query.status : undefined;
     const { items, total } = await this.withdrawals.listForAdmin({
       page: query.page,
       limit: query.limit,
-      status,
-      from: query.startDate ? vietnamDayBound(query.startDate, false) : undefined,
-      to: query.endDate ? vietnamDayBound(query.endDate, true) : undefined,
+      ...adminQueueFilter(query),
     });
     const [owners, openDisputeUserIds] = await Promise.all([
       this.ownersOf(items),
@@ -246,6 +256,11 @@ export class WithdrawalService {
       hasNextPage: query.page < totalPages,
       hasPrevPage: query.page > 1,
     };
+  }
+
+  /** Total of the Admin queue for these filters, as listForAdmin counts it (Admin Dashboard tile) */
+  public async countQueueForAdmin(query: AdminWithdrawalFilterQuery): Promise<number> {
+    return this.withdrawals.countForAdmin(adminQueueFilter(query));
   }
 
   /** GET /wallets/admin/withdrawals/counts: requests per status (tabs, menu badge) */

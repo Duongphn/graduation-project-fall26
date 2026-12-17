@@ -144,15 +144,20 @@ const toListItem = (report: repository.ReportRecord, lookups: Lookups): AdminRep
   };
 };
 
+/** Filters of the report list. countReports uses the same ones, so a count always matches its list. */
+type ReportFilterQuery = Pick<AdminReportListQuery, 'status' | 'reason' | 'targetKind' | 'reportedUserId'>;
+
+const toReportFilter = (query: ReportFilterQuery): repository.ReportFilter => ({
+  status: query.status,
+  reason: query.reason,
+  targetKind: query.targetKind,
+  reportedUserId: query.reportedUserId,
+});
+
 export const listReports = async (
   query: AdminReportListQuery,
 ): Promise<{ items: AdminReportListItem[]; totalItems: number }> => {
-  const filter: repository.ReportFilter = {
-    status: query.status,
-    reason: query.reason,
-    targetKind: query.targetKind,
-    reportedUserId: query.reportedUserId,
-  };
+  const filter = toReportFilter(query);
   const [reports, totalItems] = await Promise.all([
     repository.findReports(filter, {
       ...toSkipLimit(query),
@@ -163,6 +168,10 @@ export const listReports = async (
   const lookups = await loadLookups(reports);
   return { items: reports.map((report) => toListItem(report, lookups)), totalItems };
 };
+
+/** Total of the report list for these filters (Admin Dashboard tile). */
+export const countReports = (query: ReportFilterQuery): Promise<number> =>
+  repository.countReports(toReportFilter(query));
 
 export const countReportsByStatus = async (
   query: AdminReportCountsQuery,

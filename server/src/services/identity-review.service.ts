@@ -67,6 +67,10 @@ export const listQueue = async (query: IdentityQueueQuery) => {
   return { items, total: page.total };
 };
 
+/** Total of the queue list in one status, without a search (Admin Dashboard tile, UC27). */
+export const countQueue = (status: VerificationStatus): Promise<number> =>
+  repository.countQueue({ status });
+
 export const countByStatus = async (): Promise<Record<VerificationStatus, number>> =>
   zeroFilledCounts(verificationStatuses, await repository.countByStatus());
 

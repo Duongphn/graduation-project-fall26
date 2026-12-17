@@ -39,6 +39,18 @@ export interface AdminWithdrawalFilter {
   to?: Date | undefined;
 }
 
+/** The filter part of AdminWithdrawalFilter: the list and its count share it */
+export type AdminWithdrawalQueueFilter = Omit<AdminWithdrawalFilter, 'page' | 'limit'>;
+
+const adminQueueQuery = (filter: AdminWithdrawalQueueFilter): Record<string, unknown> => {
+  const query: Record<string, unknown> = {};
+  if (filter.status) query.status = filter.status;
+  if (filter.from || filter.to) {
+    query.createdAt = { ...(filter.from ? { $gte: filter.from } : {}), ...(filter.to ? { $lte: filter.to } : {}) };
+  }
+  return query;
+};
+
 /** withdrawalrequests collection (UC18). One pending request per user (index one_pending_per_user). */
 export class WithdrawalRepository {
   public async create(input: NewWithdrawal, session: ClientSession): Promise<WithdrawalRecord> {
@@ -90,11 +102,7 @@ export class WithdrawalRepository {
    * other statuses and "all" newest first.
    */
   public async listForAdmin(filter: AdminWithdrawalFilter): Promise<{ items: WithdrawalRecord[]; total: number }> {
-    const query: Record<string, unknown> = {};
-    if (filter.status) query.status = filter.status;
-    if (filter.from || filter.to) {
-      query.createdAt = { ...(filter.from ? { $gte: filter.from } : {}), ...(filter.to ? { $lte: filter.to } : {}) };
-    }
+    const query = adminQueueQuery(filter);
     const [items, total] = await Promise.all([
       WithdrawalModel.find(query)
         .sort({ createdAt: filter.status === 'pending' ? 1 : -1 })
@@ -104,6 +112,11 @@ export class WithdrawalRepository {
       WithdrawalModel.countDocuments(query),
     ]);
     return { items: items as WithdrawalRecord[], total };
+  }
+
+  /** Total of listForAdmin for the same filter (Admin Dashboard tile) */
+  public async countForAdmin(filter: AdminWithdrawalQueueFilter): Promise<number> {
+    return WithdrawalModel.countDocuments(adminQueueQuery(filter));
   }
 
   /** Number of requests per status, for the Admin tabs and menu badge */
