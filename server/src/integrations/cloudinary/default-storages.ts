@@ -1,138 +1,71 @@
-import { env } from '../../config/env.js';
 import type { IdentityImageStorage } from '../../interfaces/identity-verification.ports.js';
 import type { RentalPhotoStorage } from '../../interfaces/rental-order.ports.js';
 import type { ToyImageStorage } from '../../interfaces/toy-listing.ports.js';
 import type { UserAvatarStorage } from '../../interfaces/user.ports.js';
 import { AppError } from '../../utils/app-error.js';
 import { configureCloudinary } from './cloudinary-client.js';
-import {
-  CloudinaryIdentityStorage,
-  IDENTITY_LINK_TTL_SECONDS,
-} from './cloudinary-identity-storage.js';
+import { CloudinaryIdentityStorage } from './cloudinary-identity-storage.js';
 import { CloudinaryImageStorage } from './cloudinary-image-storage.js';
 
 /**
  * Adapter Cloudinary mặc định cho container.ts.
- * Thiếu credentials: ảnh đại diện và giấy tờ dùng bản giả (chạy local/test),
- * còn ảnh đồ chơi ném CLOUDINARY_NOT_CONFIGURED khi upload/xóa.
+ * Thiếu khóa thì mọi kho ảnh (ảnh đại diện, giấy tờ định danh, ảnh đồ chơi, ảnh đơn thuê) đều báo lỗi
+ * CLOUDINARY_NOT_CONFIGURED khi dùng, không bao giờ trả ảnh giả (DEF-ST-17). server.ts cảnh báo lúc
+ * khởi động. Test cần kho giả thì truyền qua createApp(overrides).
  */
 
+const CLOUDINARY_KEYS = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'] as const;
+
+/** Các khóa Cloudinary còn trống, đọc lúc gọi (dotenv đã nạp .env vào process.env) */
+export function missingCloudinaryKeys(): string[] {
+  return CLOUDINARY_KEYS.filter((key) => !process.env[key]?.trim());
+}
+
+/** Câu cảnh báo cho server.ts khi thiếu khóa (undefined: đủ khóa) */
+export function cloudinaryConfigWarning(): string | undefined {
+  const missing = missingCloudinaryKeys();
+  if (missing.length === 0) return undefined;
+  return (
+    `[cloudinary] Thiếu ${missing.join(', ')} trong server/.env. ` +
+    'Tải ảnh đại diện, giấy tờ định danh, ảnh đồ chơi và ảnh đơn thuê sẽ báo lỗi CLOUDINARY_NOT_CONFIGURED.'
+  );
+}
+
+const cloudinaryClient = () => {
+  if (missingCloudinaryKeys().length > 0) return null;
+  return configureCloudinary({
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME!.trim(),
+    apiKey: process.env.CLOUDINARY_API_KEY!.trim(),
+    apiSecret: process.env.CLOUDINARY_API_SECRET!.trim(),
+  });
+};
+
+const notConfigured = async (): Promise<never> => {
+  throw new AppError(500, 'CLOUDINARY_NOT_CONFIGURED', 'Cloudinary credentials are not configured.');
+};
+
 export function createDefaultAvatarStorage(): UserAvatarStorage {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME || env.CLOUDINARY_CLOUD_NAME;
-  const apiKey = process.env.CLOUDINARY_API_KEY || env.CLOUDINARY_API_KEY;
-  const apiSecret = process.env.CLOUDINARY_API_SECRET || env.CLOUDINARY_API_SECRET;
-
-  if (!cloudName || !apiKey || !apiSecret) {
-    return {
-      async upload() {
-        return {
-          url: 'https://res.cloudinary.com/toyflow/image/upload/mock-avatar.jpg',
-          publicId: 'toyflow/avatars/mock-avatar',
-        };
-      },
-    };
-  }
-
-  const client = configureCloudinary({ cloudName, apiKey, apiSecret });
+  const client = cloudinaryClient();
+  if (!client) return { upload: notConfigured, delete: notConfigured };
   return new CloudinaryImageStorage({ client, folder: 'toyflow/avatars' });
 }
 
 export function createDefaultIdentityStorage(): IdentityImageStorage {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME || env.CLOUDINARY_CLOUD_NAME;
-  const apiKey = process.env.CLOUDINARY_API_KEY || env.CLOUDINARY_API_KEY;
-  const apiSecret = process.env.CLOUDINARY_API_SECRET || env.CLOUDINARY_API_SECRET;
-
-  if (!cloudName || !apiKey || !apiSecret) {
-    return {
-      async upload() {
-        return {
-          publicId: 'toyflow/identity/mock-doc',
-          deliveryType: 'authenticated',
-        };
-      },
-      async delete() {},
-      async getAuthorizedDelivery(publicId: string) {
-        return {
-          url: `https://api.cloudinary.com/download?publicId=${encodeURIComponent(publicId)}`,
-          expiresAt: new Date(Date.now() + IDENTITY_LINK_TTL_SECONDS * 1000),
-        };
-      },
-    };
+  const client = cloudinaryClient();
+  if (!client) {
+    return { upload: notConfigured, delete: notConfigured, getAuthorizedDelivery: notConfigured };
   }
-
-  const client = configureCloudinary({ cloudName, apiKey, apiSecret });
   return new CloudinaryIdentityStorage({ client, folder: 'toyflow/identity' });
 }
 
 export function createDefaultToyImageStorage(): ToyImageStorage {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME || env.CLOUDINARY_CLOUD_NAME;
-  const apiKey = process.env.CLOUDINARY_API_KEY || env.CLOUDINARY_API_KEY;
-  const apiSecret = process.env.CLOUDINARY_API_SECRET || env.CLOUDINARY_API_SECRET;
-
-  if (
-    !process.env.CLOUDINARY_CLOUD_NAME ||
-    !process.env.CLOUDINARY_API_KEY ||
-    !process.env.CLOUDINARY_API_SECRET ||
-    !cloudName ||
-    !apiKey ||
-    !apiSecret
-  ) {
-    return {
-      async upload(): Promise<{ url: string; publicId: string }> {
-        throw new AppError(
-          500,
-          'CLOUDINARY_NOT_CONFIGURED',
-          'Cloudinary credentials are not configured.',
-        );
-      },
-      async delete(): Promise<void> {
-        throw new AppError(
-          500,
-          'CLOUDINARY_NOT_CONFIGURED',
-          'Cloudinary credentials are not configured.',
-        );
-      },
-    };
-  }
-
-  return new CloudinaryImageStorage({
-    client: configureCloudinary({ cloudName, apiKey, apiSecret }),
-  });
+  const client = cloudinaryClient();
+  if (!client) return { upload: notConfigured, delete: notConfigured };
+  return new CloudinaryImageStorage({ client });
 }
 
 export function createDefaultRentalPhotoStorage(): RentalPhotoStorage {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME || env.CLOUDINARY_CLOUD_NAME;
-  const apiKey = process.env.CLOUDINARY_API_KEY || env.CLOUDINARY_API_KEY;
-  const apiSecret = process.env.CLOUDINARY_API_SECRET || env.CLOUDINARY_API_SECRET;
-
-  if (
-    !process.env.CLOUDINARY_CLOUD_NAME ||
-    !process.env.CLOUDINARY_API_KEY ||
-    !process.env.CLOUDINARY_API_SECRET ||
-    !cloudName ||
-    !apiKey ||
-    !apiSecret
-  ) {
-    return {
-      async upload(): Promise<{ url: string; publicId: string }> {
-        throw new AppError(
-          500,
-          'CLOUDINARY_NOT_CONFIGURED',
-          'Cloudinary credentials are not configured.',
-        );
-      },
-      async delete(): Promise<void> {
-        throw new AppError(
-          500,
-          'CLOUDINARY_NOT_CONFIGURED',
-          'Cloudinary credentials are not configured.',
-        );
-      },
-    };
-  }
-
-  return new CloudinaryImageStorage({
-    client: configureCloudinary({ cloudName, apiKey, apiSecret }),
-    folder: 'toyflow/rentals',
-  });
+  const client = cloudinaryClient();
+  if (!client) return { upload: notConfigured, delete: notConfigured };
+  return new CloudinaryImageStorage({ client, folder: 'toyflow/rentals' });
 }

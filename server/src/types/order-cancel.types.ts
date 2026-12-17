@@ -19,3 +19,6 @@ export const splitCancelRefund = (
   const refund = Math.max(total - clampedFee, 0);
   return { fee: clampedFee, refund };
 };
+
+export const purchaseCancelActors = ['BUYER', 'SELLER'] as const;
+export type PurchaseCancelActor = (typeof purchaseCancelActors)[number];
