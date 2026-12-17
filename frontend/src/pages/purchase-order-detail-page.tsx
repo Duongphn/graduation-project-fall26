@@ -3,6 +3,7 @@ import { ChevronRight, Clock, Home, MapPin, Truck } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
+import { PurchaseCancelAction } from '../features/purchases/components/purchase-cancel-action'
 import { PurchaseProgress } from '../features/purchases/components/purchase-progress'
 import { ReceiveOrderPanel } from '../features/purchases/components/receive-order-panel'
 import { ShipOrderForm } from '../features/purchases/components/ship-order-form'
@@ -103,6 +104,19 @@ function WaitingNote({ order, role }: { order: PurchaseOrder; role: PurchaseRole
       ? `tự hoàn tất sau ${policyOf(order).autoCompleteDays} ngày kể từ khi gửi hàng`
       : 'đã hoàn tất'
     text = role === 'seller' ? `Đơn ${auto}, tiền đã vào ví của bạn.` : `Đơn ${auto}. Cảm ơn bạn đã mua trên ToyFlow!`
+  } else if (order.status === 'CANCELLED' && (order.cancellation?.by === 'BUYER' || order.cancellation?.by === 'SELLER')) {
+    const byMe = (order.cancellation.by === 'BUYER') === (role === 'buyer')
+    const who = byMe ? 'Bạn' : order.cancellation.by === 'BUYER' ? 'Người mua' : 'Người bán'
+    const money =
+      role === 'buyer' ? 'ToyFlow đã hoàn toàn bộ tiền vào ví của bạn.' : 'Tiền đã hoàn cho người mua.'
+    const listing =
+      role === 'seller'
+        ? order.cancellation.by === 'BUYER'
+          ? ' Tin được mở bán lại.'
+          : ' Tin của bạn đang ẩn, bạn có thể hiện lại ở mục Đồ chơi của tôi (tin có thể cần được duyệt lại).'
+        : ''
+    const reason = order.cancellation.reason.trim()
+    text = `${who} đã huỷ đơn. Lý do: ${/[.!?…]$/.test(reason) ? reason : `${reason}.`} ${money}${listing}`
   } else if (order.status === 'CANCELLED') {
     text =
       role === 'seller'
@@ -218,6 +232,7 @@ export function PurchaseOrderDetailPage() {
                   <ShipOrderForm order={order} />
                 </div>
               )}
+              {order.status === 'PAID' && <PurchaseCancelAction order={order} role={role} />}
               {role === 'buyer' && (order.status === 'SHIPPING' || order.status === 'DELIVERED') && (
                 <div className="rounded-2xl border border-tf-primary/30 bg-white p-5">
                   <ReceiveOrderPanel order={order} />
