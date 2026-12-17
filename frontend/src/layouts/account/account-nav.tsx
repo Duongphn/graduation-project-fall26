@@ -65,6 +65,7 @@ export function AccountNav({ activeKey }: { activeKey: AccountNavKey }) {
     const nav = navRef.current
     const active = activeRef.current
     if (!nav || !active) return
+    if (nav.scrollWidth <= nav.clientWidth) return
     nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2
   }, [activeKey])
 
