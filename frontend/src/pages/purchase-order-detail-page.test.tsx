@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from 'antd'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -115,6 +115,56 @@ describe('PurchaseOrderDetailPage', () => {
       note: undefined,
     })
     expect(await screen.findByText(/Đã gửi hàng. Tiền về ví khi người mua xác nhận/)).toBeInTheDocument()
+  })
+
+  it('người mua huỷ đơn đã thanh toán: nhập lý do rồi gửi', async () => {
+    const reason = 'Gia đình đổi kế hoạch, không cần nữa.'
+    const cancelled = order({ status: 'CANCELLED', cancelledAt: '2026-11-21T04:00:00.000Z', cancellation: { by: 'BUYER', reason } })
+    const cancel = vi.spyOn(purchaseApi, 'cancel').mockResolvedValue(cancelled)
+    renderAs('buyer-1', order())
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Huỷ đơn' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/Hoàn 380\.000\s₫ về ví người mua/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Tin được mở bán lại/)).toBeInTheDocument()
+
+    vi.mocked(purchaseApi.detail).mockResolvedValue(cancelled)
+    expect(within(dialog).getByText(/Lý do huỷ \(người bán sẽ thấy\)/)).toBeInTheDocument()
+    await userEvent.type(within(dialog).getByRole('textbox'), reason)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Huỷ đơn' }))
+
+    await waitFor(() => expect(cancel).toHaveBeenCalledWith('o1', reason))
+    expect(await screen.findByText(/Bạn đã huỷ đơn\. Lý do: Gia đình đổi kế hoạch/)).toBeInTheDocument()
+  })
+
+  it('người bán cũng huỷ được đơn đã thanh toán, tin vẫn ẩn', async () => {
+    renderAs('seller-1', order())
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Huỷ đơn' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/Lý do huỷ \(người mua sẽ thấy\)/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Tin của bạn sẽ ở trạng thái ẩn/)).toBeInTheDocument()
+  })
+
+  it('không có nút Huỷ đơn khi đơn đã gửi hàng', async () => {
+    renderAs('buyer-1', order({ status: 'SHIPPING', shippedAt: '2026-11-21T05:00:00.000Z', shippingInfo: { carrierName: 'Viettel Post', trackingCode: 'VTP123' } }))
+
+    expect(await screen.findByText('VTP123')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Huỷ đơn' })).not.toBeInTheDocument()
+  })
+
+  it('đơn do người bán huỷ: người mua thấy ai huỷ và lý do', async () => {
+    renderAs('buyer-1', order({ status: 'CANCELLED', cancelledAt: '2026-11-21T04:00:00.000Z', cancellation: { by: 'SELLER', reason: 'Đồ chơi bị hỏng' } }))
+
+    // Lý do chưa có dấu chấm cuối thì trang tự thêm
+    expect(await screen.findByText(/Người bán đã huỷ đơn\. Lý do: Đồ chơi bị hỏng\. ToyFlow/)).toBeInTheDocument()
+    expect(screen.getByText(/ToyFlow đã hoàn toàn bộ tiền vào ví của bạn/)).toBeInTheDocument()
+  })
+
+  it('đơn tự huỷ vì quá hạn vẫn hiện câu cũ', async () => {
+    renderAs('seller-1', order({ status: 'CANCELLED', cancelledAt: '2026-11-23T03:00:00.000Z', cancellation: { by: 'SYSTEM', reason: 'Người bán không gửi hàng đúng hạn' } }))
+
+    expect(await screen.findByText(/Đơn đã tự huỷ vì quá 48 giờ chưa gửi hàng/)).toBeInTheDocument()
   })
 
   it('buyer of a paid order only waits for the seller', async () => {
