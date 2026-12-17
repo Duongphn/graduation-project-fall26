@@ -112,3 +112,11 @@ export const childProfileFormSchema = z
   })
 
 export type ChildProfileFormValues = z.infer<typeof childProfileFormSchema>
+
+/** Định dạng chuỗi chữ số tiền VND với dấu chấm ngăn cách hàng nghìn: "100000" -> "100.000". */
+export function formatBudgetInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '')
+  if (!digits) return ''
+  const normalized = digits.replace(/^0+(?=\d)/, '')
+  return normalized.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+}

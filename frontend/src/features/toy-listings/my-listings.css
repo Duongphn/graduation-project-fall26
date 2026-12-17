@@ -30,7 +30,7 @@
   }
 
   .listing-stat {
-    @apply flex min-w-0 animate-rise-in flex-col justify-between gap-4 rounded-xl border border-tf-surface bg-white p-4 transition-[border-color,box-shadow,transform] duration-300 ease-out-quint hover:-translate-y-px hover:border-tf-surface-high hover:shadow-[0_10px_24px_-18px_rgb(18_23_31/0.45)] sm:p-5;
+    @apply flex min-w-0 animate-rise-in flex-col justify-between gap-4 rounded-xl border border-tf-surface bg-white p-4 transition-[border-color,box-shadow] duration-300 ease-out-quint hover:border-tf-surface-high hover:shadow-[0_10px_24px_-18px_rgb(18_23_31/0.45)] sm:p-5;
   }
 
   .listing-stat:nth-child(2) {
