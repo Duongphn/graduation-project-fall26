@@ -18,7 +18,7 @@ Every MongoDB collection has one Mongoose model in `src/models/<name>.model.ts`,
 | `organization.model.ts` | `Organization` | — | Charity organizations (R04 3.8): embedded `receivingPoint`, needs profile (`ageGroups`, `categoryIds`, `areaProvince`, `isRemoteArea`, `isAccepting`). |
 | `otp-request.model.ts` | `OtpRequest` | auth | |
 | `payment.model.ts` | `Payment` | — | Payment records behind external payment gateway (UC20). |
-| `purchase-order.model.ts` | `PurchaseOrder` | toy catalog, toy listings | Status catalog in `src/constants/resale-order-status.ts`. |
+| `purchase-order.model.ts` | `PurchaseOrder` | toy catalog, toy listings | Status catalog in `src/constants/resale-order-status.ts`. A `CANCELLED` order has `cancelledAt` and `cancellation { by: BUYER \| SELLER \| SYSTEM, userId?, reason }` (`SYSTEM`: auto-cancelled after the ship deadline). |
 | `refresh-token.model.ts` | `RefreshToken` | auth | |
 | `rental-order.model.ts` | `RentalOrder` | rental-orders, toy catalog, toy listings | Complete peer-to-peer rental flow (UC06–UC11). `period` is optional: new orders get it at receipt (receipt day VN .. +days−1), legacy orders keep the one set at creation. `shipDueAt` (set on payment, `rental.shipHours`, default 48h) is when the renter may cancel a `PAID` order for free. Index `toy_active_orders` `{ toyId, status }` (lookup of the toy's non-terminal order) replaced `toy_calendar`. API: `docs/api/rentals.md`. |
 | `review.model.ts` | `Review` | reviews, toy catalog | Two-way rental reviews: one per order and reviewer (`review_once_per_order`), `userRating` 1–5, `toyRating` only from the renter. Open for `reviewWindowDays` (default 14) after the order completes. API: `docs/api/reviews.md`. |
