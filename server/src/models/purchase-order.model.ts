@@ -31,6 +31,17 @@ export interface PurchaseSettlement {
   autoSettled?: boolean | undefined;
 }
 
+/** Ai hủy đơn: người mua, người bán, hay job tự hủy khi quá hạn gửi hàng */
+export const purchaseCancelSources = ['BUYER', 'SELLER', 'SYSTEM'] as const;
+export type PurchaseCancelSource = (typeof purchaseCancelSources)[number];
+
+export interface PurchaseCancellation {
+  by: PurchaseCancelSource;
+  /** Người bấm hủy; không có khi job tự hủy */
+  userId?: Types.ObjectId | undefined;
+  reason: string;
+}
+
 export interface PurchasePricing {
   itemPrice: number;
   shippingFee: number;
@@ -109,6 +120,15 @@ const policySchema = new Schema(
   { _id: false },
 );
 
+const cancellationSchema = new Schema(
+  {
+    by: { type: String, required: true, enum: purchaseCancelSources },
+    userId: { type: Schema.Types.ObjectId, ref: 'User' },
+    reason: { type: String, required: true },
+  },
+  { _id: false },
+);
+
 const purchaseOrderSchema = new Schema(
   {
     code: { type: String, required: true },
@@ -135,6 +155,7 @@ const purchaseOrderSchema = new Schema(
     receiptNote: { type: String },
     completedAt: { type: Date },
     cancelledAt: { type: Date },
+    cancellation: { type: cancellationSchema },
     settlement: { type: settlementSchema },
     timer: {
       dueAt: { type: Date },
@@ -174,6 +195,7 @@ export interface IPurchaseOrder {
   receiptNote?: string;
   completedAt?: Date;
   cancelledAt?: Date;
+  cancellation?: PurchaseCancellation | undefined;
   settlement?: PurchaseSettlement | undefined;
   timer?: {
     dueAt?: Date | undefined;

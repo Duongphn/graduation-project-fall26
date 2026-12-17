@@ -29,6 +29,9 @@ export function createPurchaseOrderRouter(service: PurchaseOrderService): Router
   // Buyer xác nhận đã nhận hàng & hài lòng (SHIPPING | DELIVERED -> COMPLETED, quyết toán Escrow)
   router.post('/:orderId/receive', authenticate, requireActor, controller.receive);
 
+  // Người mua hoặc người bán hủy đơn chưa gửi hàng (PAID -> CANCELLED, hoàn 100%)
+  router.post('/:orderId/cancel', authenticate, requireActor, controller.cancel);
+
   // Xem chi tiết đơn mua
   router.get('/:orderId', authenticate, requireActor, controller.getDetail);
 
