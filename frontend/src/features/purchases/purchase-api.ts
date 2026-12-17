@@ -3,7 +3,7 @@ import type { Paginated } from '../../types/api'
 
 /**
  * Mua bán đồ chơi cũ (UC12 Buy now, UC13 Deliver & receive) — server/src/routes/purchase-order.routes.ts
- * POST /purchase-orders/quote, /buy-now · GET /mine, /sold, /:orderId · POST /:orderId/ship, /:orderId/receive
+ * POST /purchase-orders/quote, /buy-now · GET /mine, /sold, /:orderId · POST /:orderId/ship, /:orderId/receive, /:orderId/cancel
  */
 
 export type DeliveryMethod = 'DELIVERY' | 'LOCAL_PICKUP'
@@ -72,8 +72,10 @@ export interface PurchaseOrder {
   receiptPhotos?: PurchasePhoto[]
   receiptNote?: string
   completedAt?: string
-  /** CANCELLED: lúc đơn tự huỷ vì người bán không gửi hàng trong 48 giờ */
+  /** CANCELLED: lúc đơn bị huỷ (người mua, người bán, hoặc tự huỷ vì người bán không gửi hàng đúng hạn) */
   cancelledAt?: string
+  /** Ai huỷ và lý do; SYSTEM là tự huỷ vì quá hạn gửi hàng. Đơn huỷ trước khi có chức năng này không có */
+  cancellation?: { by: 'BUYER' | 'SELLER' | 'SYSTEM'; reason: string }
   settlement?: { settledAt: string; sellerReceived: number; platformFee: number; autoSettled?: boolean }
   /** PAID: hạn người bán gửi hàng (48 giờ). SHIPPING: lúc đơn tự hoàn tất nếu người mua không xác nhận (7 ngày) */
   timer?: { dueAt?: string }
@@ -138,4 +140,7 @@ export const purchaseApi = {
   ship: (orderId: string, input: ShipInput) => apiPost<PurchaseOrder>(`/purchase-orders/${orderId}/ship`, input),
   deliver: (orderId: string, input: DeliverInput) => apiPost<PurchaseOrder>(`/purchase-orders/${orderId}/deliver`, input),
   receive: (orderId: string) => apiPost<PurchaseOrder>(`/purchase-orders/${orderId}/receive`, {}),
+  /** Người mua hoặc người bán huỷ đơn chưa gửi hàng (PAID); người mua luôn được hoàn 100% */
+  cancel: (orderId: string, reason: string) =>
+    apiPost<PurchaseOrder>(`/purchase-orders/${orderId}/cancel`, { reason }),
 }
