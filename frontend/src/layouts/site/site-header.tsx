@@ -2,6 +2,7 @@ import { Heart, Menu, Plus, Search, Sparkles } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, type Location } from 'react-router-dom'
 import { ThemeToggle } from '../../components/ui/theme-toggle'
+import { useFavoriteCount } from '../../features/favorites/favorites-api'
 import { useIsSignedIn } from '../../hooks/use-is-signed-in'
 import { useScrolledPast } from '../../hooks/use-scrolled-past'
 import { AI_ADVISOR_NAV_ITEM, SITE_NAV } from '../../features/home/home-content'
@@ -38,6 +39,7 @@ export function SiteHeader({ revealSearchAfterId }: SiteHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const showSearch = useScrolledPast(revealSearchAfterId, HEADER_HEIGHT_PX)
   const isSignedIn = useIsSignedIn()
+  const favoriteCount = useFavoriteCount()
   const location = useLocation()
 
   return (
@@ -83,8 +85,17 @@ export function SiteHeader({ revealSearchAfterId }: SiteHeaderProps) {
           <span className="site-header__optional">
             <ThemeToggle />
           </span>
-          <Link to={PATHS.favorites} className="site-icon-button site-header__optional" aria-label="Đồ chơi yêu thích">
+          <Link
+            to={PATHS.favorites}
+            className="site-icon-button site-header__optional"
+            aria-label={favoriteCount > 0 ? `Đồ chơi yêu thích, ${favoriteCount} món` : 'Đồ chơi yêu thích'}
+          >
             <Heart aria-hidden />
+            {favoriteCount > 0 && (
+              <span className="site-icon-button__badge" aria-hidden>
+                {favoriteCount > 99 ? '99+' : favoriteCount}
+              </span>
+            )}
           </Link>
           {/* Tin nhắn và thông báo chỉ có nghĩa khi đã đăng nhập (khách đã có nút Đăng nhập) */}
           {isSignedIn && <ChatMenu />}

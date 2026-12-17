@@ -5,13 +5,13 @@
     @apply bg-tf-page text-tf-ink;
   }
 
-  /* Hàng chip chuyển trang tài khoản: cuộn ngang trên màn hẹp, không hiện thanh cuộn */
+  /* Hàng chip chuyển trang tài khoản: desktop tự xuống dòng hiển thị đủ tất cả mục (không bị khuất); màn hẹp cuộn ngang */
   .account-nav {
-    @apply relative -mx-4 overflow-x-auto px-4 pt-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:px-6 [&::-webkit-scrollbar]:hidden;
+    @apply relative -mx-4 overflow-x-auto px-4 pt-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:px-6 md:mx-0 md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden;
   }
 
   .account-nav__list {
-    @apply flex w-max gap-2;
+    @apply flex w-max gap-2 md:w-full md:flex-wrap;
   }
 
   /* Cao 44px: đủ lớn để bấm bằng ngón tay */
@@ -25,6 +25,10 @@
 
   .account-nav__item.is-active {
     @apply border-tf-primary bg-tf-primary text-white hover:text-white;
+  }
+
+  .account-nav__badge {
+    @apply inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-tf-error px-1.5 text-[11px] leading-none font-bold text-white tabular-nums;
   }
 
   .account-content {

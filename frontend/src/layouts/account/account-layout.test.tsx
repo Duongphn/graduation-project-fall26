@@ -1,10 +1,11 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ThemeProvider } from '../../contexts/theme-provider'
 import { PATHS } from '../../routes/paths'
+import { httpClient } from '../../services/http-client'
 import { renderWithProviders } from '../../test/render'
 import { AccountLayout } from './account-layout'
 
@@ -59,5 +60,25 @@ describe('Khung trang tài khoản', () => {
   it('nội dung trang nằm trong vùng nội dung chính của site', () => {
     renderLayout()
     expect(within(screen.getByRole('main')).getByRole('heading', { name: 'Ví ToyFlow' })).toBeInTheDocument()
+  })
+
+  it('hiển thị số lượng sản phẩm đang tim trên cả header và thanh điều hướng tài khoản', async () => {
+    localStorage.setItem('toyflow-access-token', `h.${btoa(JSON.stringify({ role: 'USER' }))}.s`)
+    vi.mocked(httpClient.get).mockImplementation((url: string) => {
+      if (url === '/favorites/ids') {
+        return Promise.resolve({ data: { success: true, data: ['toy-1', 'toy-2'] } }) as never
+      }
+      return new Promise(() => {}) as never
+    })
+
+    renderLayout()
+
+    const header = screen.getByRole('banner')
+    const nav = screen.getByRole('navigation', { name: 'Tài khoản của tôi' })
+
+    await waitFor(() => {
+      expect(within(header).getByRole('link', { name: 'Đồ chơi yêu thích, 2 món' })).toHaveTextContent('2')
+      expect(within(nav).getByRole('link', { name: 'Yêu thích, 2 món' })).toHaveTextContent('2')
+    })
   })
 })

@@ -1,4 +1,6 @@
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsAdminAccount } from '../../hooks/use-is-admin-account'
+import { useIsSignedIn } from '../../hooks/use-is-signed-in'
 import { apiDelete, apiGet, apiPut } from '../../services/http'
 import type { PublicToy } from '../home/home-api'
 
@@ -59,6 +61,14 @@ export const favoritesListQuery = queryOptions({
   queryFn: () => apiGet<FavoritesList>('/favorites'),
   staleTime: 30_000,
 })
+
+/** Số lượng sản phẩm đang tim yêu thích của tài khoản người dùng (0 nếu chưa đăng nhập hoặc là Admin). */
+export function useFavoriteCount(): number {
+  const isSignedIn = useIsSignedIn()
+  const isAdminAccount = useIsAdminAccount()
+  const { data } = useQuery({ ...favoriteIdsQuery, enabled: isSignedIn && !isAdminAccount })
+  return isSignedIn && !isAdminAccount ? (data?.length ?? 0) : 0
+}
 
 /**
  * Lưu hoặc bỏ lưu một tin. ♡ đổi màu ngay (cập nhật lạc quan), lỗi thì trả lại như cũ;

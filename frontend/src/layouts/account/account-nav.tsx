@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
+import { useFavoriteCount } from '../../features/favorites/favorites-api'
 import { PATHS } from '../../routes/paths'
 
 export type AccountNavKey =
@@ -58,6 +59,7 @@ const ACCOUNT_NAV_ITEMS: AccountNavItem[] = [
 export function AccountNav({ activeKey }: { activeKey: AccountNavKey }) {
   const navRef = useRef<HTMLElement>(null)
   const activeRef = useRef<HTMLAnchorElement>(null)
+  const favoriteCount = useFavoriteCount()
 
   // Màn hẹp: chip đang chọn có thể nằm ngoài khung nhìn. Chỉ cuộn ngang hàng chip để đưa nó vào giữa;
   // không dùng scrollIntoView vì nó cuộn cả trang theo chiều dọc.
@@ -81,9 +83,15 @@ export function AccountNav({ activeKey }: { activeKey: AccountNavKey }) {
                 to={to}
                 className={`account-nav__item ${active ? 'is-active' : ''}`}
                 aria-current={active ? 'page' : undefined}
+                aria-label={key === 'favorites' && favoriteCount > 0 ? `${label}, ${favoriteCount} món` : undefined}
               >
                 <Icon aria-hidden />
                 {label}
+                {key === 'favorites' && favoriteCount > 0 && (
+                  <span className="account-nav__badge" aria-hidden>
+                    {favoriteCount > 99 ? '99+' : favoriteCount}
+                  </span>
+                )}
               </Link>
             </li>
           )
