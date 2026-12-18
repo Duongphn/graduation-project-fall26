@@ -64,6 +64,11 @@ import {
   type HandoverCheckInput,
 } from '../validations/rental-order.validation.js';
 import { AppError } from '../utils/app-error.js';
+import {
+  findPartAlreadyReportedMissing,
+  partAlreadyReportedMessage,
+  type EarlierHandover,
+} from './handover-check.rules.js';
 import { validateToyImage } from '../utils/image-validation.js';
 import { slugify } from '../utils/slug.js';
 import { type RentalCancelActor } from '../types/order-cancel.types.js';
@@ -88,6 +93,18 @@ interface RentEligibility {
 /** Câu thêm vào thông báo khi lần bàn giao báo thiếu chi tiết (GB-42) */
 const missingNotice = (check: HandoverCheckInput | undefined, who: string) =>
   check && !check.complete ? ` ${who} thiếu chi tiết: ${check.missingNote}.` : '';
+
+/** GB-42: 400 PART_ALREADY_REPORTED_MISSING khi một bộ phận đã được ghi thiếu ở lần bàn giao trước */
+const assertPartsNotReportedBefore = (parts: readonly string[], earlier: readonly EarlierHandover[]) => {
+  const found = findPartAlreadyReportedMissing(parts, earlier);
+  if (found) {
+    throw new AppError(400, 'PART_ALREADY_REPORTED_MISSING', partAlreadyReportedMessage(found), {
+      field: 'missingParts',
+      part: found.part,
+      step: found.step,
+    });
+  }
+};
 
 export class RentalOrderService extends RentalOrderCore {
   /** Như notifyParty: lỗi thông báo không được làm hỏng hành động đã commit. */
@@ -984,6 +1001,7 @@ export class RentalOrderService extends RentalOrderCore {
             result: 'GOOD',
             settledAt: now,
             autoSettled: false,
+            ...(input.check ? { check: input.check } : {}),
           },
         },
       });
@@ -1025,6 +1043,16 @@ export class RentalOrderService extends RentalOrderCore {
       // Quá hạn kiểm tra (48 h, GB-22) thì đơn được coi là "Tốt" (UC12), nên không còn báo hư hỏng được
       this.assertBeforeDeadline(existing, 'SETTLEMENT', this.clock.now());
 
+      // GB-42: không báo thiếu bộ phận đã được ghi thiếu ở lần bàn giao trước của đơn
+      const missingParts = input.check?.missingParts;
+      if (missingParts?.length) {
+        assertPartsNotReportedBefore(missingParts, [
+          { step: 'lúc chủ đồ giao', check: existing.handover?.ownerCheck },
+          { step: 'lúc người thuê nhận', check: existing.handover?.renterCheck },
+          { step: 'lúc người thuê trả', check: existing.returnInfo?.check },
+        ]);
+      }
+
       const updated = await this.withUploadedPhotos(files, async (photos) => {
         const now = this.clock.now();
         const s = withOrderPolicy(await this.settings.getRentalSettings(), existing.policy);
@@ -1049,6 +1077,7 @@ export class RentalOrderService extends RentalOrderCore {
                   respondentId: order.renterId,
                   reason: 'DAMAGED_ON_RETURN',
                   description,
+                  ...(missingParts?.length ? { missingParts } : {}),
                   status: 'open',
                   openedAt: now,
                   // Người thuê có 72 giờ phản hồi, sau đó Admin quyết định (GB-24, UC19)
@@ -1065,6 +1094,7 @@ export class RentalOrderService extends RentalOrderCore {
               description,
               settledAt: now,
               disputeId,
+              ...(input.check ? { check: input.check } : {}),
             },
           },
         });
@@ -1074,7 +1104,9 @@ export class RentalOrderService extends RentalOrderCore {
         updated,
         'renter',
         'Đơn thuê có khiếu nại đồ chơi bị hỏng',
-        'Chủ đồ chơi đã báo cáo đồ chơi bị hư hỏng khi nhận lại. Một khiếu nại đã được mở để giải quyết.',
+        `Chủ đồ chơi đã báo cáo đồ chơi bị hư hỏng khi nhận lại${
+          missingParts?.length ? ` (thiếu: ${missingParts.join(', ')})` : ''
+        }. Một khiếu nại đã được mở để giải quyết.`,
       );
       await this.notifyAdmins(
         'Khiếu nại hư hỏng đồ chơi mới',
@@ -1107,6 +1139,13 @@ export class RentalOrderService extends RentalOrderCore {
     const input = validateRenterComplaintInput(body);
     if (!files || files.length === 0) {
       throw new AppError(400, 'INVALID_IMAGE_UPLOAD', 'Vui lòng tải lên từ 1 đến 10 ảnh bằng chứng.');
+    }
+
+    // GB-42: bộ phận chủ đồ đã ghi thiếu lúc giao thì không khiếu nại thiếu được nữa
+    if (input.missingParts) {
+      assertPartsNotReportedBefore(input.missingParts, [
+        { step: 'lúc chủ đồ giao', check: existing.handover?.ownerCheck },
+      ]);
     }
 
     const s = withOrderPolicy(await this.settings.getRentalSettings(), existing.policy);

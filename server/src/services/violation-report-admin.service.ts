@@ -11,14 +11,16 @@ import { toIsoString } from '../utils/dates.js';
 import { conflict, notFound, unprocessable } from '../utils/http-errors.js';
 import { maskPhone } from '../utils/phone.js';
 import { toSkipLimit } from '../utils/response.js';
-import type {
-  AdminReportCountsQuery,
-  AdminReportDetail,
-  AdminReportListItem,
-  AdminReportListQuery,
-  ReportStatusCounts,
-  ResolveReportBody,
-  ResolveReportResult,
+import {
+  REPORT_CONVERSATION_WINDOW,
+  type AdminReportCountsQuery,
+  type AdminReportDetail,
+  type AdminReportListItem,
+  type AdminReportListQuery,
+  type ReportConversation,
+  type ReportStatusCounts,
+  type ResolveReportBody,
+  type ResolveReportResult,
 } from '../validations/violation-report.validation.js';
 import {
   isAdminLocked,
@@ -33,6 +35,7 @@ import {
   sendNotices,
   type AccountNotice,
 } from './account-moderation.notices.js';
+import { toMessageDto } from './chat.mapper.js';
 
 // UC29 Handle Reports: the Admin dismisses a report, removes the reported listing, warns the
 // reported user or locks the account. Unsafe toy reports come first (GB-49). Closing a report
@@ -144,15 +147,20 @@ const toListItem = (report: repository.ReportRecord, lookups: Lookups): AdminRep
   };
 };
 
+/** Filters of the report list. countReports uses the same ones, so a count always matches its list. */
+type ReportFilterQuery = Pick<AdminReportListQuery, 'status' | 'reason' | 'targetKind' | 'reportedUserId'>;
+
+const toReportFilter = (query: ReportFilterQuery): repository.ReportFilter => ({
+  status: query.status,
+  reason: query.reason,
+  targetKind: query.targetKind,
+  reportedUserId: query.reportedUserId,
+});
+
 export const listReports = async (
   query: AdminReportListQuery,
 ): Promise<{ items: AdminReportListItem[]; totalItems: number }> => {
-  const filter: repository.ReportFilter = {
-    status: query.status,
-    reason: query.reason,
-    targetKind: query.targetKind,
-    reportedUserId: query.reportedUserId,
-  };
+  const filter = toReportFilter(query);
   const [reports, totalItems] = await Promise.all([
     repository.findReports(filter, {
       ...toSkipLimit(query),
@@ -164,6 +172,10 @@ export const listReports = async (
   return { items: reports.map((report) => toListItem(report, lookups)), totalItems };
 };
 
+/** Total of the report list for these filters (Admin Dashboard tile). */
+export const countReports = (query: ReportFilterQuery): Promise<number> =>
+  repository.countReports(toReportFilter(query));
+
 export const countReportsByStatus = async (
   query: AdminReportCountsQuery,
 ): Promise<ReportStatusCounts> =>
@@ -172,7 +184,61 @@ export const countReportsByStatus = async (
     await repository.countReportsByStatus({ reason: query.reason, targetKind: query.targetKind }),
   );
 
-export const getReportDetail = async (id: string): Promise<AdminReportDetail> => {
+/**
+ * The chat room of a report, read-only evidence for the Admin (R03 I.4.4 [12]): the messages
+ * around the reported message (or around the time of the report), as stored, so the GB-11
+ * masking still applies. Null when the report has no conversation or it is gone.
+ */
+const loadConversation = async (
+  report: repository.ReportRecord,
+  message: repository.MessageTarget | undefined,
+): Promise<ReportConversation | null> => {
+  const conversationId = report.conversationId ?? message?.conversationId;
+  if (!conversationId) return null;
+  const conversation = await repository.findConversation(conversationId);
+  if (!conversation) return null;
+  const [page, people] = await Promise.all([
+    repository.findConversationMessagesAround(
+      conversation._id,
+      message?.createdAt ?? report.createdAt,
+      REPORT_CONVERSATION_WINDOW,
+    ),
+    repository.findUsersByIds(uniqueIds(conversation.participants.map((p) => p.userId))),
+  ]);
+  const names = new Map(people.map((user) => [String(user._id), user.fullName]));
+  return {
+    id: String(conversation._id),
+    participants: conversation.participants.map((participant) => ({
+      id: String(participant.userId),
+      fullName: names.get(String(participant.userId)) ?? null,
+    })),
+    messages: page.messages.map((stored) => {
+      const dto = toMessageDto(stored);
+      return {
+        id: dto.id,
+        senderId: dto.senderId,
+        senderName: names.get(dto.senderId) ?? null,
+        text: dto.text,
+        images: dto.images,
+        masked: dto.masked,
+        isReported: report.target.kind === 'message' && dto.id === String(report.target.id),
+        createdAt: dto.createdAt,
+      };
+    }),
+    hasEarlier: page.hasEarlier,
+    hasLater: page.hasLater,
+  };
+};
+
+/**
+ * One report for the Admin. When it carries a conversation, reading it is audit-logged
+ * (`report.view_conversation`), like the identity documents; if that write fails, nothing is
+ * returned.
+ */
+export const getReportDetail = async (
+  id: string,
+  context: AdminContext,
+): Promise<AdminReportDetail> => {
   const report = await repository.findReportById(id);
   if (!report) throw reportNotFound();
   const lookups = await loadLookups([report]);
@@ -184,10 +250,19 @@ export const getReportDetail = async (id: string): Promise<AdminReportDetail> =>
     : undefined;
   const toy = report.target.kind === 'toy' ? lookups.toys.get(targetId) : undefined;
   const message = report.target.kind === 'message' ? lookups.messages.get(targetId) : undefined;
-  const [counts, others] = await Promise.all([
+  const [counts, others, conversation] = await Promise.all([
     reportedUser ? countViolationsOf(reportedUser._id) : null,
     report.status === 'pending' ? repository.findOtherPendingOnTarget(report) : [],
+    loadConversation(report, message),
   ]);
+  if (conversation) {
+    await writeAuditLog(
+      adminAuditEntry(context, 'report.view_conversation', { kind: 'VIOLATION_REPORT', id }, {
+        conversationId: conversation.id,
+        messageCount: conversation.messages.length,
+      }),
+    );
+  }
 
   return {
     ...item,
@@ -226,6 +301,7 @@ export const getReportDetail = async (id: string): Promise<AdminReportDetail> =>
           conversationId: String(message.conversationId),
         }
       : null,
+    conversation,
     // Signed links valid for a few minutes (R04 III.1.3); null when Cloudinary is not set up.
     evidence: (report.evidence ?? []).map((photo) => {
       const signed = buildPrivateImageUrl(photo);

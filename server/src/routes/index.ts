@@ -5,6 +5,7 @@ import { createDocsRouter } from '../config/openapi.js';
 import { authenticate } from '../middlewares/authenticate.js';
 import { createAiRouter } from './ai.routes.js';
 import { adminAccountsRouter } from './account-admin.routes.js';
+import { createAdminDashboardRouter } from './admin-dashboard.routes.js';
 import { adminAuditLogsRouter } from './audit-log.routes.js';
 import { adminCategoriesRouter } from './category-admin.routes.js';
 import { createDonationPostsRouter } from './donation-post.routes.js';
@@ -98,6 +99,12 @@ export function createApiRouter(container: Container): Router {
   router.use('/purchase-orders', createPurchaseOrderRouter(container.purchaseOrderService));
 
   // Admin back office and charity donations (each router checks requireActor / requireAdmin).
+  // Admin Dashboard: workload tiles (UC27, R03 III.7.1.1 (2)).
+  router.use(
+    '/admin/dashboard',
+    authenticate,
+    createAdminDashboardRouter(container.adminDashboardService),
+  );
   router.use('/admin/categories', authenticate, adminCategoriesRouter);
   router.use('/admin/vouchers', authenticate, createAdminVoucherRouter(container.voucherService));
   router.use('/admin/organizations', authenticate, adminOrganizationsRouter);

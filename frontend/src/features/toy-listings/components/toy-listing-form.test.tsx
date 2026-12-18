@@ -34,6 +34,7 @@ const listing: ToyListing = {
   priceOrRate: 20_000,
   depositPrice: 300_000,
   ageRange: { minAge: 3, maxAge: 6 },
+  hasSmallParts: false,
   // A rental has at least 3 photos (GB-10).
   images: [1, 2, 3].map((n) => ({ url: `https://cdn.test/${n}.jpg`, publicId: `toyflow/toys/${n}` })),
   quantity: 1,
@@ -371,5 +372,75 @@ describe('ToyListingForm safety commitments (UC05)', () => {
     await tickSafety(user)
     await user.click(saveButton())
     expect(await within(safetyGroup()).findByText('Vui lòng xác nhận đủ các cam kết an toàn.')).toBeInTheDocument()
+  })
+})
+
+// GB-45 (STC_CSF_10): small parts, small magnets or a button cell need a minimum age of 3 years.
+describe('ToyListingForm small parts question (GB-45)', () => {
+  const smallPartsGroup = () =>
+    screen.getByRole('group', { name: /Đồ chơi có chi tiết nhỏ, nam châm nhỏ hoặc pin cúc áo không\?/ })
+  const ageSelect = () => screen.getByRole('combobox', { name: /^Độ tuổi phù hợp/ })
+  const AGE_ERROR =
+    'Đồ chơi có chi tiết nhỏ, nam châm nhỏ hoặc pin cúc áo chỉ dành cho trẻ từ 3 tuổi trở lên. Vui lòng chọn độ tuổi từ 3 - 6 tuổi trở lên.'
+
+  it('bắt trả lời câu hỏi khi tin cũ chưa có câu trả lời', async () => {
+    const { user } = renderForm({ listing: { ...listing, hasSmallParts: undefined } })
+    await tickSafety(user)
+    await user.click(saveButton())
+    expect(await within(smallPartsGroup()).findByText('Vui lòng chọn Có hoặc Không.')).toBeInTheDocument()
+    expect(patch).not.toHaveBeenCalled()
+  })
+
+  it('báo ngay ở ô độ tuổi khi chọn Có với nhóm 1 - 3 tuổi, đổi sang 3 - 6 tuổi thì lưu được', async () => {
+    patch.mockResolvedValue({ data: listing })
+    const { user } = renderForm()
+    await user.selectOptions(ageSelect(), '1-3')
+    await user.click(within(smallPartsGroup()).getByRole('radio', { name: 'Có' }))
+
+    // Chưa bấm lưu đã thấy lỗi ở ô độ tuổi
+    expect(await screen.findByText(AGE_ERROR)).toBeInTheDocument()
+    expect(ageSelect()).toHaveAttribute('aria-invalid', 'true')
+
+    await tickSafety(user)
+    await user.click(saveButton())
+    expect(patch).not.toHaveBeenCalled()
+
+    await user.selectOptions(ageSelect(), '3-6')
+    await waitFor(() => expect(screen.queryByText(AGE_ERROR)).not.toBeInTheDocument())
+    await user.click(saveButton())
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1))
+    expect(sentForm().get('hasSmallParts')).toBe('true')
+    expect(sentForm().get('ageRange')).toBe(JSON.stringify({ minAge: 3, maxAge: 6 }))
+  })
+
+  it('chọn Không thì nhóm dưới 3 tuổi vẫn lưu được', async () => {
+    patch.mockResolvedValue({ data: listing })
+    const { user } = renderForm({ listing: { ...listing, hasSmallParts: true } })
+    await user.selectOptions(ageSelect(), '1-3')
+    expect(await screen.findByText(AGE_ERROR)).toBeInTheDocument()
+    await user.click(within(smallPartsGroup()).getByRole('radio', { name: 'Không' }))
+    await waitFor(() => expect(screen.queryByText(AGE_ERROR)).not.toBeInTheDocument())
+
+    await tickSafety(user)
+    await user.click(saveButton())
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1))
+    expect(sentForm().get('hasSmallParts')).toBe('false')
+  })
+
+  it('hiện lời từ chối SMALL_PARTS_AGE_TOO_LOW của máy chủ ở ô độ tuổi', async () => {
+    patch.mockRejectedValue(
+      new AxiosError(AGE_ERROR, 'ERR_BAD_REQUEST', undefined, undefined, {
+        status: 400,
+        statusText: 'Bad Request',
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+        data: { error: { code: 'SMALL_PARTS_AGE_TOO_LOW', message: AGE_ERROR, details: { field: 'ageRange', minAge: 3 } } },
+      }),
+    )
+    const { user } = renderForm()
+    await tickSafety(user)
+    await user.click(saveButton())
+    await waitFor(() => expect(ageSelect()).toHaveAttribute('aria-invalid', 'true'))
+    expect(screen.getAllByText(AGE_ERROR).length).toBeGreaterThan(0)
   })
 })

@@ -24,11 +24,44 @@ const alreadyReported = () =>
     'Bạn đã báo cáo nội dung này và báo cáo vẫn đang chờ Admin xử lý.',
   );
 
+interface ResolvedTarget {
+  ownerId: Types.ObjectId;
+  // The chat room the report belongs to (the given one, or the reported message's).
+  conversationId?: Types.ObjectId;
+}
+
+const conversationNotFound = () =>
+  notFound('REPORT_CONVERSATION_NOT_FOUND', 'Không tìm thấy cuộc trò chuyện của báo cáo.');
+
+const notInConversation = () =>
+  unprocessable(
+    'REPORT_CONVERSATION_MISMATCH',
+    'Đối tượng bị báo cáo không thuộc cuộc trò chuyện này.',
+  );
+
+/**
+ * A report sent from the chat screen names its conversation: the reporter must be a member of it
+ * (else it is "not found" for them), and the reported user must be the other member.
+ */
+const checkConversation = async (
+  reporterId: string,
+  conversationId: string,
+): Promise<repository.ConversationTarget> => {
+  const conversation = await repository.findConversation(conversationId);
+  if (
+    !conversation ||
+    !conversation.participants.some((participant) => String(participant.userId) === reporterId)
+  ) {
+    throw conversationNotFound();
+  }
+  return conversation;
+};
+
 /** The user who owns the reported item; refuses what cannot be reported. */
 const resolveTarget = async (
   reporterId: string,
   body: CreateReportBody,
-): Promise<Types.ObjectId> => {
+): Promise<ResolvedTarget> => {
   if (body.targetKind === 'toy') {
     const toy = await repository.findToy(body.targetId);
     // R03 II.7.3 precondition: the listing is Active.
@@ -38,7 +71,7 @@ const resolveTarget = async (
     if (String(toy.ownerId) === reporterId) {
       throw unprocessable('CANNOT_REPORT_SELF', 'Bạn không thể báo cáo tin đăng của chính mình.');
     }
-    return toy.ownerId;
+    return { ownerId: toy.ownerId };
   }
 
   if (body.targetKind === 'user') {
@@ -49,7 +82,14 @@ const resolveTarget = async (
     if (String(user._id) === reporterId) {
       throw unprocessable('CANNOT_REPORT_SELF', 'Bạn không thể báo cáo chính mình.');
     }
-    return user._id;
+    if (body.conversationId) {
+      const conversation = await checkConversation(reporterId, body.conversationId);
+      if (!conversation.participants.some((p) => String(p.userId) === String(user._id))) {
+        throw notInConversation();
+      }
+      return { ownerId: user._id, conversationId: conversation._id };
+    }
+    return { ownerId: user._id };
   }
 
   // A message: only a member of the conversation can report it, and not their own message.
@@ -60,7 +100,11 @@ const resolveTarget = async (
   if (String(message.senderId) === reporterId) {
     throw unprocessable('CANNOT_REPORT_SELF', 'Bạn không thể báo cáo tin nhắn của chính mình.');
   }
-  return message.senderId;
+  if (body.conversationId && String(message.conversationId) !== body.conversationId) {
+    await checkConversation(reporterId, body.conversationId);
+    throw notInConversation();
+  }
+  return { ownerId: message.senderId, conversationId: message.conversationId };
 };
 
 export const createReport = async (
@@ -93,12 +137,13 @@ export const createReport = async (
     );
   }
 
-  const ownerId = await resolveTarget(reporterId, body);
+  const { ownerId, conversationId } = await resolveTarget(reporterId, body);
 
   try {
     const report = await repository.insertReport({
       reporterId: new Types.ObjectId(reporterId),
       target: { kind: body.targetKind, id: new Types.ObjectId(body.targetId), userId: ownerId },
+      ...(conversationId ? { conversationId } : {}),
       reason: body.reason,
       isUnsafe: body.reason === UNSAFE_REASON,
       ...(body.unsafeIssues?.length ? { unsafeIssues: body.unsafeIssues } : {}),

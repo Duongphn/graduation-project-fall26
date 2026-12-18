@@ -51,6 +51,8 @@ export class RentalSystemService extends RentalOrderCore {
         },
         set: {
           'handover.autoConfirmed': true,
+          // GB-41: tự xác nhận sau thời hạn được tính là "Đủ như mô tả"
+          'handover.renterCheck': { complete: true },
           rentalStartedAt: now,
           period,
           timer: {
@@ -115,6 +117,8 @@ export class RentalSystemService extends RentalOrderCore {
             result: 'GOOD',
             settledAt: now,
             autoSettled: true,
+            // GB-41: hết hạn kiểm tra mà chủ đồ chưa trả lời thì tính là "Đủ như mô tả"
+            check: { complete: true },
           },
         },
       });

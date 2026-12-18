@@ -33,50 +33,6 @@ export interface IdentityImageStorage {
   getAuthorizedDelivery(publicId: string): Promise<{ url: string; expiresAt: Date }>;
 }
 
-export interface AdminQueueItem {
-  id: string;
-  userId: string;
-  fullName: string;
-  email: string;
-  phone: string;
-  idCardNumber: string;
-  status: VerificationStatus;
-  submittedAt: Date;
-}
-
-export interface PaginatedResult<T> {
-  items: T[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-}
-
-export interface AuthorizedImageLink {
-  url: string;
-  expiresAt: Date;
-}
-
-export interface AdminVerificationDetail {
-  id: string;
-  userId: string;
-  user: {
-    fullName: string;
-    email: string;
-    phone: string;
-  };
-  phone: string;
-  idCardNumber: string;
-  frontImage: AuthorizedImageLink;
-  backImage: AuthorizedImageLink;
-  selfie: AuthorizedImageLink;
-  status: VerificationStatus;
-  rejectionReason: string | null;
-  submittedAt: Date;
-  reviewedBy: string | null;
-  reviewedAt: Date | null;
-}
-
 export interface ReviewReceipt {
   id: string;
   status: VerificationStatus;

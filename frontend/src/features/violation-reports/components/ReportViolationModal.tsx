@@ -25,6 +25,8 @@ export interface ReportTarget {
   id: string
   /** Toy title, user name or the start of the message, shown under the title. */
   label?: string
+  /** The chat room the report is sent from: the Admin reads it as evidence. */
+  conversationId?: string
 }
 
 const TITLES: Record<ReportTargetKind, string> = {

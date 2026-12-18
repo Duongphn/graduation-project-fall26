@@ -32,6 +32,7 @@ const baseReport: ReportDetail = {
   },
   toy: null,
   message: null,
+  conversation: null,
   evidence: [],
   evidenceCount: 0,
   resolution: null,

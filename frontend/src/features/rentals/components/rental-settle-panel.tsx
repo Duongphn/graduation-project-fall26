@@ -8,12 +8,17 @@ import type { ToyImage } from '../../toy-listings/toy-listing-api'
 import {
   DAMAGE_DESCRIPTION_MAX,
   DAMAGE_DESCRIPTION_MIN,
+  MISSING_PARTS_MAX_ITEMS,
   useRentalSettle,
+  type HandoverCheck,
   type RentalOrderDetail,
   type RentalRulingSummary,
   type SettlementResult,
 } from '../rental-orders-api'
 import { formatDateTime } from '../rental-display'
+import { missingPartsErrorOf, parseMissingParts } from '../missing-parts'
+import { HandoverCheckField, HandoverCheckNote } from './handover-check-field'
+import { handoverCheckSummary, useHandoverCheck } from './use-handover-check'
 import { RentalPhotoPicker } from './rental-photo-picker'
 import { AiDamageAssessmentCard } from './ai-damage-assessment-card'
 
@@ -87,52 +92,132 @@ function RenterGoodSplit({ order }: { order: RentalOrderDetail }) {
 
 const CHOICES: { value: SettlementResult; title: string; hint: string; icon: typeof BadgeCheck }[] = [
   { value: 'GOOD', title: 'Còn tốt', hint: 'Như lúc giao, đủ phụ kiện', icon: BadgeCheck },
-  { value: 'DAMAGED', title: 'Có hư hỏng', hint: 'Giữ cọc, mở khiếu nại', icon: PackageX },
+  { value: 'DAMAGED', title: 'Có hư hỏng hoặc thiếu', hint: 'Giữ cọc, mở khiếu nại', icon: PackageX },
 ]
 
+/** Một lần bàn giao trước: ảnh và câu trả lời đủ/thiếu đặt cạnh nhau */
+function EarlierHandover({
+  label,
+  photos,
+  check,
+  auto,
+}: {
+  label: string
+  photos: ToyImage[]
+  check?: HandoverCheck | undefined
+  auto?: boolean
+}) {
+  return (
+    <li className="rental-settle__earlier-item">
+      <p className="rental-handover-record__label">{label}</p>
+      {photos.length > 0 && (
+        <ImageGallery images={photos.map((photo) => ({ url: photo.url, key: photo.publicId }))} size={56} />
+      )}
+      {check ? (
+        <HandoverCheckNote check={check} auto={auto} />
+      ) : (
+        <p className="rental-handover-record__empty">Chưa có câu trả lời đủ/thiếu.</p>
+      )}
+    </li>
+  )
+}
+
 /**
- * Chủ đồ nhận lại và quyết toán (UC11): Còn tốt → tiền thuê (trừ phí) vào ví chủ đồ, cọc (trừ phí trễ)
- * hoàn cho người thuê, Hoàn tất; Có hư hỏng → ảnh bằng chứng + mô tả, cọc giữ nguyên, Đang khiếu nại.
+ * UC12: lúc kiểm tra, chủ đồ thấy các câu trả lời đủ/thiếu trước đó cạnh ảnh của từng lần bàn giao (GB-41),
+ * để biết bộ phận nào đã được ghi thiếu từ trước (GB-42).
+ */
+export function EarlierHandoverChecks({ order }: { order: RentalOrderDetail }) {
+  const { handover, returnInfo } = order
+  if (!handover && !returnInfo) return null
+  return (
+    <section className="rental-settle__earlier" aria-labelledby={`earlier-${order.id}`}>
+      <h3 id={`earlier-${order.id}`} className="rental-complaint__label">
+        Các lần bàn giao trước
+      </h3>
+      <ul>
+        {handover && (
+          <EarlierHandover label="Lúc giao · chủ đồ" photos={handover.ownerPhotos ?? []} check={handover.ownerCheck} />
+        )}
+        {handover && (handover.receivedAt || handover.autoConfirmed) && (
+          <EarlierHandover
+            label="Lúc nhận · người thuê"
+            photos={handover.renterPhotos ?? []}
+            check={handover.renterCheck ?? (handover.autoConfirmed ? { complete: true } : undefined)}
+            auto={Boolean(handover.autoConfirmed && !handover.receivedAt)}
+          />
+        )}
+        {returnInfo && <EarlierHandover label="Lúc trả · người thuê" photos={returnInfo.photos ?? []} check={returnInfo.check} />}
+      </ul>
+    </section>
+  )
+}
+
+/**
+ * Chủ đồ nhận lại và quyết toán (UC11, UC12): trả lời đủ/thiếu (GB-41) rồi chọn Còn tốt → tiền thuê (trừ phí)
+ * vào ví chủ đồ, cọc (trừ phí trễ) hoàn cho người thuê, Hoàn tất; Có hư hỏng hoặc thiếu → ảnh bằng chứng + mô
+ * tả, cọc giữ nguyên, Đang khiếu nại. Báo thiếu phải kể tên bộ phận và luôn mở khiếu nại (GB-42).
  * Quá hạn kiểm tra thì server không nhận báo hư hỏng nữa, chỉ còn xác nhận Tốt.
  */
 export function RentalSettlePanel({ order, remaining }: { order: RentalOrderDetail; remaining: string | null }) {
   const { modal } = App.useApp()
   const descriptionId = useId()
+  const partsId = useId()
   const canReportDamage = Boolean(remaining)
   const [choice, setChoice] = useState<SettlementResult>('GOOD')
   const photos = useListingPhotos(NO_PHOTOS)
   const [description, setDescription] = useState('')
+  const [partsText, setPartsText] = useState('')
   const [touched, setTouched] = useState(false)
+  const handoverCheck = useHandoverCheck()
   const settle = useRentalSettle(order.id)
-  const damaged = choice === 'DAMAGED' && canReportDamage
+  // Có thiếu chi tiết thì chỉ còn đường khiếu nại (GB-42)
+  const missing = canReportDamage && handoverCheck.complete === false
+  const damaged = canReportDamage && (choice === 'DAMAGED' || missing)
   const { ownerGets, renterRefund } = goodSplit(order)
   const descriptionLength = description.trim().length
   const descriptionError =
     touched && descriptionLength < DAMAGE_DESCRIPTION_MIN
-      ? `Mô tả rõ hư hỏng, ít nhất ${DAMAGE_DESCRIPTION_MIN} ký tự.`
+      ? `Mô tả rõ hư hỏng hoặc phần thiếu, ít nhất ${DAMAGE_DESCRIPTION_MIN} ký tự.`
       : null
+  const missingParts = parseMissingParts(partsText)
+  const partsInvalid = missing ? missingPartsErrorOf(missingParts) : null
+  const partsError = touched ? partsInvalid : null
 
   const confirm = () => {
+    // Hết hạn kiểm tra thì không hỏi nữa: chỉ còn xác nhận Tốt
+    const answer = canReportDamage ? handoverCheck.validate() : undefined
+    if (canReportDamage && !answer) return
+    const check: HandoverCheck | undefined = answer
+      ? answer.complete
+        ? answer
+        : { ...answer, missingParts }
+      : undefined
+    const checkNote = check ? ` ${handoverCheckSummary(check)}` : ''
+
     if (!damaged) {
       modal.confirm({
         title: 'Xác nhận đồ chơi còn tốt?',
-        content: `${formatVnd(ownerGets)} vào ví của bạn, ${formatVnd(renterRefund)} tiền cọc hoàn cho người thuê và đơn hoàn tất. Không thể báo hư hỏng sau bước này.`,
+        content: `${formatVnd(ownerGets)} vào ví của bạn, ${formatVnd(renterRefund)} tiền cọc hoàn cho người thuê và đơn hoàn tất. Không thể báo hư hỏng sau bước này.${checkNote}`,
         okText: 'Quyết toán',
         cancelText: 'Xem lại',
-        onOk: () => settle.mutateAsync({ result: 'GOOD' }).catch(() => undefined),
+        onOk: () => settle.mutateAsync({ result: 'GOOD', ...(check ? { check } : {}) }).catch(() => undefined),
       })
       return
     }
     setTouched(true)
     const files = photos.newFiles
-    if (files.length === 0 || descriptionLength < DAMAGE_DESCRIPTION_MIN) return
+    if (files.length === 0 || descriptionLength < DAMAGE_DESCRIPTION_MIN || partsInvalid) return
+    const partsNote = missing ? ` Bộ phận thiếu: ${missingParts.join(', ')}.` : ''
     modal.confirm({
-      title: 'Báo hư hỏng và mở khiếu nại?',
-      content: `Tiền thuê và tiền cọc tiếp tục được ToyFlow giữ cho đến khi khiếu nại được giải quyết. ${files.length} ảnh bằng chứng và mô tả của bạn được gửi cho người thuê và quản trị viên.`,
+      title: missing ? 'Báo thiếu chi tiết và mở khiếu nại?' : 'Báo hư hỏng và mở khiếu nại?',
+      content: `Tiền thuê và tiền cọc tiếp tục được ToyFlow giữ cho đến khi khiếu nại được giải quyết. ${files.length} ảnh bằng chứng và mô tả của bạn được gửi cho người thuê và quản trị viên.${checkNote}${partsNote}`,
       okText: 'Mở khiếu nại',
       okButtonProps: { danger: true },
       cancelText: 'Xem lại',
-      onOk: () => settle.mutateAsync({ result: 'DAMAGED', photos: files, description }).catch(() => undefined),
+      onOk: () =>
+        settle
+          .mutateAsync({ result: 'DAMAGED', photos: files, description, ...(check ? { check } : {}) })
+          .catch(() => undefined),
     })
   }
 
@@ -158,7 +243,37 @@ export function RentalSettlePanel({ order, remaining }: { order: RentalOrderDeta
         Đối chiếu đồ chơi với ảnh lúc giao và ảnh người thuê chụp lúc trả, kiểm tra cả phụ kiện kèm theo.
       </p>
 
+      <EarlierHandoverChecks order={order} />
+
       <AiDamageAssessmentCard orderId={order.id} />
+
+      {canReportDamage && <HandoverCheckField state={handoverCheck} disabled={settle.isPending} />}
+
+      {missing && (
+        <div className="rental-return__note">
+          <label htmlFor={partsId}>Bộ phận bị thiếu</label>
+          <Input.TextArea
+            id={partsId}
+            value={partsText}
+            onChange={(event) => setPartsText(event.target.value)}
+            autoSize={{ minRows: 2, maxRows: 6 }}
+            status={partsError ? 'error' : undefined}
+            aria-invalid={Boolean(partsError)}
+            aria-describedby={`${partsId}-hint${partsError ? ` ${partsId}-error` : ''}`}
+            disabled={settle.isPending}
+            placeholder={'VD:\nBánh xe trước\nĐiều khiển từ xa'}
+          />
+          <p id={`${partsId}-hint`} className="rental-complaint__hint">
+            Mỗi dòng một bộ phận, tối đa {MISSING_PARTS_MAX_ITEMS} bộ phận. Bộ phận đã được ghi thiếu ở lần bàn giao
+            trước thì không báo lại được.
+          </p>
+          {partsError && (
+            <p id={`${partsId}-error`} className="rental-photos__errors">
+              {partsError}
+            </p>
+          )}
+        </div>
+      )}
 
       {canReportDamage && (
         <fieldset className="rental-settle__choices" disabled={settle.isPending}>
@@ -169,13 +284,14 @@ export function RentalSettlePanel({ order, remaining }: { order: RentalOrderDeta
                 type="radio"
                 name={`settle-${order.id}`}
                 value={value}
-                checked={choice === value}
+                checked={(damaged ? 'DAMAGED' : 'GOOD') === value}
+                disabled={missing && value === 'GOOD'}
                 onChange={() => setChoice(value)}
               />
               <Icon aria-hidden />
               <span>
                 <strong>{title}</strong>
-                <small>{hint}</small>
+                <small>{missing && value === 'GOOD' ? 'Không chọn được khi có thiếu chi tiết' : hint}</small>
               </span>
             </label>
           ))}
@@ -185,7 +301,7 @@ export function RentalSettlePanel({ order, remaining }: { order: RentalOrderDeta
       {damaged ? (
         <>
           <RentalPhotoPicker
-            label="Ảnh bằng chứng hư hỏng"
+            label="Ảnh bằng chứng hư hỏng hoặc phần thiếu"
             photos={photos.photos}
             rejections={photos.rejections}
             missing={touched && photos.photos.length === 0}
@@ -194,7 +310,7 @@ export function RentalSettlePanel({ order, remaining }: { order: RentalOrderDeta
             onRemove={photos.removePhoto}
           />
           <div className="rental-return__note">
-            <label htmlFor={descriptionId}>Mô tả hư hỏng</label>
+            <label htmlFor={descriptionId}>Mô tả hư hỏng hoặc phần thiếu</label>
             <Input.TextArea
               id={descriptionId}
               value={description}
@@ -227,7 +343,13 @@ export function RentalSettlePanel({ order, remaining }: { order: RentalOrderDeta
         onClick={confirm}
       >
         {damaged ? <ShieldAlert aria-hidden /> : <BadgeCheck aria-hidden />}
-        {settle.isPending ? 'Đang gửi…' : damaged ? 'Báo hư hỏng và mở khiếu nại' : 'Xác nhận còn tốt, quyết toán'}
+        {settle.isPending
+          ? 'Đang gửi…'
+          : missing
+            ? 'Báo thiếu và mở khiếu nại'
+            : damaged
+              ? 'Báo hư hỏng và mở khiếu nại'
+              : 'Xác nhận còn tốt, quyết toán'}
       </button>
 
       <p className="rental-pay__escrow">
@@ -306,6 +428,7 @@ export function RentalSettlementRecord({ order, isOwner }: { order: RentalOrderD
             <time dateTime={resolution.resolvedAt}>{formatDateTime(resolution.resolvedAt)}</time>
           </span>
         </p>
+        <HandoverCheckNote check={settlement.check} />
         {settlement.evidencePhotos && settlement.evidencePhotos.length > 0 && (
           <ImageGallery
             images={settlement.evidencePhotos.map((photo) => ({ url: photo.url, key: photo.publicId }))}
@@ -334,6 +457,7 @@ export function RentalSettlementRecord({ order, isOwner }: { order: RentalOrderD
           )}
         </span>
       </p>
+      <HandoverCheckNote check={settlement.check} auto={settlement.autoSettled} />
 
       {good ? (
         <div className="rental-settle__record-split">

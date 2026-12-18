@@ -1,9 +1,14 @@
 import { Input, Select } from 'antd'
-import type { Control, UseFormSetValue } from 'react-hook-form'
+import { useFormState, useWatch, type Control, type UseFormSetValue } from 'react-hook-form'
 
 import { FormField } from '../../../components/common'
 import type { Category } from '../../toy-listings/toy-listing-api'
-import { AGE_OPTIONS, CONDITION_OPTIONS, TITLE_MAX_LENGTH } from '../../toy-listings/toy-listing-schema'
+import {
+  AGE_OPTIONS,
+  CONDITION_OPTIONS,
+  smallPartsAgeError,
+  TITLE_MAX_LENGTH,
+} from '../../toy-listings/toy-listing-schema'
 import { DONATION_DESCRIPTION_MAX, type DonationPostValues } from '../donation-post-schema'
 import { DonationPostSection } from './donation-post-section'
 
@@ -23,6 +28,11 @@ const choiceClass = (active: boolean) =>
 
 /** Bước 01: tên, danh mục, độ tuổi, tình trạng, mô tả (ảnh nằm ngay dưới, xem trang) */
 export function DonationToySection({ control, setValue, categories, categoriesLoading }: DonationToySectionProps) {
+  const [minAge, hasSmallParts] = useWatch({ control, name: ['minAge', 'hasSmallParts'] })
+  const { errors } = useFormState({ control, name: 'minAge' })
+  // GB-45: báo ngay khi chọn, không đợi bấm gửi (lỗi của schema chỉ có khi các ô khác đã hợp lệ)
+  const liveAgeError = errors.minAge ? undefined : smallPartsAgeError(hasSmallParts, minAge)
+
   return (
     <DonationPostSection
       step="01"
@@ -51,7 +61,19 @@ export function DonationToySection({ control, setValue, categories, categoriesLo
         )}
       </FormField>
 
-      <FormField control={control} name="minAge" label="Độ tuổi phù hợp" required>
+      <FormField
+        control={control}
+        name="minAge"
+        label="Độ tuổi phù hợp"
+        required
+        extra={
+          liveAgeError ? (
+            <span role="alert" className="text-tf-error">
+              {liveAgeError}
+            </span>
+          ) : undefined
+        }
+      >
         {(field) => (
           <div role="radiogroup" aria-label="Độ tuổi phù hợp" className="flex flex-wrap gap-2">
             {AGE_OPTIONS.map((option) => {

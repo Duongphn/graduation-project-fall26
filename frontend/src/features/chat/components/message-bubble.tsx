@@ -68,7 +68,12 @@ export function MessageBubble({ message, mine, showSeen }: MessageBubbleProps) {
         {/* UC28: chỉ báo cáo được tin của người kia */}
         {!mine && (
           <ReportButton
-            target={{ kind: 'message', id: message.id, label: messageLabel(message) }}
+            target={{
+              kind: 'message',
+              id: message.id,
+              label: messageLabel(message),
+              conversationId: message.conversationId,
+            }}
             className="chat-bubble__report"
             title="Báo cáo tin nhắn này"
           />

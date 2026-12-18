@@ -2,7 +2,7 @@ import { Types, type ClientSession, type Model } from 'mongoose';
 
 import type { ReportStatus, ReportTargetKind } from '../constants/violation-report.js';
 import { Conversation } from '../models/conversation.model.js';
-import { Message } from '../models/message.model.js';
+import { Message, type IMessage } from '../models/message.model.js';
 import { Toy } from '../models/toy.model.js';
 import { User } from '../models/user.model.js';
 import { ViolationReport, type IViolationReport } from '../models/violation-report.model.js';
@@ -63,6 +63,46 @@ export const isConversationParticipant = async (
     _id: conversationId,
     'participants.userId': new Types.ObjectId(userId),
   })) !== null;
+
+export interface ConversationTarget {
+  _id: Types.ObjectId;
+  participants: Array<{ userId: Types.ObjectId }>;
+}
+
+export const findConversation = (id: string | Types.ObjectId) =>
+  Conversation.findById(id).select('participants').lean<ConversationTarget>();
+
+export type ConversationMessage = IMessage;
+
+const CONVERSATION_MESSAGE_FIELDS = 'conversationId senderId content images hasSensitiveInfo maskedKinds isRead readAt createdAt';
+
+/**
+ * The messages of a conversation around `anchor` (the reported message or the report time):
+ * up to `limit` sent at or before it and up to `limit` after it, oldest first. Read-only.
+ */
+export const findConversationMessagesAround = async (
+  conversationId: Types.ObjectId,
+  anchor: Date,
+  limit: number,
+): Promise<{ messages: ConversationMessage[]; hasEarlier: boolean; hasLater: boolean }> => {
+  const [before, after] = await Promise.all([
+    Message.find({ conversationId, createdAt: { $lte: anchor } })
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(limit + 1)
+      .select(CONVERSATION_MESSAGE_FIELDS)
+      .lean<ConversationMessage[]>(),
+    Message.find({ conversationId, createdAt: { $gt: anchor } })
+      .sort({ createdAt: 1, _id: 1 })
+      .limit(limit + 1)
+      .select(CONVERSATION_MESSAGE_FIELDS)
+      .lean<ConversationMessage[]>(),
+  ]);
+  return {
+    messages: [...before.slice(0, limit).reverse(), ...after.slice(0, limit)],
+    hasEarlier: before.length > limit,
+    hasLater: after.length > limit,
+  };
+};
 
 // ---- Reports ----
 

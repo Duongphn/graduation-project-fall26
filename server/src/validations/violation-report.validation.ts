@@ -37,6 +37,12 @@ export const createReportBodySchema = z
       description: 'toy = a toy post, user = an account, message = one chat message.',
     }),
     targetId: objectIdSchema,
+    conversationId: objectIdSchema.optional().openapi({
+      description:
+        'The chat room the report is sent from (user or message reports from the chat screen). ' +
+        'The reporter must be a member and the target must belong to it; the Admin reads the ' +
+        'conversation as evidence.',
+    }),
     reason: z.enum(reportReasons).openapi({
       description: 'unsafe_toy only for a toy post; it puts the report first in the Admin list.',
     }),
@@ -53,6 +59,13 @@ export const createReportBodySchema = z
   })
   .strict()
   .superRefine((body, context) => {
+    if (body.conversationId && body.targetKind === 'toy') {
+      context.addIssue({
+        code: 'custom',
+        path: ['conversationId'],
+        message: 'Chỉ gắn cuộc trò chuyện khi báo cáo người dùng hoặc tin nhắn.',
+      });
+    }
     if (body.reason === UNSAFE_REASON && body.targetKind !== 'toy') {
       context.addIssue({
         code: 'custom',
@@ -211,6 +224,33 @@ const reportedUserDetailSchema = z
   })
   .openapi('ReportedUserSummary');
 
+/** Messages shown around the reported message (or the report time): at most this many each side. */
+export const REPORT_CONVERSATION_WINDOW = 50;
+
+const reportConversationMessageSchema = z
+  .object({
+    id: z.string(),
+    senderId: z.string(),
+    senderName: z.string().nullable(),
+    text: z.string().openapi({ description: 'As stored: contact details already read "***" (GB-11).' }),
+    images: z.array(z.object({ url: z.string().nullable() })),
+    masked: z.boolean(),
+    isReported: z.boolean().openapi({ description: 'true for the reported message.' }),
+    createdAt: isoDateTimeSchema,
+  })
+  .openapi('ReportConversationMessage');
+
+const reportConversationSchema = z
+  .object({
+    id: z.string(),
+    participants: z.array(personSchema),
+    messages: z.array(reportConversationMessageSchema).openapi({ description: 'Oldest first.' }),
+    hasEarlier: z.boolean().openapi({ description: 'Older messages exist that are not shown.' }),
+    hasLater: z.boolean().openapi({ description: 'Newer messages exist that are not shown.' }),
+  })
+  .openapi('ReportConversation');
+export type ReportConversation = z.infer<typeof reportConversationSchema>;
+
 export const adminReportDetailSchema = adminReportListItemSchema
   .extend({
     reporter: personSchema.extend({ maskedPhone: z.string() }).nullable(),
@@ -235,6 +275,11 @@ export const adminReportDetailSchema = adminReportListItemSchema
       })
       .nullable()
       .openapi({ description: 'The reported message (message reports), shown as evidence.' }),
+    conversation: reportConversationSchema.nullable().openapi({
+      description:
+        'The chat room the report was made from (or of the reported message), read-only evidence ' +
+        'for the Admin (R03 I.4.4 [12]); null for other reports. Each read is audit-logged.',
+    }),
     evidence: z.array(
       z.object({ url: z.string().nullable(), expiresAt: isoDateTimeSchema.nullable() }),
     ),

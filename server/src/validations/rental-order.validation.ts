@@ -202,14 +202,20 @@ export function validateRentalListQuery(
 export interface SettleRentalInput {
   result: 'GOOD' | 'DAMAGED';
   description?: string | undefined;
+  /** GB-41: chủ đồ trả lời "Đủ như mô tả" hay "Có thiếu chi tiết" khi nhận lại đồ; thiếu thì kèm tên bộ phận */
+  check?: HandoverCheckInput | undefined;
 }
+
+/** Thiếu chi tiết là khiếu nại (GB-42), nên không quyết toán "Còn tốt" được */
+export const SETTLE_MISSING_NEEDS_DISPUTE_MESSAGE =
+  'Đồ chơi thiếu chi tiết thì chọn "Có hư hỏng hoặc thiếu" để giữ cọc và mở khiếu nại.';
 
 export function validateSettleRentalInput(body: unknown): SettleRentalInput {
   if (typeof body !== 'object' || body === null) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Dữ liệu không hợp lệ.');
   }
 
-  const { result, description } = body as Record<string, unknown>;
+  const { result, description, missingParts } = body as Record<string, unknown>;
 
   if (result !== 'GOOD' && result !== 'DAMAGED') {
     throw new AppError(
@@ -219,8 +225,20 @@ export function validateSettleRentalInput(body: unknown): SettleRentalInput {
     );
   }
 
+  // Bỏ trống `complete` thì không ghi câu trả lời (client cũ), như các lần bàn giao khác
+  const answer = validateHandoverCheckInput(body);
+  if (result === 'GOOD' && answer && !answer.complete) {
+    throw new AppError(400, 'VALIDATION_ERROR', SETTLE_MISSING_NEEDS_DISPUTE_MESSAGE, {
+      field: 'complete',
+    });
+  }
+  const check: HandoverCheckInput | undefined =
+    answer && !answer.complete
+      ? { ...answer, missingParts: readMissingParts(missingParts) }
+      : answer;
+
   if (result === 'GOOD') {
-    return { result };
+    return { result, ...(check ? { check } : {}) };
   }
 
   // Kiểm tra ở đây (trước khi service upload ảnh bằng chứng) để dữ liệu sai không để lại ảnh rác
@@ -229,12 +247,14 @@ export function validateSettleRentalInput(body: unknown): SettleRentalInput {
     throw new AppError(400, 'VALIDATION_ERROR', 'Mô tả hư hại phải có độ dài từ 10 đến 1000 ký tự.');
   }
 
-  return { result, description: trimmed };
+  return { result, description: trimmed, ...(check ? { check } : {}) };
 }
 
 export interface HandoverCheckInput {
   complete: boolean;
   missingNote?: string;
+  /** Chỉ ở lần chủ đồ nhận lại đồ (settle) khi báo thiếu: tên từng bộ phận thiếu (GB-42) */
+  missingParts?: string[];
 }
 
 /**

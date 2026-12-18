@@ -20,6 +20,7 @@ import {
   assertNoContactDetails,
   assertNoDonationBannedTerms,
   assertSafetyDeclared,
+  assertSmallPartsAge,
   type CreateToyListingInput,
   type UpdateToyListingInput,
   validateCreateToyListingInput,
@@ -125,6 +126,7 @@ export class ToyListingService {
       ...(doc.location ? { location: doc.location } : {}),
       ...(doc.moderation ? { moderation: toOwnerModerationView(doc.moderation) } : {}),
       ...(doc.safetyDeclaredAt ? { safetyDeclaredAt: doc.safetyDeclaredAt } : {}),
+      ...(typeof doc.hasSmallParts === 'boolean' ? { hasSmallParts: doc.hasSmallParts } : {}),
       rating: toRatingSummary(doc.rating),
       createdAt: doc.createdAt,
       updatedAt: doc.updatedAt,
@@ -151,6 +153,7 @@ export class ToyListingService {
     assertListingFieldRules(validatedInput);
     assertNoContactDetails(validatedInput);
     assertSafetyDeclared(validatedInput.listingType, validatedInput.safetyDeclaration);
+    assertSmallPartsAge(validatedInput.hasSmallParts, validatedInput.ageRange);
 
     const categoryExists = await this.ports.categoryExists(validatedInput.categoryId);
     if (!categoryExists) {
@@ -201,6 +204,9 @@ export class ToyListingService {
             // Oldest submission first in the Admin queue (UC27).
             moderation: { submittedAt: new Date() },
             ageRange: validatedInput.ageRange,
+            ...(validatedInput.hasSmallParts !== undefined
+              ? { hasSmallParts: validatedInput.hasSmallParts }
+              : {}),
             images: uploadedAssets,
             quantity: 1,
             safetyDeclaredAt: new Date(),
@@ -358,6 +364,11 @@ export class ToyListingService {
       isDonationPost(listing) ? 'donate' : effectiveListingType,
       validatedInput.safetyDeclaration,
     );
+    // GB-45: the answer and the age range together, the stored value for the one not sent.
+    assertSmallPartsAge(
+      validatedInput.hasSmallParts ?? listing.hasSmallParts,
+      validatedInput.ageRange ?? listing.ageRange,
+    );
     if (effectiveListingType === 'sell') {
       if (validatedInput.depositPrice !== undefined) {
         throw new AppError(
@@ -454,6 +465,7 @@ export class ToyListingService {
         toy.categoryId = new mongoose.Types.ObjectId(newCategoryId);
       }
       if (validatedInput.ageRange !== undefined) toy.ageRange = validatedInput.ageRange;
+      if (validatedInput.hasSmallParts !== undefined) toy.hasSmallParts = validatedInput.hasSmallParts;
       if (validatedInput.listingType !== undefined) toy.listingType = validatedInput.listingType;
       if (validatedInput.priceOrRate !== undefined) toy.priceOrRate = validatedInput.priceOrRate;
 

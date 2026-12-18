@@ -26,6 +26,9 @@ const violationReportSchema = new Schema(
       // The user who owns the reported item (the toy owner, the message sender, the user).
       userId: { type: Schema.Types.ObjectId, ref: 'User' },
     },
+    // The chat room the report was made from (user or message reports from the chat screen). The
+    // Admin reads that conversation as evidence (R03 I.4.4 [12]).
+    conversationId: { type: Schema.Types.ObjectId, ref: 'Conversation' },
     reason: { type: String, required: true, enum: reportReasons },
     // Unsafe toy reports first in the Admin list (GB-49).
     isUnsafe: { type: Boolean, required: true, default: false },
@@ -78,6 +81,7 @@ export interface IViolationReport {
   _id: mongoose.Types.ObjectId;
   reporterId: mongoose.Types.ObjectId;
   target: { kind: ReportTargetKind; id: mongoose.Types.ObjectId; userId?: mongoose.Types.ObjectId };
+  conversationId?: mongoose.Types.ObjectId;
   reason: ReportReason;
   isUnsafe: boolean;
   unsafeIssues?: UnsafeIssue[];

@@ -115,6 +115,15 @@ const submitAndConfirm = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(screen.getByRole('button', { name: 'Xác nhận' }))
 }
 
+// GB-45: câu hỏi có/không bắt buộc ở mục an toàn
+const answerSmallParts = (user: ReturnType<typeof userEvent.setup>, answer: 'Có' | 'Không') =>
+  user.click(
+    within(screen.getByText(/Đồ chơi có chi tiết nhỏ, nam châm nhỏ/).closest('.ant-form-item') as HTMLElement).getByRole(
+      'radio',
+      { name: answer },
+    ),
+  )
+
 beforeAll(() => {
   // jsdom has no object URLs; the photo uploader previews the chosen files with them.
   URL.createObjectURL = () => 'blob:toy-photo'
@@ -150,6 +159,7 @@ describe('NewDonationPage', () => {
       new File(['3'], '3.jpg', { type: 'image/jpeg' }),
     ])
     for (const box of screen.getAllByRole('checkbox')) await user.click(box)
+    await answerSmallParts(user, 'Không')
     await submitAndConfirm(user)
 
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
@@ -224,6 +234,7 @@ describe('NewDonationPage', () => {
       new File(['3'], '3.jpg', { type: 'image/jpeg' }),
     ])
     for (const box of screen.getAllByRole('checkbox')) await user.click(box)
+    await answerSmallParts(user, 'Không')
 
     // The form refuses the phone number before sending.
     await submit(user)
@@ -274,6 +285,7 @@ describe('NewDonationPage', () => {
       new File(['3'], '3.jpg', { type: 'image/jpeg' }),
     ])
     for (const box of screen.getAllByRole('checkbox')) await user.click(box)
+    await answerSmallParts(user, 'Không')
     // R03 III.5.2.1 (8): the note to the organization appears once an organization is chosen.
     expect(screen.queryByLabelText('Ghi chú cho tổ chức')).not.toBeInTheDocument()
     await user.click(await screen.findByRole('radio', { name: /Mái ấm Hoa Sen/ }))
@@ -386,6 +398,7 @@ describe('NewDonationPage', () => {
       new File(['3'], '3.jpg', { type: 'image/jpeg' }),
     ])
     for (const box of screen.getAllByRole('checkbox')) await user.click(box)
+    await answerSmallParts(user, 'Không')
     post.mockImplementation(async (url) =>
       url === '/donation-posts'
         ? { data: { success: true, data: { id: '64c000000000000000000009', title: 'Bộ đồ chơi gỗ xếp hình' } } }
@@ -423,4 +436,42 @@ describe('NewDonationPage', () => {
     expect(await screen.findByText(/từ 3 đến 10 ảnh/)).toBeInTheDocument()
     expect(screen.queryByText(/từ 1 đến 10 ảnh/)).toBeNull()
   })
+
+  // GB-45 (STC_CSF_10): chi tiết nhỏ với độ tuổi 1–3 bị chặn ngay ở ô độ tuổi; đổi sang 3–6 thì gửi được
+  it('chặn đồ chơi có chi tiết nhỏ cho trẻ dưới 3 tuổi, đổi sang 3 - 6 tuổi thì gửi được', async () => {
+    const AGE_ERROR =
+      'Đồ chơi có chi tiết nhỏ, nam châm nhỏ hoặc pin cúc áo chỉ dành cho trẻ từ 3 tuổi trở lên. Vui lòng chọn độ tuổi từ 3 - 6 tuổi trở lên.'
+    const { user } = renderPage()
+
+    await user.click(screen.getByPlaceholderText(/^VD: Bộ đồ chơi lắp ráp/))
+    await user.paste('Bộ xếp hình nam châm')
+    await pickCategory(user, WOOD.name)
+    await user.click(screen.getByRole('radio', { name: '1 - 3 tuổi (Mầm non)' }))
+    await user.click(screen.getByRole('radio', { name: /^Như mới/ }))
+    await user.click(screen.getByPlaceholderText(/^Đồ chơi gồm những gì/))
+    await user.paste('Bộ xếp hình 40 mảnh, đủ hộp, đã lau sạch, các mảnh không nứt vỡ hay trầy xước gì cả.')
+    await user.upload(screen.getByLabelText(/Kéo thả ảnh vào đây/), [
+      new File(['1'], '1.jpg', { type: 'image/jpeg' }),
+      new File(['2'], '2.jpg', { type: 'image/jpeg' }),
+      new File(['3'], '3.jpg', { type: 'image/jpeg' }),
+    ])
+    for (const box of screen.getAllByRole('checkbox')) await user.click(box)
+    await answerSmallParts(user, 'Có')
+
+    // Chưa bấm gửi đã thấy lỗi ở ô độ tuổi
+    const ageField = screen.getByText('Độ tuổi phù hợp').closest('.ant-form-item') as HTMLElement
+    expect(await within(ageField).findByText(AGE_ERROR)).toBeInTheDocument()
+    await submit(user)
+    expect(screen.queryByText('Xác nhận gửi phiếu quyên góp?')).not.toBeInTheDocument()
+    expect(post).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('radio', { name: '3 - 6 tuổi (Mẫu giáo)' }))
+    await waitFor(() => expect(within(ageField).queryByText(AGE_ERROR)).not.toBeInTheDocument())
+    post.mockResolvedValueOnce({ data: { success: true, data: { id: '64c000000000000000000002', title: 'Bộ xếp hình' } } })
+    await submitAndConfirm(user)
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+    const sent = post.mock.calls[0]?.[1] as FormData
+    expect(sent.get('hasSmallParts')).toBe('true')
+    expect(sent.get('ageRange')).toBe(JSON.stringify({ minAge: 3, maxAge: 6 }))
+  }, 30_000)
 })

@@ -68,6 +68,24 @@ describe('ReportViolationModal (UC28)', () => {
     })
   }, 15_000)
 
+  it('gửi kèm conversationId khi báo cáo từ phòng chat và hiện MSG42', async () => {
+    const { user, onClose } = renderModal({ ...userTarget, conversationId: '64b0000000000000000000c1' })
+
+    await user.click(screen.getByRole('radio', { name: 'Giao dịch ngoài ToyFlow' }))
+    await user.type(screen.getByRole('textbox', { name: /Mô tả/ }), DESCRIPTION)
+    await sendAndConfirm(user)
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(create).toHaveBeenCalledWith({
+      targetKind: 'user',
+      targetId: userTarget.id,
+      conversationId: '64b0000000000000000000c1',
+      reason: 'contact_outside',
+      description: DESCRIPTION,
+    })
+    expect(await screen.findByText('Đã nhận được báo cáo của bạn.')).toBeInTheDocument()
+  }, 15_000)
+
   it('asks for at least one issue with an unsafe toy and sends the issues', async () => {
     const { user } = renderModal(toyTarget)
 

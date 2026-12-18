@@ -55,6 +55,30 @@ export interface ReportedUserSummary {
   pendingReportCount: number
 }
 
+// A chat message shown as evidence: text as stored (contact details already "***", GB-11).
+export interface ReportConversationMessage {
+  id: string
+  senderId: string
+  senderName: string | null
+  text: string
+  // Signed links; url null when Cloudinary is not configured.
+  images: Array<{ url: string | null }>
+  masked: boolean
+  // true for the reported message (message reports).
+  isReported: boolean
+  createdAt: string
+}
+
+// The chat room of a report made from the chat (or of the reported message): read-only evidence.
+export interface ReportConversation {
+  id: string
+  participants: ReportPerson[]
+  // Oldest first, around the reported message or the time of the report.
+  messages: ReportConversationMessage[]
+  hasEarlier: boolean
+  hasLater: boolean
+}
+
 export interface ReportDetail extends Omit<ReportListItem, 'reporter' | 'reportedUser'> {
   reporter: (ReportPerson & { maskedPhone: string }) | null
   reportedUser: ReportedUserSummary | null
@@ -67,6 +91,7 @@ export interface ReportDetail extends Omit<ReportListItem, 'reporter' | 'reporte
     rejectReason: string | null
   } | null
   message: { id: string; content: string; sentAt: string; conversationId: string } | null
+  conversation: ReportConversation | null
   // Signed links valid a few minutes; url null when Cloudinary is not configured.
   evidence: Array<{ url: string | null; expiresAt: string | null }>
   otherPendingReports: number
@@ -100,6 +125,8 @@ export interface ResolveReportResult {
 export interface CreateReportInput {
   targetKind: ReportTargetKind
   targetId: string
+  // The chat room a user or message report is sent from.
+  conversationId?: string
   reason: ReportReason
   // Required with reason unsafe_toy, not allowed otherwise.
   unsafeIssues?: UnsafeIssue[]

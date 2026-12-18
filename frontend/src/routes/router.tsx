@@ -4,6 +4,7 @@ import { data, redirect, type RouteObject } from 'react-router-dom'
 import { AdminLayout } from '../components/layout/AdminLayout'
 import { AdminRouteError } from './admin-route-error'
 import { adminRoutes } from './admin-routes'
+import { lazyPage } from './lazy-page'
 import { getCurrentRole } from '../services/current-role'
 import { ADMIN_ROOT, PATHS } from './paths'
 
@@ -27,11 +28,10 @@ export const adminRoute: RouteObject = {
   // Shown while the first lazy page of a direct visit loads.
   hydrateFallbackElement: <Skeleton active className="p-6" />,
   children: [
+    // Admin Dashboard: workload tiles (UC27, R03 III.7.1.1 (2)).
     {
       index: true,
-      element: (
-        <Result status="info" title="Quản trị ToyFlow" subTitle="Chọn chức năng ở menu bên trái." />
-      ),
+      ...lazyPage(() => import('../features/admin-dashboard/pages/AdminDashboardPage'), 'AdminDashboardPage'),
     },
     ...adminRoutes,
     // Unknown /admin/... link: stay in the admin area instead of the site's catch-all (home page).

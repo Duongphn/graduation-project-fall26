@@ -11,6 +11,7 @@ const valid = {
   condition: 'Như mới (90–99%)',
   description: 'x'.repeat(50),
   safety: { noSharpParts: true, batteriesRemoved: true, noSmallParts: true, cleaned: true },
+  hasSmallParts: false,
   receiver: 'AUTO',
   handoverMethod: 'CARRIER' as const,
 }
@@ -62,5 +63,22 @@ describe('donationPostSchema', () => {
   it('takes a description of up to 1000 characters', () => {
     expect(descriptionErrors('d'.repeat(1000))).toEqual([])
     expect(descriptionErrors('d'.repeat(1001)).map((issue) => issue.message)).toEqual(['Mô tả tối đa 1000 ký tự'])
+  })
+
+  // GB-45 (STC_CSF_10): small parts need a minimum age of 3 years; the question must be answered.
+  it('asks the small parts question and refuses a "yes" for under 3 years', () => {
+    const issues = (values: object) => {
+      const result = donationPostSchema.safeParse({ ...valid, ...values })
+      return result.success ? [] : result.error.issues.map((issue) => [issue.path[0], issue.message])
+    }
+    expect(issues({ hasSmallParts: undefined })).toEqual([['hasSmallParts', 'Vui lòng chọn Có hoặc Không.']])
+    expect(issues({ hasSmallParts: true, minAge: 1, maxAge: 3 })).toEqual([
+      [
+        'minAge',
+        'Đồ chơi có chi tiết nhỏ, nam châm nhỏ hoặc pin cúc áo chỉ dành cho trẻ từ 3 tuổi trở lên. Vui lòng chọn độ tuổi từ 3 - 6 tuổi trở lên.',
+      ],
+    ])
+    expect(issues({ hasSmallParts: true, minAge: 3, maxAge: 6 })).toEqual([])
+    expect(issues({ hasSmallParts: false, minAge: 0, maxAge: 1 })).toEqual([])
   })
 })

@@ -14,6 +14,8 @@ export interface CreateToyListingInput {
   quantity?: number;
   /** The Owner ticked every safety commitment of the form (UC05); false when not sent. */
   safetyDeclaration: boolean;
+  /** GB-45 question of the Safety section; undefined when not sent (older clients). */
+  hasSmallParts?: boolean;
 }
 
 export interface UpdateToyListingInput {
@@ -27,6 +29,8 @@ export interface UpdateToyListingInput {
   ageRange?: ToyAgeRange;
   /** Sent again with every edit of a rent or sale listing (UC05); false when not sent. */
   safetyDeclaration: boolean;
+  /** GB-45; undefined keeps the stored answer. */
+  hasSmallParts?: boolean;
 }
 
 const OBJECT_ID_REGEX = /^[0-9a-fA-F]{24}$/;
@@ -117,6 +121,43 @@ function throwSafetyDeclarationRequired(): never {
   throw new AppError(400, 'SAFETY_DECLARATION_REQUIRED', SAFETY_DECLARATION_MESSAGE, {
     field: 'safetyDeclaration',
   });
+}
+
+/** GB-45: youngest suitable age, in years (36 months), of a toy with small parts. */
+export const SMALL_PARTS_MIN_AGE = 3;
+
+export const SMALL_PARTS_AGE_MESSAGE =
+  'Đồ chơi có chi tiết nhỏ, nam châm nhỏ hoặc pin cúc áo chỉ dành cho trẻ từ 3 tuổi trở lên. Vui lòng chọn độ tuổi từ 3 - 6 tuổi trở lên.';
+
+/**
+ * GB-45 (STC_CSF_10): a toy with small parts, small magnets or a button or coin cell battery must
+ * have a minimum suitable age of 3 years or more: 400 SMALL_PARTS_AGE_TOO_LOW with
+ * `details { field: 'ageRange', minAge }`. Rent, sale and donation posts, on create and edit.
+ * No answer (older clients and listings) is not checked.
+ */
+export function assertSmallPartsAge(
+  hasSmallParts: boolean | undefined,
+  ageRange: ToyAgeRange | undefined,
+): void {
+  if (hasSmallParts !== true || !ageRange || ageRange.minAge >= SMALL_PARTS_MIN_AGE) return;
+  throw new AppError(400, 'SMALL_PARTS_AGE_TOO_LOW', SMALL_PARTS_AGE_MESSAGE, {
+    field: 'ageRange',
+    minAge: SMALL_PARTS_MIN_AGE,
+  });
+}
+
+/**
+ * Yes/no answer to the GB-45 question: `true`/`false` (JSON) or `"true"`/`"false"` (multipart).
+ * Not sent (or empty) is undefined; anything else is refused.
+ */
+function parseHasSmallParts(raw: unknown): boolean | undefined {
+  if (raw === undefined || raw === null || raw === '') return undefined;
+  if (raw === true || raw === 'true') return true;
+  if (raw === false || raw === 'false') return false;
+  throw fieldError(
+    'hasSmallParts',
+    'Vui lòng trả lời đồ chơi có chi tiết nhỏ, nam châm nhỏ hoặc pin cúc áo hay không.',
+  );
 }
 
 /**
@@ -409,8 +450,12 @@ export function validateCreateToyListingInput(raw: unknown): CreateToyListingInp
     ageRange,
     quantity: 1,
     safetyDeclaration: parseSafetyDeclaration(data.safetyDeclaration),
+    ...withSmallParts(parseHasSmallParts(data.hasSmallParts)),
   };
 }
+
+const withSmallParts = (hasSmallParts: boolean | undefined) =>
+  hasSmallParts !== undefined ? { hasSmallParts } : {};
 
 export function validateUpdateToyListingInput(raw: unknown): UpdateToyListingInput {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -438,6 +483,7 @@ export function validateUpdateToyListingInput(raw: unknown): UpdateToyListingInp
 
   const result: UpdateToyListingInput = {
     safetyDeclaration: parseSafetyDeclaration(data.safetyDeclaration),
+    ...withSmallParts(parseHasSmallParts(data.hasSmallParts)),
   };
 
   if (data.title !== undefined) {

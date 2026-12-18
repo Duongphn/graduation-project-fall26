@@ -68,15 +68,20 @@ const resolvePaging = (query: ToyModerationQueueQuery) => {
   return { ...paging, sort };
 };
 
+/** Filters of the queue list. countQueue uses the same ones, so a count always matches its list. */
+type ToyQueueFilterQuery = Pick<ToyModerationQueueQuery, 'status' | 'listingType' | 'categoryId' | 'q'>;
+
+const toQueueFilter = (query: ToyQueueFilterQuery): repository.ToyQueueFilter => ({
+  status: query.status,
+  listingType: query.listingType,
+  categoryId: query.categoryId,
+  q: query.q || undefined,
+});
+
 export const listQueue = async (
   query: ToyModerationQueueQuery,
 ): Promise<{ items: ToyModerationListItem[]; totalItems: number }> => {
-  const filter: repository.ToyQueueFilter = {
-    status: query.status,
-    listingType: query.listingType,
-    categoryId: query.categoryId,
-    q: query.q || undefined,
-  };
+  const filter = toQueueFilter(query);
   const [toys, totalItems] = await Promise.all([
     repository.findQueueToys(filter, resolvePaging(query)),
     repository.countToys(filter),
@@ -95,6 +100,10 @@ export const listQueue = async (
     totalItems,
   };
 };
+
+/** Total of the queue list for these filters (Admin Dashboard tile, UC27). */
+export const countQueue = (query: ToyQueueFilterQuery): Promise<number> =>
+  repository.countToys(toQueueFilter(query));
 
 /** Number of posts in every status, for the queue tabs. Filters other than status apply. */
 export const countByStatus = async (query: ToyModerationCountsQuery): Promise<ToyStatusCounts> => {

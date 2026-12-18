@@ -60,6 +60,8 @@ export interface ToyListingDto {
   moderation?: OwnerModerationView;
   /** When the Owner last declared the toy safe (UC05); absent on older listings. */
   safetyDeclaredAt?: Date;
+  /** GB-45: small parts, small magnets or a button or coin cell; absent on older listings. */
+  hasSmallParts?: boolean;
   rating: RatingSummary;
   createdAt: Date;
   updatedAt: Date;

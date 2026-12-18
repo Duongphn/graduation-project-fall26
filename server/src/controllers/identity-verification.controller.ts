@@ -1,10 +1,7 @@
 import type { RequestHandler } from 'express';
 import { AppError } from '../utils/app-error.js';
 import type { IdentityVerificationService } from '../services/identity-verification.service.js';
-import type {
-  IdentityVerificationFiles,
-  VerificationStatus,
-} from '../interfaces/identity-verification.ports.js';
+import type { IdentityVerificationFiles } from '../interfaces/identity-verification.ports.js';
 
 export class IdentityVerificationController {
   public constructor(private readonly service: IdentityVerificationService) {}
@@ -65,53 +62,6 @@ export class IdentityVerificationController {
 
       const data = await this.service.getLatest(req.auth.userId);
       res.status(200).json({ success: true, data });
-    } catch (error) {
-      next(error);
-    }
-  };
-
-  public listQueue: RequestHandler = async (req, res, next) => {
-    try {
-      const pageStr = req.query.page as string | undefined;
-      const limitStr = req.query.limit as string | undefined;
-      const status = req.query.status as VerificationStatus | undefined;
-
-      const queryObj: { page?: number; limit?: number; status?: VerificationStatus } = {};
-      if (pageStr) {
-        queryObj.page = parseInt(pageStr, 10);
-      }
-      if (limitStr) {
-        queryObj.limit = parseInt(limitStr, 10);
-      }
-      if (status) {
-        queryObj.status = status;
-      }
-
-      const data = await this.service.listQueue(queryObj);
-      res.status(200).json({ success: true, data });
-    } catch (error) {
-      next(error);
-    }
-  };
-
-  public getAdminDetail: RequestHandler = async (req, res, next) => {
-    try {
-      const id = typeof req.params.id === 'string' ? req.params.id : '';
-      const data = await this.service.getAdminDetail(id);
-      res.status(200).json({ success: true, data });
-    } catch (error) {
-      next(error);
-    }
-  };
-
-  public review: RequestHandler = async (req, res, next) => {
-    try {
-      if (!req.auth?.userId) {
-        throw new AppError(401, 'UNAUTHORIZED', 'Authentication required.');
-      }
-      const id = typeof req.params.id === 'string' ? req.params.id : '';
-      const receipt = await this.service.review(req.auth.userId, id, req.body);
-      res.status(200).json({ success: true, data: receipt });
     } catch (error) {
       next(error);
     }

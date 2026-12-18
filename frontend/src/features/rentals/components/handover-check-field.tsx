@@ -58,12 +58,25 @@ export function HandoverCheckField({ state, disabled }: { state: HandoverCheckSt
   )
 }
 
-/** Dòng kết quả kiểm tra trong hồ sơ bàn giao */
-export function HandoverCheckNote({ check }: { check?: HandoverCheck | undefined }) {
+/** Dòng kết quả kiểm tra trong hồ sơ bàn giao; `auto` khi hệ thống tự xác nhận vì quá hạn (tính là đủ, GB-41) */
+export function HandoverCheckNote({ check, auto }: { check?: HandoverCheck | undefined; auto?: boolean }) {
   if (!check) return null
-  return check.complete ? (
-    <p className="rental-handover-record__check">Đủ như mô tả</p>
-  ) : (
-    <p className="rental-handover-record__check is-missing">Thiếu chi tiết: {check.missingNote}</p>
+  if (check.complete) {
+    return (
+      <p className="rental-handover-record__check">
+        Đủ như mô tả{auto ? ' (hệ thống tự xác nhận vì quá hạn)' : ''}
+      </p>
+    )
+  }
+  return (
+    <p className="rental-handover-record__check is-missing">
+      Thiếu chi tiết: {check.missingNote}
+      {check.missingParts && check.missingParts.length > 0 && (
+        <>
+          <br />
+          Bộ phận thiếu: {check.missingParts.join(', ')}
+        </>
+      )}
+    </p>
   )
 }

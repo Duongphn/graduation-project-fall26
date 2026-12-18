@@ -19,6 +19,8 @@ export interface DonationPostInput {
   images: File[]
   /** Đã tick đủ 4 cam kết an toàn; server kiểm lại như tin cho thuê/bán (SAFETY_DECLARATION_REQUIRED) */
   safetyDeclaration: boolean
+  /** GB-45: có chi tiết nhỏ, nam châm nhỏ hoặc pin cúc áo; "Có" cần độ tuổi từ 3 tuổi (SMALL_PARTS_AGE_TOO_LOW) */
+  hasSmallParts: boolean
   // UC33 bước 4: tổ chức nhận và cách bàn giao; không có thì tin mở cho mọi người xin (FE-02)
   organizationId?: string
   handoverMethod?: DonationHandoverMethod
@@ -38,6 +40,7 @@ export async function createDonationPost(input: DonationPostInput): Promise<Dona
   form.append('description', input.description)
   form.append('ageRange', JSON.stringify({ minAge: input.minAge, maxAge: input.maxAge }))
   form.append('safetyDeclaration', String(input.safetyDeclaration))
+  form.append('hasSmallParts', String(input.hasSmallParts))
   input.images.forEach((file) => form.append('images', file))
   if (input.organizationId && input.handoverMethod) {
     form.append('organizationId', input.organizationId)
@@ -70,6 +73,7 @@ export async function updateDonationPost(toyId: string, input: DonationPostUpdat
   form.append('condition', input.condition)
   form.append('description', input.description)
   form.append('ageRange', JSON.stringify({ minAge: input.minAge, maxAge: input.maxAge }))
+  form.append('hasSmallParts', String(input.hasSmallParts))
   input.newImages.forEach((file) => form.append('images', file))
   if (input.removeImagePublicIds.length > 0) {
     form.append('removeImagePublicIds', JSON.stringify(input.removeImagePublicIds))

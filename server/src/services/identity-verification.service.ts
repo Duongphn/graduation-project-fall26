@@ -7,12 +7,9 @@ import {
 } from '../models/identity-verification.model.js';
 import { User, type IUser } from '../models/user.model.js';
 import type {
-  AdminQueueItem,
-  AdminVerificationDetail,
   IdentityImageStorage,
   IdentityVerificationEvents,
   IdentityVerificationFiles,
-  PaginatedResult,
   ReviewReceipt,
   StoredIdentityImage,
   VerificationStatus,
@@ -199,93 +196,6 @@ export class IdentityVerificationService {
       };
     }
     return latest;
-  }
-
-  public async listQueue(query: {
-    page?: number;
-    limit?: number;
-    status?: VerificationStatus;
-  }): Promise<PaginatedResult<AdminQueueItem>> {
-    const page = Math.max(1, Number(query.page) || 1);
-    const limit = Math.min(50, Math.max(1, Number(query.limit) || 10));
-    const status = query.status || 'pending';
-
-    const filter = { status };
-    const total = await this.verificationModel.countDocuments(filter);
-    const docs = await this.verificationModel
-      .find(filter)
-      .sort({ submittedAt: 1 })
-      .skip((page - 1) * limit)
-      .limit(limit);
-
-    const userIds = docs.map((d) => d.userId);
-    const users = await this.userModel.find({ _id: { $in: userIds } });
-    const userMap = new Map(users.map((u) => [u._id.toString(), u]));
-
-    const items: AdminQueueItem[] = docs.map((d) => {
-      const u = userMap.get(d.userId.toString());
-      return {
-        id: d._id.toString(),
-        userId: d.userId.toString(),
-        fullName: u?.fullName ?? '',
-        email: u?.email ?? '',
-        phone: d.phone,
-        idCardNumber: d.idCardNumber,
-        status: d.status as VerificationStatus,
-        submittedAt: d.submittedAt,
-      };
-    });
-
-    return {
-      items,
-      total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit) || 1,
-    };
-  }
-
-  public async getAdminDetail(verificationId: string): Promise<AdminVerificationDetail> {
-    if (!verificationId || !mongoose.Types.ObjectId.isValid(verificationId)) {
-      throw new AppError(400, 'INVALID_ID', 'Invalid verification ID.');
-    }
-
-    const doc = await this.verificationModel.findById(verificationId);
-    if (!doc) {
-      throw new AppError(404, 'NOT_FOUND', VERIFICATION_NOT_FOUND_MESSAGE);
-    }
-
-    if (!this.imageStorage) {
-      throw new AppError(500, 'STORAGE_ERROR', 'Identity storage is not configured.');
-    }
-
-    const user = await this.userModel.findById(doc.userId);
-
-    const [frontImage, backImage, selfie] = await Promise.all([
-      this.imageStorage.getAuthorizedDelivery(doc.frontImage.publicId),
-      this.imageStorage.getAuthorizedDelivery(doc.backImage.publicId),
-      this.imageStorage.getAuthorizedDelivery(doc.selfie.publicId),
-    ]);
-
-    return {
-      id: doc._id.toString(),
-      userId: doc.userId.toString(),
-      user: {
-        fullName: user?.fullName ?? '',
-        email: user?.email ?? '',
-        phone: user?.phone ?? '',
-      },
-      phone: doc.phone,
-      idCardNumber: doc.idCardNumber,
-      frontImage,
-      backImage,
-      selfie,
-      status: doc.status as VerificationStatus,
-      rejectionReason: doc.rejectionReason ?? null,
-      submittedAt: doc.submittedAt,
-      reviewedBy: doc.reviewedBy ? doc.reviewedBy.toString() : null,
-      reviewedAt: doc.reviewedAt ?? null,
-    };
   }
 
   public async review(

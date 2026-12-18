@@ -12,9 +12,22 @@ import {
 } from '../types/rental-order.types.js';
 import { formatDateOnly } from './rental-time.js';
 
+type StoredCheck = { complete: boolean; missingNote?: string | undefined; missingParts?: string[] | undefined };
+
+const toCheckDto = (check: StoredCheck | null | undefined) =>
+  check
+    ? {
+        complete: check.complete,
+        missingNote: check.missingNote ?? undefined,
+        missingParts: check.missingParts?.length ? [...check.missingParts] : undefined,
+      }
+    : undefined;
+
+/** Hết hạn mà hệ thống tự xác nhận thì tính là "Đủ như mô tả" (GB-41), cả với đơn cũ chưa lưu câu trả lời */
+const autoCompleteCheck = (check: StoredCheck | null | undefined, auto: boolean | null | undefined) =>
+  toCheckDto(check) ?? (auto ? { complete: true } : undefined);
+
 /** Chuyển document đơn thuê sang DTO trả về API; nhóm con rỗng (chưa giao, chưa trả…) bị bỏ. */
-const toCheckDto = (check: { complete: boolean; missingNote?: string | undefined } | null | undefined) =>
-  check ? { complete: check.complete, missingNote: check.missingNote ?? undefined } : undefined;
 
 export function toRentalOrderDto(doc: RentalOrderDoc | IRentalOrder): RentalOrderDto {
   return {
@@ -58,7 +71,7 @@ export function toRentalOrderDto(doc: RentalOrderDoc | IRentalOrder): RentalOrde
             ownerCheck: toCheckDto(doc.handover.ownerCheck),
             renterPhotos: doc.handover.renterPhotos ?? [],
             receivedAt: doc.handover.receivedAt ?? undefined,
-            renterCheck: toCheckDto(doc.handover.renterCheck),
+            renterCheck: autoCompleteCheck(doc.handover.renterCheck, doc.handover.autoConfirmed),
             autoConfirmed: doc.handover.autoConfirmed ?? undefined,
           }
         : undefined,
@@ -83,6 +96,7 @@ export function toRentalOrderDto(doc: RentalOrderDoc | IRentalOrder): RentalOrde
             description: doc.settlement.description ?? undefined,
             settledAt: doc.settlement.settledAt ?? undefined,
             autoSettled: doc.settlement.autoSettled ?? undefined,
+            check: autoCompleteCheck(doc.settlement.check, doc.settlement.autoSettled),
             disputeId: doc.settlement.disputeId?.toString() ?? undefined,
             resolution: doc.settlement.resolution ?? undefined,
           }

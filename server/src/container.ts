@@ -53,6 +53,7 @@ import { setIdentityReviewService } from './services/identity-review.service.js'
 import { IdentityVerificationService } from './services/identity-verification.service.js';
 import { setNotificationMailer } from './services/notification.service.js';
 import { RentalDisputeService } from './services/rental-dispute.service.js';
+import { AdminDashboardService } from './services/admin-dashboard.service.js';
 import { ReviewService } from './services/review.service.js';
 import { RentalOrderService } from './services/rental-order.service.js';
 import { RentalDamageAssessmentService } from './services/rental-damage-assessment.service.js';
@@ -114,6 +115,7 @@ export interface ContainerOverrides {
   withdrawalService?: WithdrawalService;
   rentalOrderService?: RentalOrderService;
   rentalDisputeService?: RentalDisputeService;
+  adminDashboardService?: AdminDashboardService;
   reviewService?: ReviewService;
   rentalSystemService?: RentalSystemService;
   rentalTimerService?: RentalTimerService;
@@ -147,6 +149,7 @@ export interface Container {
   rentalOrderService: RentalOrderService;
   rentalDamageAssessmentService: RentalDamageAssessmentService;
   rentalDisputeService: RentalDisputeService;
+  adminDashboardService: AdminDashboardService;
   reviewService: ReviewService;
   rentalSystemService: RentalSystemService;
   rentalTimerService: RentalTimerService;
@@ -295,6 +298,9 @@ export function createContainer(overrides: ContainerOverrides = {}): Container {
 
   const rentalDisputeService =
     overrides.rentalDisputeService ?? new RentalDisputeService(rentalDeps);
+  const adminDashboardService =
+    overrides.adminDashboardService ??
+    new AdminDashboardService({ disputes: rentalDisputeService, withdrawals: withdrawalService });
   const reviewService =
     overrides.reviewService ??
     new ReviewService({ clock, settings: rentalSettings, notifier: rentalNotifier });
@@ -336,6 +342,7 @@ export function createContainer(overrides: ContainerOverrides = {}): Container {
     rentalOrderService,
     rentalDamageAssessmentService,
     rentalDisputeService,
+    adminDashboardService,
     reviewService,
     rentalSystemService,
     rentalTimerService,

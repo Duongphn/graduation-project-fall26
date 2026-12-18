@@ -190,9 +190,12 @@ export function RentalHandoverRecord({ order }: { order: RentalOrderDetail }) {
               <HandoverCheckNote check={handover.renterCheck} />
             </>
           ) : handover.autoConfirmed ? (
-            <p className="rental-handover-record__empty">
-              Hệ thống tự xác nhận vì quá hạn, người thuê không gửi ảnh lúc nhận.
-            </p>
+            <>
+              <p className="rental-handover-record__empty">
+                Hệ thống tự xác nhận vì quá hạn, người thuê không gửi ảnh lúc nhận.
+              </p>
+              <HandoverCheckNote check={handover.renterCheck ?? { complete: true }} auto />
+            </>
           ) : (
             <p className="rental-handover-record__empty">Đang chờ người thuê kiểm tra và xác nhận.</p>
           )}

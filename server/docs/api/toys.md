@@ -160,6 +160,11 @@ Safety declaration (UC05):
 - A missing declaration, or any other value (`"false"`, `"on"`, `"1"`), gives `400 SAFETY_DECLARATION_REQUIRED` "Vui lòng xác nhận cam kết an toàn trước khi đăng tin." with `details: { field: "safetyDeclaration" }`. Nothing is uploaded or stored.
 - Listing responses carry `safetyDeclaredAt`, the time of the last declaration; older listings have none. A donation post edited here needs no declaration.
 
+Small parts and age (R03 GB-45, STC_CSF_10):
+
+- `hasSmallParts` (`"true" | "false"` in multipart, or a JSON boolean) answers the Safety section question "Đồ chơi có chi tiết nhỏ, nam châm nhỏ hoặc pin cúc áo không?". Taken by `POST /toys`, `PATCH /toys/:toyId` (rent, sale and donation posts) and `POST /donation-posts`. Optional on the API (older clients; the web forms always send it), stored on the toy and returned as `hasSmallParts` when answered. Any other value gives `400 VALIDATION_ERROR` with `details: { field: "hasSmallParts" }`.
+- `true` with `ageRange.minAge` below 3 (the 0–12 months and 1–3 years groups) gives `400 SMALL_PARTS_AGE_TOO_LOW` "Đồ chơi có chi tiết nhỏ, nam châm nhỏ hoặc pin cúc áo chỉ dành cho trẻ từ 3 tuổi trở lên. Vui lòng chọn độ tuổi từ 3 - 6 tuổi trở lên." with `details: { field: "ageRange", minAge: 3 }`, before any upload. An edit checks the answer and the age range together, with the stored value for the one it does not send.
+
 Review rules (R03 GB-08, BF-02/BF-03 alternative 1a):
 
 - A new listing is `pending` with `moderation.submittedAt` set, which orders the Admin queue (oldest first).

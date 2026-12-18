@@ -83,6 +83,8 @@ export interface RentalOrder {
     settledAt?: string
     /** true khi hết hạn kiểm tra mà chủ đồ chưa báo, hệ thống tự quyết toán là Tốt */
     autoSettled?: boolean
+    /** Chủ đồ xác nhận lúc nhận lại đồ (GB-41); hệ thống tự quyết toán thì là đủ như mô tả */
+    check?: HandoverCheck
     disputeId?: string
     /** Có khi quản trị viên đã giải quyết khiếu nại (UC19): số tiền mỗi bên nhận và lý do */
     resolution?: RentalRulingSummary
@@ -424,6 +426,8 @@ const usePhotoErrorHandler = () => {
 export interface HandoverCheck {
   complete: boolean
   missingNote?: string
+  /** Tên các bộ phận thiếu: chủ đồ khai khi nhận lại đồ (GB-42) */
+  missingParts?: string[]
 }
 /** Ghi chú thiếu chi tiết: 3–300 ký tự như server */
 export const HANDOVER_MISSING_NOTE_MIN = 3
@@ -433,6 +437,7 @@ const appendCheck = (form: FormData, check?: HandoverCheck) => {
   if (!check) return
   form.append('complete', String(check.complete))
   if (!check.complete && check.missingNote) form.append('missingNote', check.missingNote.trim())
+  if (!check.complete) check.missingParts?.forEach((part) => form.append('missingParts', part))
 }
 
 /** Bước bàn giao: chủ đồ gửi (PAID → SHIPPING) hoặc người thuê nhận (SHIPPING → IN_USE) */
@@ -554,7 +559,10 @@ export const useRentalDamageAssessment = (orderId: string) =>
     invalidate: [rentalKeys.damageAssessment(orderId)],
   })
 
-export type SettleInput = { result: 'GOOD' } | { result: 'DAMAGED'; photos: File[]; description: string }
+/** Quyết toán kèm câu trả lời đủ/thiếu của chủ đồ (GB-41); báo thiếu chỉ đi cùng DAMAGED (GB-42) */
+export type SettleInput =
+  | { result: 'GOOD'; check?: HandoverCheck }
+  | { result: 'DAMAGED'; photos: File[]; description: string; check?: HandoverCheck }
 
 const SETTLE_SUCCESS: Record<SettlementResult, string> = {
   GOOD: 'Đã quyết toán. Tiền thuê đã vào ví của bạn, tiền cọc được hoàn cho người thuê.',
@@ -618,10 +626,15 @@ export const useRentalSettle = (orderId: string) => {
   const onError = usePhotoErrorHandler()
   return useApiMutation({
     mutationFn: (input: SettleInput) => {
-      if (input.result === 'GOOD') return apiPost<RentalOrder>(`/rentals/${orderId}/settle`, { result: 'GOOD' })
+      if (input.result === 'GOOD')
+        return apiPost<RentalOrder>(`/rentals/${orderId}/settle`, {
+          result: 'GOOD',
+          ...(input.check ? { complete: input.check.complete } : {}),
+        })
       const form = new FormData()
       form.append('result', 'DAMAGED')
       form.append('description', input.description.trim())
+      appendCheck(form, input.check)
       input.photos.forEach((file) => form.append('photos', file))
       return apiPostForm<RentalOrder>(`/rentals/${orderId}/settle`, form)
     },

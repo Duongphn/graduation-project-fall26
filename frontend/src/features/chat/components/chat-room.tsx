@@ -67,7 +67,12 @@ export function ChatRoom({ conversationId }: { conversationId: string }) {
             {/* UC28: báo cáo người đang trò chuyện (tài khoản đã xóa thì không còn gì để báo cáo) */}
             {conversation.counterpart && (
               <ReportButton
-                target={{ kind: 'user', id: conversation.counterpart.id, label: counterpartName(conversation.counterpart) }}
+                target={{
+                  kind: 'user',
+                  id: conversation.counterpart.id,
+                  label: counterpartName(conversation.counterpart),
+                  conversationId: conversation.id,
+                }}
                 className="chat-room__report"
                 title="Báo cáo người dùng này"
               />

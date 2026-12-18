@@ -17,7 +17,7 @@ import {
   type ToyListing,
 } from '../../toy-listings/toy-listing-api'
 import { categoriesQuery } from '../../toy-listings/toy-listing-queries'
-import { MAX_IMAGES } from '../../toy-listings/toy-listing-schema'
+import { MAX_IMAGES, SMALL_PARTS_AGE_MESSAGE } from '../../toy-listings/toy-listing-schema'
 import { updateDonationPost } from '../donation-post-api'
 import {
   AUTO_MATCH,
@@ -47,6 +47,8 @@ const toValues = (listing: ToyListing): Partial<DonationPostValues> => ({
   maxAge: listing.ageRange.maxAge,
   condition: listing.condition,
   description: listing.description,
+  // GB-45: tin cũ chưa có câu trả lời thì người tặng phải chọn khi sửa
+  hasSmallParts: listing.hasSmallParts,
   // Tổ chức đã chọn (nếu có) vẫn lưu cùng tin ở máy chủ; form sửa không đổi phần này
   receiver: AUTO_MATCH,
 })
@@ -59,7 +61,7 @@ export function DonationPostEditForm({ listing, categories, categoriesLoading, o
   const queryClient = useQueryClient()
   const photos = useListingPhotos(listing.images)
   const [photoError, setPhotoError] = useState<string>()
-  const { control, handleSubmit, setError, setValue } = useForm<DonationPostValues>({
+  const { control, handleSubmit, setError, setValue, trigger } = useForm<DonationPostValues>({
     resolver: zodResolver(donationPostSchema),
     defaultValues: toValues(listing),
   })
@@ -86,6 +88,7 @@ export function DonationPostEditForm({ listing, categories, categoriesLoading, o
         description: values.description,
         minAge: values.minAge,
         maxAge: values.maxAge,
+        hasSmallParts: values.hasSmallParts,
         newImages: photos.newFiles,
         removeImagePublicIds: photos.removedPublicIds,
       }),
@@ -93,6 +96,10 @@ export function DonationPostEditForm({ listing, categories, categoriesLoading, o
       const contactField = getContactDetailsField(error)
       if (contactField) {
         setError(contactField, { type: 'server', message: CONTACT_DETAILS_MESSAGES[contactField] }, { shouldFocus: true })
+      }
+      // GB-45: có chi tiết nhỏ mà độ tuổi dưới 3 tuổi: báo ngay ở ô độ tuổi
+      if (getApiErrorCode(error) === 'SMALL_PARTS_AGE_TOO_LOW') {
+        setError('minAge', { type: 'server', message: SMALL_PARTS_AGE_MESSAGE }, { shouldFocus: true })
       }
       // Danh mục vừa bị Admin ẩn hoặc xoá: tải lại danh sách để chọn danh mục khác
       if (getApiErrorCode(error) === 'CATEGORY_NOT_FOUND') {
@@ -150,7 +157,7 @@ export function DonationPostEditForm({ listing, categories, categoriesLoading, o
           onRemove={photos.removePhoto}
           onMakeCover={photos.makeCover}
         />
-        <DonationSafetySection control={control} checkedCount={safetyChecked} bannedTerms={bannedTerms} />
+        <DonationSafetySection control={control} checkedCount={safetyChecked} bannedTerms={bannedTerms} trigger={trigger} />
       </Form>
 
       {save.isError && <Alert type="error" showIcon title={getListingErrorMessage(save.error)} />}
