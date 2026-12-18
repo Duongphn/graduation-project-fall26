@@ -99,6 +99,37 @@ export const createMailer = (settings: SmtpSettings = readSmtpSettings()): Maile
   };
 };
 
+export interface EmailConfig {
+  brevoApiKey: string;
+  emailFrom: string;
+  emailUser: string;
+  emailAppPassword: string;
+}
+
+const readEmailConfig = (): EmailConfig => ({
+  brevoApiKey: env.brevoApiKey,
+  emailFrom: env.emailFrom,
+  emailUser: env.emailUser,
+  emailAppPassword: env.emailAppPassword,
+});
+
+/**
+ * DEF-ST-17 (UC01, UC26): câu cảnh báo cho server.ts khi thiếu cấu hình gửi email, để không lặng lẽ
+ * chỉ ghi log. undefined: đủ cấu hình (Brevo: BREVO_API_KEY + EMAIL_FROM; SMTP: EMAIL_USER + EMAIL_APP_PASSWORD).
+ */
+export const emailConfigWarning = (config: EmailConfig = readEmailConfig()): string | undefined => {
+  const has = (value: string) => value.trim().length > 0;
+  if (has(config.brevoApiKey)) {
+    if (has(config.emailFrom)) return undefined;
+    return '[mail] Có BREVO_API_KEY nhưng thiếu EMAIL_FROM (địa chỉ gửi đã xác minh trên Brevo). Email OTP và email thông báo sẽ không gửi được.';
+  }
+  if (has(config.emailUser) && has(config.emailAppPassword)) return undefined;
+  return (
+    '[mail] Thiếu cấu hình gửi email: cần BREVO_API_KEY + EMAIL_FROM, hoặc EMAIL_USER + EMAIL_APP_PASSWORD. ' +
+    'Email OTP sẽ báo lỗi MAIL_SEND_FAILED, email thông báo chỉ ghi log, không gửi.'
+  );
+};
+
 let defaultMailer: Mailer | undefined;
 
 export const getDefaultMailer = (): Mailer => (defaultMailer ??= createMailer());
