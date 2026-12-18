@@ -1,5 +1,5 @@
 import { CheckOutlined, CloseOutlined } from '@ant-design/icons'
-import { Alert, App, Button, Descriptions, Input, Space, Tag, Typography } from 'antd'
+import { Alert, App, Button, Checkbox, Descriptions, Input, Space, Tag, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -45,8 +45,11 @@ export function AdminWithdrawalsPage() {
   const isPending = filters.status === 'pending'
 
   const confirmTransferred = (item: AdminWithdrawal) => {
+    // UC23, DEF-ST-99: chỉ bật nút sau khi tick xác nhận đã chuyển và nhập mã giao dịch ngân hàng
     let bankRef = ''
-    return modal.confirm({
+    let transferred = false
+    const refresh = () => dialog.update({ okButtonProps: { disabled: !transferred || !bankRef.trim() } })
+    const dialog = modal.confirm({
       title: 'Xác nhận đã chuyển khoản?',
       width: 520,
       content: (
@@ -78,25 +81,36 @@ export function AdminWithdrawalsPage() {
           </Descriptions>
           <div>
             <Typography.Text className="mb-1 block text-xs font-medium">
-              Mã giao dịch / tham chiếu ngân hàng
+              Mã giao dịch / tham chiếu ngân hàng (bắt buộc)
             </Typography.Text>
             <Input
-              placeholder="Nhập mã giao dịch ngân hàng (tùy chọn)"
-              maxLength={200}
+              aria-label="Mã giao dịch ngân hàng"
+              placeholder="Nhập mã giao dịch ngân hàng"
+              maxLength={50}
               onChange={(e) => {
                 bankRef = e.target.value
+                refresh()
               }}
             />
           </div>
+          <Checkbox
+            onChange={(e) => {
+              transferred = e.target.checked
+              refresh()
+            }}
+          >
+            Tôi đã chuyển khoản thành công số tiền trên cho người dùng
+          </Checkbox>
         </div>
       ),
       okText: 'Đã chuyển khoản',
+      okButtonProps: { disabled: true },
       cancelText: 'Xem lại',
       onOk: () =>
         process
           .mutateAsync({
             id: item.id,
-            input: { status: 'completed', ...(bankRef.trim() ? { notes: bankRef.trim() } : {}) },
+            input: { status: 'completed', bankReference: bankRef.trim() },
           })
           .catch(() => undefined),
     })
