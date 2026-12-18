@@ -264,6 +264,23 @@ describe('AiAssistanceService', () => {
     expect(usageLog.entries[0]?.status).toBe('fallback');
   });
 
+  // DEF-UT-05, MSG48 (UTC-AIA-013): AI lỗi khi chưa biết nhu cầu thì không gợi ý món mới nhất.
+  it.each([
+    ['a timeout', new Error('Gemini không phản hồi sau 8000 ms.')],
+    ['broken JSON', '{"isToyRelated": tru'],
+  ])('answers MSG48 with no toys when the filter call fails on %s and the need is unknown', async (_label, bad) => {
+    const llm = new FakeAdvisorLlm([bad, bad]);
+    const { service, catalog, usageLog } = setup(llm);
+
+    const result = await service.getToyAdvice(ask({ message: 'Gợi ý giúp mình vài món hay hay' }));
+
+    expect(result.source).toBe('fallback');
+    expect(result.advice).toBe('Trợ lý AI hiện chưa sẵn sàng. Bạn vui lòng dùng chức năng Tìm kiếm nhé.');
+    expect(result.listings).toEqual([]);
+    expect(catalog.searches).toHaveLength(0);
+    expect(usageLog.entries[0]?.status).toBe('fallback');
+  });
+
   // TC-074: lượt nối tiếp {ageYears:17} + "Vậy tìm cho bé 5 tuổi cũng được" từng luôn rơi fallback
   // vì Gemini trả text rỗng ("Unexpected end of JSON input"). Giờ thử lại 1 lần với suy nghĩ MINIMAL.
   const FOLLOW_UP_5 = {
