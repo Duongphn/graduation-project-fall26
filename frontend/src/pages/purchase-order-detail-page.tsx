@@ -93,7 +93,14 @@ function MoneyCard({ order, role }: { order: PurchaseOrder; role: PurchaseRole }
 function WaitingNote({ order, role }: { order: PurchaseOrder; role: PurchaseRole }) {
   let text: string | undefined
   const dueAt = order.timer?.dueAt ? formatDateTime(order.timer.dueAt) : undefined
-  if (order.status === 'PAID' && role === 'buyer') {
+  if (order.payoutHold && (order.status === 'SHIPPING' || order.status === 'DELIVERED')) {
+    // UC29: the buyer reported the seller and the Admin holds the payout (JOB-08 waits)
+    const reason = order.payoutHold.note.trim()
+    text =
+      role === 'seller'
+        ? `Người mua đã báo cáo về đơn này. ToyFlow đang tạm giữ tiền trong lúc Admin xem xét (lý do: ${reason}). Tiền về ví khi người mua xác nhận đã nhận hàng hoặc khi Admin bỏ giữ.`
+        : 'Admin đang tạm giữ tiền của đơn trong lúc xem xét báo cáo của bạn, nên ToyFlow chưa trả tiền cho người bán. Bạn vẫn có thể xác nhận đã nhận hàng.'
+  } else if (order.status === 'PAID' && role === 'buyer') {
     text = dueAt
       ? `Đang chờ người bán gửi hàng (hạn ${dueAt}). Quá hạn, đơn tự huỷ và ToyFlow hoàn tiền vào ví của bạn.`
       : 'Đang chờ người bán gửi hàng.'

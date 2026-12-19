@@ -95,6 +95,24 @@ export interface ReportDetail extends Omit<ReportListItem, 'reporter' | 'reporte
   // Signed links valid a few minutes; url null when Cloudinary is not configured.
   evidence: Array<{ url: string | null; expiresAt: string | null }>
   otherPendingReports: number
+  // Sent purchases from the reported user to the reporter: the Admin can hold their payout.
+  purchaseOrders: ReportPurchaseOrder[]
+}
+
+// A purchase whose money is still in escrow; JOB-08 pays the seller at autoCompleteAt unless held.
+export interface ReportPurchaseOrder {
+  id: string
+  code: string
+  status: 'SHIPPING' | 'DELIVERED'
+  totalPayable: number
+  autoCompleteAt: string | null
+  payoutHold: { heldAt: string; note: string; reportId: string } | null
+}
+
+export interface PayoutHoldInput {
+  orderId: string
+  hold: boolean
+  note: string
 }
 
 export type ReportStatusCounts = Record<ReportStatus, number>

@@ -4,7 +4,13 @@ import { useApiMutation } from '../../hooks/useApiMutation'
 import { accountKeys } from '../accounts/hooks'
 import { auditLogKeys } from '../audit-logs/hooks'
 import { violationReportsApi } from './api'
-import type { CreateReportInput, ReportFilters, ReportListParams, ResolveReportInput } from './types'
+import type {
+  CreateReportInput,
+  PayoutHoldInput,
+  ReportFilters,
+  ReportListParams,
+  ResolveReportInput,
+} from './types'
 
 export const reportKeys = {
   all: ['violation-reports'] as const,
@@ -43,6 +49,17 @@ export const useResolveReport = ({ onSuccess }: { onSuccess?: () => void } = {})
     invalidate: [reportKeys.all, accountKeys.all, auditLogKeys.all],
     invalidateOnConflict: true,
     ...(onSuccess ? { onSuccess } : {}),
+  })
+
+// The buyer reported the seller: hold or release the payout of their sent purchase (JOB-08).
+export const usePayoutHold = () =>
+  useApiMutation({
+    mutationFn: ({ id, input }: { id: string; input: PayoutHoldInput }) =>
+      violationReportsApi.payoutHold(id, input),
+    successMessage: (order) =>
+      order.payoutHold ? 'Đã tạm giữ tiền của đơn.' : 'Đã bỏ giữ tiền của đơn.',
+    invalidate: [reportKeys.all, auditLogKeys.all],
+    invalidateOnConflict: true,
   })
 
 // UC28: a user reports a toy post, a user or a message. The caller shows server errors

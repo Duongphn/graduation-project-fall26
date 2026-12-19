@@ -42,6 +42,17 @@ export interface PurchaseCancellation {
   reason: string;
 }
 
+/**
+ * Admin giữ tiền của đơn khi người mua đã báo cáo người bán (UC28, UC29): JOB-08 không tự trả
+ * tiền cho người bán cho đến khi Admin bỏ giữ. Người mua vẫn tự xác nhận đã nhận được.
+ */
+export interface PurchasePayoutHold {
+  heldAt: Date;
+  heldBy: Types.ObjectId;
+  reportId: Types.ObjectId;
+  note: string;
+}
+
 export interface PurchasePricing {
   itemPrice: number;
   shippingFee: number;
@@ -129,6 +140,16 @@ const cancellationSchema = new Schema(
   { _id: false },
 );
 
+const payoutHoldSchema = new Schema(
+  {
+    heldAt: { type: Date, required: true },
+    heldBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    reportId: { type: Schema.Types.ObjectId, ref: 'ViolationReport', required: true },
+    note: { type: String, required: true },
+  },
+  { _id: false },
+);
+
 const purchaseOrderSchema = new Schema(
   {
     code: { type: String, required: true },
@@ -157,6 +178,7 @@ const purchaseOrderSchema = new Schema(
     cancelledAt: { type: Date },
     cancellation: { type: cancellationSchema },
     settlement: { type: settlementSchema },
+    payoutHold: { type: payoutHoldSchema },
     timer: {
       dueAt: { type: Date },
     },
@@ -197,6 +219,7 @@ export interface IPurchaseOrder {
   cancelledAt?: Date;
   cancellation?: PurchaseCancellation | undefined;
   settlement?: PurchaseSettlement | undefined;
+  payoutHold?: PurchasePayoutHold | undefined;
   timer?: {
     dueAt?: Date | undefined;
   } | undefined;

@@ -22,6 +22,7 @@ export const auditTargetTypes = [
   'WITHDRAWAL_REQUEST',
   'VOUCHER',
   'DISPUTE',
+  'PURCHASE_ORDER',
 ] as const;
 export type AuditTargetType = (typeof auditTargetTypes)[number];
 

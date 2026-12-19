@@ -66,6 +66,8 @@ export const auditActionLabels: Record<string, string> = {
   'setting.reset': 'Đặt lại cấu hình mặc định',
   'withdrawal.complete': 'Duyệt lệnh rút tiền (đã chuyển khoản)',
   'withdrawal.reject': 'Từ chối lệnh rút tiền (hoàn tiền vào ví)',
+  'purchase.payout_hold': 'Tạm giữ tiền đơn mua (có báo cáo)',
+  'purchase.payout_release': 'Bỏ giữ tiền đơn mua',
 }
 
 export const auditActionLabel = (action: string): string =>
@@ -84,6 +86,7 @@ export const auditTargetLabels: Record<AuditTargetType, string> = {
   WITHDRAWAL_REQUEST: 'Lệnh rút tiền',
   MESSAGE: 'Tin nhắn',
   SYSTEM_SETTING: 'Cấu hình hệ thống',
+  PURCHASE_ORDER: 'Đơn mua',
 }
 
 // Keys of `details`, shown as "label: value".

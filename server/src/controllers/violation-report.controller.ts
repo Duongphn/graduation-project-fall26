@@ -14,6 +14,7 @@ import type {
   AdminReportCountsQuery,
   AdminReportListQuery,
   CreateReportBody,
+  PayoutHoldBody,
   ResolveReportBody,
 } from '../validations/violation-report.validation.js';
 
@@ -57,5 +58,15 @@ export const resolve = async (request: Request, response: Response): Promise<voi
   );
   sendSuccess(response, result, {
     message: result.status === 'dismissed' ? 'Đã bỏ qua báo cáo.' : 'Đã xử lý báo cáo.',
+  });
+};
+
+// POST /api/v1/admin/violation-reports/:id/payout-hold
+export const payoutHold = async (request: Request, response: Response): Promise<void> => {
+  const { id } = getValidatedParams<IdParams>(response);
+  const body = getValidatedBody<PayoutHoldBody>(request);
+  const result = await adminService.setPayoutHold(id, body, getAdminContext(request));
+  sendSuccess(response, result, {
+    message: body.hold ? 'Đã tạm giữ tiền của đơn.' : 'Đã bỏ giữ tiền của đơn.',
   });
 };

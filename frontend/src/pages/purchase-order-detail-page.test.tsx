@@ -270,4 +270,25 @@ describe('PurchaseOrderDetailPage', () => {
     expect(await screen.findByText('Hoa hồng ToyFlow (10%)')).toBeInTheDocument()
     expect(screen.getByText(/quá 24 giờ chưa gửi hàng/)).toBeInTheDocument()
   })
+
+  it('người bán của đơn đang giữ tiền thấy lý do Admin ghi', async () => {
+    const held = order({
+      status: 'SHIPPING',
+      shippedAt: '2026-11-21T05:00:00.000Z',
+      shippingInfo: { carrierName: 'Viettel Post', trackingCode: 'VTP123' },
+      payoutHold: { heldAt: '2026-11-22T03:00:00.000Z', note: 'Hàng không đúng mô tả' },
+    })
+    renderAs('seller-1', held)
+    expect(await screen.findByText(/ToyFlow đang tạm giữ tiền trong lúc Admin xem xét \(lý do: Hàng không đúng mô tả\)/)).toBeInTheDocument()
+  })
+
+  it('người mua của đơn đang giữ tiền thấy thông báo', async () => {
+    renderAs('buyer-1', order({
+      status: 'SHIPPING',
+      shippedAt: '2026-11-21T05:00:00.000Z',
+      shippingInfo: { carrierName: 'Viettel Post', trackingCode: 'VTP123' },
+      payoutHold: { heldAt: '2026-11-22T03:00:00.000Z', note: 'Hàng không đúng mô tả' },
+    }))
+    expect(await screen.findByText(/Admin đang tạm giữ tiền của đơn trong lúc xem xét báo cáo của bạn/)).toBeInTheDocument()
+  })
 })

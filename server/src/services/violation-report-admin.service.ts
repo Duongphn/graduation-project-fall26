@@ -9,6 +9,7 @@ import { buildPrivateImageUrl } from '../utils/cloudinary-signing.js';
 import { zeroFilledCounts } from '../utils/counts.js';
 import { toIsoString } from '../utils/dates.js';
 import { conflict, notFound, unprocessable } from '../utils/http-errors.js';
+import { notify } from '../utils/notify.js';
 import { maskPhone } from '../utils/phone.js';
 import { toSkipLimit } from '../utils/response.js';
 import {
@@ -17,7 +18,9 @@ import {
   type AdminReportDetail,
   type AdminReportListItem,
   type AdminReportListQuery,
+  type PayoutHoldBody,
   type ReportConversation,
+  type ReportPurchaseOrder,
   type ReportStatusCounts,
   type ResolveReportBody,
   type ResolveReportResult,
@@ -250,10 +253,13 @@ export const getReportDetail = async (
     : undefined;
   const toy = report.target.kind === 'toy' ? lookups.toys.get(targetId) : undefined;
   const message = report.target.kind === 'message' ? lookups.messages.get(targetId) : undefined;
-  const [counts, others, conversation] = await Promise.all([
+  const [counts, others, conversation, purchases] = await Promise.all([
     reportedUser ? countViolationsOf(reportedUser._id) : null,
     report.status === 'pending' ? repository.findOtherPendingOnTarget(report) : [],
     loadConversation(report, message),
+    report.target.userId
+      ? repository.findHoldablePurchases(report.reporterId, report.target.userId)
+      : [],
   ]);
   if (conversation) {
     await writeAuditLog(
@@ -308,7 +314,107 @@ export const getReportDetail = async (
       return { url: signed?.url ?? null, expiresAt: toIsoString(signed?.expiresAt) };
     }),
     otherPendingReports: others.length,
+    purchaseOrders: purchases.map(toReportPurchase),
   };
+};
+
+// ---- Payout hold (UC29, JOB-08) ----
+
+const toReportPurchase = (order: repository.PurchaseOrderRecord): ReportPurchaseOrder => ({
+  id: String(order._id),
+  code: order.code,
+  status: order.status as ReportPurchaseOrder['status'],
+  totalPayable: order.pricing?.totalPayable ?? order.price,
+  autoCompleteAt: toIsoString(order.timer?.dueAt),
+  payoutHold: order.payoutHold
+    ? {
+        heldAt: order.payoutHold.heldAt.toISOString(),
+        note: order.payoutHold.note,
+        reportId: String(order.payoutHold.reportId),
+      }
+    : null,
+});
+
+const purchaseNotFound = () =>
+  notFound('ORDER_NOT_FOUND', 'Không tìm thấy đơn mua giữa người báo cáo và người bị báo cáo.');
+
+/**
+ * The buyer reported the seller (UC28): while the report is pending the Admin can hold the
+ * payout of a sent purchase (Shipping, Delivered) between them, so JOB-08 does not pay the
+ * seller after 7 days. The Admin releases it when the case is clear; a release after the due
+ * time lets JOB-08 complete the order at its next run. The buyer can still confirm receipt.
+ */
+export const setPayoutHold = async (
+  id: string,
+  body: PayoutHoldBody,
+  context: AdminContext,
+): Promise<ReportPurchaseOrder> => {
+  const report = await repository.findReportById(id);
+  if (!report) throw reportNotFound();
+  if (!report.target.userId) throw purchaseNotFound();
+  const order = await repository.findPurchaseBetween(
+    body.orderId,
+    report.reporterId,
+    report.target.userId,
+  );
+  if (!order) throw purchaseNotFound();
+
+  let updated: repository.PurchaseOrderRecord | null;
+  if (body.hold) {
+    if (report.status !== 'pending') {
+      throw conflict('REPORT_ALREADY_HANDLED', 'Báo cáo này đã được xử lý.', { status: report.status });
+    }
+    if (order.payoutHold) throw conflict('PAYOUT_ALREADY_HELD', 'Tiền của đơn này đang được giữ.');
+    updated = await repository.holdPurchasePayout(order._id, {
+      heldAt: new Date(),
+      heldBy: new Types.ObjectId(context.actor.actorId),
+      reportId: report._id,
+      note: body.note,
+    });
+    if (!updated) {
+      throw conflict(
+        'ORDER_NOT_HOLDABLE',
+        'Chỉ giữ được tiền của đơn đã gửi hàng và chưa hoàn tất.',
+        { status: order.status },
+      );
+    }
+  } else {
+    updated = await repository.releasePurchasePayout(order._id);
+    if (!updated) throw conflict('PAYOUT_NOT_HELD', 'Tiền của đơn này không bị giữ.');
+  }
+
+  await writeAuditLog(
+    adminAuditEntry(
+      context,
+      body.hold ? 'purchase.payout_hold' : 'purchase.payout_release',
+      { kind: 'PURCHASE_ORDER', id: String(order._id) },
+      { code: order.code, reportId: id, note: body.note },
+    ),
+  );
+
+  const link = `/purchases/${String(order._id)}`;
+  notify({
+    type: 'PURCHASE_ORDER',
+    to: [String(order.sellerId)],
+    title: body.hold ? 'Tiền đơn bán đang được tạm giữ' : 'Tiền đơn bán không còn bị giữ',
+    body: body.hold
+      ? `Người mua đã báo cáo về đơn ${order.code}. ToyFlow tạm giữ tiền của đơn trong lúc Admin xem xét. Lý do: ${body.note}`
+      : `Admin đã bỏ giữ tiền của đơn ${order.code}. Đơn tiếp tục như bình thường. Ghi chú: ${body.note}`,
+    link,
+    actorId: context.actor.actorId,
+  });
+  notify({
+    type: 'PURCHASE_ORDER',
+    to: [String(order.buyerId)],
+    title: body.hold ? 'Admin đang tạm giữ tiền đơn mua' : 'Admin đã bỏ giữ tiền đơn mua',
+    body: body.hold
+      ? `ToyFlow chưa trả tiền đơn ${order.code} cho người bán trong lúc Admin xem xét báo cáo của bạn.`
+      : `Đơn ${order.code} tiếp tục như bình thường. Ghi chú của Admin: ${body.note}`,
+    link,
+    actorId: context.actor.actorId,
+  });
+
+  return toReportPurchase(updated);
 };
 
 // ---- Resolve ----

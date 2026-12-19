@@ -76,6 +76,8 @@ export interface PurchaseOrder {
   cancelledAt?: string
   /** Ai huỷ và lý do; SYSTEM là tự huỷ vì quá hạn gửi hàng. Đơn huỷ trước khi có chức năng này không có */
   cancellation?: { by: 'BUYER' | 'SELLER' | 'SYSTEM'; reason: string }
+  /** Admin đang tạm giữ tiền vì người mua đã báo cáo người bán (UC28, UC29) */
+  payoutHold?: { heldAt: string; note: string }
   settlement?: { settledAt: string; sellerReceived: number; platformFee: number; autoSettled?: boolean }
   /** PAID: hạn người bán gửi hàng (48 giờ). SHIPPING: lúc đơn tự hoàn tất nếu người mua không xác nhận (7 ngày) */
   timer?: { dueAt?: string }
