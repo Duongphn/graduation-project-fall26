@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -8,9 +9,10 @@ import type { ReportDetail } from '../types'
 import { ViolationReportDetailPage } from './ViolationReportDetailPage'
 
 // No network: the api module is replaced; each test decides what the server answers.
-vi.mock('../api', () => ({ violationReportsApi: { detail: vi.fn(), resolve: vi.fn() } }))
+vi.mock('../api', () => ({ violationReportsApi: { detail: vi.fn(), resolve: vi.fn(), payoutHold: vi.fn() } }))
 
 const detail = vi.mocked(violationReportsApi.detail)
+const payoutHold = vi.mocked(violationReportsApi.payoutHold)
 
 const REPORTER = '64b000000000000000000030'
 const REPORTED = '64b000000000000000000040'
@@ -42,6 +44,7 @@ const base: ReportDetail = {
   evidenceCount: 0,
   resolution: null,
   otherPendingReports: 0,
+  purchaseOrders: [],
   createdAt: '2026-12-16T08:05:00.000Z',
 }
 
@@ -85,7 +88,10 @@ const renderPage = () => {
   renderWithProviders(<RouterProvider router={router} />)
 }
 
-beforeEach(() => detail.mockReset())
+beforeEach(() => {
+  detail.mockReset()
+  payoutHold.mockReset()
+})
 
 describe('ViolationReportDetailPage (UC29, STC_COM_05)', () => {
   it('hiển thị cuộc trò chuyện của báo cáo người dùng gửi từ phòng chat, chỉ đọc và đã che', async () => {
@@ -140,5 +146,51 @@ describe('ViolationReportDetailPage (UC29, STC_COM_05)', () => {
     expect(await screen.findByText('Đòi liên hệ ngoài ToyFlow.')).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Tin nhắn trong cuộc trò chuyện' })).not.toBeInTheDocument()
     expect(screen.queryByText(/Cuộc trò chuyện \(/)).not.toBeInTheDocument()
+  })
+
+  // Evaluation III.C: the buyer reported the seller; the Admin holds the payout of their sent purchase.
+  const order = {
+    id: '64b0000000000000000000d1',
+    code: 'PO261219-ABCDE',
+    status: 'SHIPPING' as const,
+    totalPayable: 230_000,
+    autoCompleteAt: '2026-12-26T08:00:00.000Z',
+    payoutHold: null,
+  }
+
+  it('tạm giữ tiền đơn mua với người bị báo cáo sau khi nhập lý do', async () => {
+    const user = userEvent.setup()
+    detail.mockResolvedValue({ ...base, purchaseOrders: [order] })
+    payoutHold.mockResolvedValue({ ...order, payoutHold: { heldAt: '2026-12-19T08:00:00.000Z', note: 'Hàng không đúng mô tả, đang xem xét.', reportId: base.id } })
+    renderPage()
+
+    expect(await screen.findByText('PO261219-ABCDE')).toBeInTheDocument()
+    expect(screen.getByText(/Tự trả tiền cho người bán lúc/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tạm giữ tiền' }))
+    const dialog = await screen.findByRole('dialog')
+    const ok = within(dialog).getByRole('button', { name: 'Tạm giữ tiền' })
+    expect(ok).toBeDisabled()
+    await user.type(within(dialog).getByRole('textbox', { name: 'Lý do gửi người mua và người bán' }), ' Hàng không đúng mô tả, đang xem xét. ')
+    expect(ok).toBeEnabled()
+    await user.click(ok)
+
+    await waitFor(() =>
+      expect(payoutHold).toHaveBeenCalledWith(base.id, { orderId: order.id, hold: true, note: 'Hàng không đúng mô tả, đang xem xét.' }),
+    )
+    expect(await screen.findByText('Đã tạm giữ tiền của đơn.')).toBeInTheDocument()
+  }, 15_000)
+
+  it('đơn đang giữ hiển thị lý do và nút bỏ giữ, kể cả khi báo cáo đã đóng', async () => {
+    detail.mockResolvedValue({
+      ...base,
+      status: 'resolved',
+      purchaseOrders: [{ ...order, payoutHold: { heldAt: '2026-12-19T08:00:00.000Z', note: 'Đang xem xét.', reportId: base.id } }],
+    })
+    renderPage()
+
+    expect(await screen.findByText(/Đang tạm giữ từ/)).toBeInTheDocument()
+    expect(screen.getByText('Lý do: Đang xem xét.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Bỏ giữ' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tạm giữ tiền' })).not.toBeInTheDocument()
   })
 })

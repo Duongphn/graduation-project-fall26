@@ -20,6 +20,7 @@ import {
 import { adminHomeCrumb, adminPaths } from '../../../routes/paths'
 import { formatDateTime } from '../../../utils/format'
 import { REPORT_CONVERSATION_ANCHOR, ReportConversationCard } from '../components/ReportConversationCard'
+import { PayoutHoldCard } from '../components/PayoutHoldCard'
 import { ResolveReportCard } from '../components/ResolveReportCard'
 import { useReport } from '../hooks'
 import type { ReportDetail } from '../types'
@@ -219,6 +220,7 @@ export function ViolationReportDetailPage() {
                 <Typography.Text type="secondary">Không tìm thấy tài khoản.</Typography.Text>
               )}
             </Card>
+            {report.purchaseOrders.length > 0 && <PayoutHoldCard report={report} />}
             {report.status === 'pending' && <ResolveReportCard key={report.id} report={report} />}
           </div>
         </div>

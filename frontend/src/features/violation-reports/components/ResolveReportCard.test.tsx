@@ -37,6 +37,7 @@ const baseReport: ReportDetail = {
   evidenceCount: 0,
   resolution: null,
   otherPendingReports: 1,
+  purchaseOrders: [],
   createdAt: '2026-11-18T00:00:00.000Z',
 }
 
