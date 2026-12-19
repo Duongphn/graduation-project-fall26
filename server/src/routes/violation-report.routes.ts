@@ -9,6 +9,7 @@ import {
   adminReportCountsQuerySchema,
   adminReportListQuerySchema,
   createReportBodySchema,
+  payoutHoldBodySchema,
   resolveReportBodySchema,
 } from '../validations/violation-report.validation.js';
 import './violation-report.openapi.js';
@@ -49,4 +50,9 @@ adminViolationReportsRouter.post(
   '/:id/resolve',
   validateRequest({ params: idParamsSchema, body: resolveReportBodySchema }),
   controller.resolve,
+);
+adminViolationReportsRouter.post(
+  '/:id/payout-hold',
+  validateRequest({ params: idParamsSchema, body: payoutHoldBodySchema }),
+  controller.payoutHold,
 );

@@ -17,6 +17,8 @@ import {
   adminReportListQuerySchema,
   createdReportSchema,
   createReportBodySchema,
+  payoutHoldBodySchema,
+  payoutHoldResultSchema,
   reportStatusCountsSchema,
   resolveReportBodySchema,
   resolveReportResultSchema,
@@ -119,5 +121,28 @@ openApiRegistry.registerPath({
       content: jsonContent(successResponseSchema(resolveReportResultSchema)),
     },
     ...errorResponses(400, 401, 403, 404, 409, 422),
+  },
+});
+
+openApiRegistry.registerPath({
+  method: 'post',
+  path: `${ADMIN_BASE}/{id}/payout-hold`,
+  tags: adminTags,
+  summary: 'Hold or release the payout of a purchase from the reported user to the reporter',
+  description:
+    'For a buyer who reported the seller (UC28): while the report is pending the Admin holds the ' +
+    'payout of a sent, not completed purchase between them, so JOB-08 does not pay the seller ' +
+    'after 7 days; hold=false releases it (allowed after the report is closed too). The buyer ' +
+    'can still confirm receipt. Writes purchase.payout_hold / purchase.payout_release and ' +
+    'notifies both sides. 404 ORDER_NOT_FOUND, 409 REPORT_ALREADY_HANDLED (hold only), 409 ' +
+    'PAYOUT_ALREADY_HELD, 409 ORDER_NOT_HOLDABLE, 409 PAYOUT_NOT_HELD.',
+  security: bearerAuthSecurity,
+  request: { params: idParamsSchema, body: { content: jsonContent(payoutHoldBodySchema) } },
+  responses: {
+    200: {
+      description: 'The order after the change',
+      content: jsonContent(successResponseSchema(payoutHoldResultSchema)),
+    },
+    ...errorResponses(400, 401, 403, 404, 409),
   },
 });
