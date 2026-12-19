@@ -34,6 +34,8 @@ export interface WithdrawalRequestDto {
   bankInfo: WithdrawalInput['bankInfo'];
   status: WithdrawalRecord['status'];
   notes?: string | undefined;
+  /** Bank reference the Admin entered when confirming the transfer (UC23) */
+  bankReference?: string | undefined;
   /** When an Admin paid it out or refused it */
   processedAt?: string | undefined;
   createdAt: string;
@@ -101,6 +103,7 @@ const toDto = (record: WithdrawalRecord): WithdrawalRequestDto => ({
   },
   status: record.status,
   ...(record.notes ? { notes: record.notes } : {}),
+  ...(record.bankReference ? { bankReference: record.bankReference } : {}),
   ...(record.processedAt ? { processedAt: record.processedAt.toISOString() } : {}),
   createdAt: record.createdAt.toISOString(),
   updatedAt: record.updatedAt.toISOString(),
@@ -301,6 +304,7 @@ export class WithdrawalService {
     }
 
     const notes = input.notes?.trim() || undefined;
+    const bankReference = status === 'completed' ? input.bankReference?.trim() || undefined : undefined;
     const code = existing.code ?? id;
     const account = `${existing.bankInfo.bankName} ${maskAccount(existing.bankInfo.accountNumber)}`;
 
@@ -315,7 +319,7 @@ export class WithdrawalService {
     const processed = await withTransaction(async (session) => {
       const claimed = await this.withdrawals.claimPending(
         id,
-        { status, processedBy: context.actor.actorId, processedAt: this.now(), notes },
+        { status, processedBy: context.actor.actorId, processedAt: this.now(), notes, bankReference },
         session,
       );
       if (!claimed) return null;
@@ -329,7 +333,7 @@ export class WithdrawalService {
         ],
         session,
         status === 'completed'
-          ? `Đã chuyển tiền rút về ${account} (${code})`
+          ? `Đã chuyển tiền rút về ${account} (${code}, mã giao dịch ${bankReference})`
           : `Hoàn tiền lệnh rút ${code} bị từ chối${notes ? `: ${notes}` : ''}`,
       );
       await writeAuditLog(
@@ -337,7 +341,7 @@ export class WithdrawalService {
           context,
           status === 'completed' ? 'withdrawal.complete' : 'withdrawal.reject',
           { kind: 'WITHDRAWAL_REQUEST', id },
-          { code, amount: existing.amount, userId, ...(notes ? { notes } : {}) },
+          { code, amount: existing.amount, userId, ...(notes ? { notes } : {}), ...(bankReference ? { bankReference } : {}) },
         ),
         session,
       );

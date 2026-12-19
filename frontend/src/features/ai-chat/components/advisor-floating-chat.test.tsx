@@ -122,4 +122,28 @@ describe('AdvisorFloatingChat', () => {
 
     await waitFor(() => expect(screen.getByText('Vượt ngân sách')).toBeInTheDocument())
   })
+
+  it('links to the search page when the AI is down and the need is unknown (MSG48, DEF-UT-05)', async () => {
+    const msg48: ToyAdviceDTO = {
+      advice: 'Trợ lý AI hiện chưa sẵn sàng. Bạn vui lòng dùng chức năng Tìm kiếm nhé.',
+      listings: [],
+      filters: { ageYears: null, category: 'any', listingType: 'any', maxPrice: null, area: '' },
+      source: 'fallback',
+    }
+    vi.spyOn(httpClient, 'post')
+      .mockResolvedValueOnce({ data: { success: true, data: msg48 } })
+      .mockResolvedValueOnce({ data: { success: true, data: answer } })
+    renderChat()
+    await userEvent.click(screen.getByRole('button', { name: 'Mở trợ lý AI Robo tư vấn đồ chơi' }))
+
+    await userEvent.type(screen.getByLabelText('Nhập câu hỏi cho trợ lý AI'), 'Gợi ý vài món hay{Enter}')
+
+    await waitFor(() => expect(screen.getByText(msg48.advice)).toBeInTheDocument())
+    expect(screen.getByRole('link', { name: 'Mở trang Tìm kiếm' })).toHaveAttribute('href', '/toys')
+
+    // A normal answer with toys has no search link
+    await userEvent.type(screen.getByLabelText('Nhập câu hỏi cho trợ lý AI'), 'Bé 4 tuổi{Enter}')
+    await waitFor(() => expect(screen.getByText('Mình gợi ý món này nhé.')).toBeInTheDocument())
+    expect(screen.getAllByRole('link', { name: 'Mở trang Tìm kiếm' })).toHaveLength(1)
+  })
 })

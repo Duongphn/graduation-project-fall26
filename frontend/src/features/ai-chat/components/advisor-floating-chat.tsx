@@ -165,6 +165,11 @@ export function AdvisorFloatingChat() {
               <Fragment key={message.id}>
                 <p className={bubbleClass(message.role, message.isError)}>{message.text}</p>
                 {message.toys && message.toys.length > 0 && <AdvisorToyList toys={message.toys} />}
+                {message.showSearchLink && (
+                  <Link to={PATHS.toys} onClick={() => setOpen(false)} className="self-start text-sm font-semibold text-white underline underline-offset-2">
+                    {AI_CHAT_CONTENT.searchLink}
+                  </Link>
+                )}
               </Fragment>
             ))}
             {chat.isPending && (

@@ -14,6 +14,7 @@ export interface WithdrawalRecord {
   processedBy?: Types.ObjectId;
   processedAt?: Date;
   notes?: string;
+  bankReference?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -134,7 +135,7 @@ export class WithdrawalRepository {
    */
   public async claimPending(
     id: string,
-    update: { status: 'completed' | 'rejected'; processedBy: string; processedAt: Date; notes?: string | undefined },
+    update: { status: 'completed' | 'rejected'; processedBy: string; processedAt: Date; notes?: string | undefined; bankReference?: string | undefined },
     session: ClientSession,
   ): Promise<WithdrawalRecord | null> {
     return (await WithdrawalModel.findOneAndUpdate(
@@ -145,6 +146,7 @@ export class WithdrawalRepository {
           processedBy: new Types.ObjectId(update.processedBy),
           processedAt: update.processedAt,
           ...(update.notes ? { notes: update.notes } : {}),
+          ...(update.bankReference ? { bankReference: update.bankReference } : {}),
         },
       },
       { new: true, session },
