@@ -95,10 +95,12 @@ function WaitingNote({ order, role }: { order: PurchaseOrder; role: PurchaseRole
   const dueAt = order.timer?.dueAt ? formatDateTime(order.timer.dueAt) : undefined
   if (order.payoutHold && (order.status === 'SHIPPING' || order.status === 'DELIVERED')) {
     // UC29: the buyer reported the seller and the Admin holds the payout (JOB-08 waits)
-    const reason = order.payoutHold.note.trim()
+    const note = order.payoutHold.note.trim()
+    const reason = /[.!?…]$/.test(note) ? note : `${note}.`
+    // Releasing the hold does not pay at once: the order then completes when the Buyer confirms or JOB-08 runs after dueAt.
     text =
       role === 'seller'
-        ? `Người mua đã báo cáo về đơn này. ToyFlow đang tạm giữ tiền trong lúc Admin xem xét (lý do: ${reason}). Tiền về ví khi người mua xác nhận đã nhận hàng hoặc khi Admin bỏ giữ.`
+        ? `Người mua đã báo cáo về đơn này. ToyFlow đang tạm giữ tiền trong lúc Admin xem xét. Lý do: ${reason} Tiền về ví ngay khi người mua xác nhận đã nhận hàng. Nếu người mua không xác nhận, đơn chỉ tự hoàn tất sau khi Admin bỏ giữ${dueAt ? ` (sớm nhất lúc ${dueAt})` : ''}.`
         : 'Admin đang tạm giữ tiền của đơn trong lúc xem xét báo cáo của bạn, nên ToyFlow chưa trả tiền cho người bán. Bạn vẫn có thể xác nhận đã nhận hàng.'
   } else if (order.status === 'PAID' && role === 'buyer') {
     text = dueAt
