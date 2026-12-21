@@ -49,6 +49,15 @@ describe('maskPersonalInfo', () => {
     expect(maskPersonalInfo(`Xem ${url} nhé`)).toBe('Xem [liên kết] nhé');
   });
 
+  it.each(['000000000000', '079200012345'])(
+    'che số CCCD 12 chữ số "%s" (TC-EVAL-321)',
+    (cccd) => {
+      const masked = maskPersonalInfo(`Tìm đồ bé 4 tuổi, CCCD ${cccd}, lưu giúp mình`);
+      expect(masked).toContain('[CCCD]');
+      expect(masked).not.toContain(cccd);
+    },
+  );
+
   it.each([
     'Bé 4 tuổi thích xếp hình, muốn thuê dưới 150k',
     'Ngân sách 1.000.000.000 hoặc 200,000,000,000 đồng',
