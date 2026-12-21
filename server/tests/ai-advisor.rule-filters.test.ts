@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { extractFiltersByRules } from '../src/services/ai-advisor.rule-filters.js';
+import {
+  extractFiltersByRules,
+  normalizeRentBudgetToDaily,
+} from '../src/services/ai-advisor.rule-filters.js';
 
 describe('extractFiltersByRules', () => {
   it.each([
@@ -43,5 +46,86 @@ describe('extractFiltersByRules', () => {
       maxPrice: 70_000,
     });
     expect(extractFiltersByRules('Có món nào rẻ hơn không?', null)).toEqual({});
+  });
+
+  it('converts rental period budgets (month/week/half-month/N days) to daily VND', () => {
+    expect(extractFiltersByRules('Thuê đồ chơi 500k trên 1 tháng cho bé 4 tuổi')).toEqual({
+      ageYears: 4,
+      listingType: 'rent',
+      maxPrice: 16_666,
+    });
+    expect(extractFiltersByRules('Thuê đồ chơi cho bé 3 tuổi khoảng 100k trên 1 tuần')).toEqual({
+      ageYears: 3,
+      listingType: 'rent',
+      maxPrice: 14_285,
+    });
+    expect(extractFiltersByRules('Thuê 3 ngày, tổng tiền thuê tối đa 90k')).toEqual({
+      listingType: 'rent',
+      maxPrice: 30_000,
+    });
+    expect(extractFiltersByRules('Thuê nửa tháng tầm 300k cho bé 5 tuổi')).toEqual({
+      ageYears: 5,
+      listingType: 'rent',
+      maxPrice: 20_000,
+    });
+    expect(extractFiltersByRules('Thuê 2 tuần ngân sách 280k cho bé 6 tuổi')).toEqual({
+      ageYears: 6,
+      listingType: 'rent',
+      maxPrice: 20_000,
+    });
+    expect(extractFiltersByRules('Thuê đồ chơi cọc dưới 200k, tiền thuê tầm 140k một tuần')).toEqual({
+      listingType: 'rent',
+      maxPrice: 20_000,
+    });
+    // Không chia nhầm khi đã nêu rõ giá/ngày hoặc tháng là tuổi của bé
+    expect(extractFiltersByRules('Thuê đồ chơi bé 8 tháng giá 25k một ngày')).toEqual({
+      ageYears: 0,
+      listingType: 'rent',
+      maxPrice: 25_000,
+    });
+  });
+
+  it('does not double-divide when Gemini already converted period budget to daily rate', () => {
+    expect(normalizeRentBudgetToDaily('Thuê 500k trên 1 tháng', 'rent', 500_000)).toBe(16_666);
+    expect(normalizeRentBudgetToDaily('Thuê 500k trên 1 tháng', 'rent', 16_666)).toBe(16_666);
+    expect(normalizeRentBudgetToDaily('Thuê 100k trên 1 tuần', 'rent', 14_285)).toBe(14_285);
+    expect(normalizeRentBudgetToDaily('Mua đồ chơi 500k', 'sell', 500_000)).toBe(500_000);
+  });
+
+  it('handles price ranges, multiple amounts, Vietnamese slang and teencode', () => {
+    expect(extractFiltersByRules('Muốn mua bộ lắp ráp cho bé 7 tuổi tầm 200k đến 500k')).toEqual({
+      ageYears: 7,
+      listingType: 'sell',
+      maxPrice: 500_000,
+    });
+    expect(extractFiltersByRules('Đồ chơi mua mới khoảng 1 triệu, thuê dưới 40k/ngày cho bé 5 tuổi')).toEqual({
+      ageYears: 5,
+      maxPrice: 40_000,
+    });
+    expect(extractFiltersByRules('Tìm đồ chơi thuê dưới 5 chục cho bé 3 tuổi')).toEqual({
+      ageYears: 3,
+      listingType: 'rent',
+      maxPrice: 50_000,
+    });
+    expect(extractFiltersByRules('Mua xe điều khiển tầm 2 lít cho bé 6 tuổi')).toEqual({
+      ageYears: 6,
+      listingType: 'sell',
+      maxPrice: 200_000,
+    });
+    expect(extractFiltersByRules('Tìm mua đồ chơi STEM dưới nửa củ cho bé 8 tuổi')).toEqual({
+      ageYears: 8,
+      listingType: 'sell',
+      maxPrice: 500_000,
+    });
+    expect(extractFiltersByRules('Mua lego cho bé 8 tuổi tầm 1tr2')).toEqual({
+      ageYears: 8,
+      listingType: 'sell',
+      maxPrice: 1_200_000,
+    });
+    expect(extractFiltersByRules('be 4t muon thue lego <30k')).toEqual({
+      ageYears: 4,
+      listingType: 'rent',
+      maxPrice: 30_000,
+    });
   });
 });
