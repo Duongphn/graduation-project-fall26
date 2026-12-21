@@ -270,4 +270,41 @@ describe('PurchaseOrderDetailPage', () => {
     expect(await screen.findByText('Hoa hồng ToyFlow (10%)')).toBeInTheDocument()
     expect(screen.getByText(/quá 24 giờ chưa gửi hàng/)).toBeInTheDocument()
   })
+
+  it('người bán của đơn đang giữ tiền thấy lý do Admin ghi', async () => {
+    const held = order({
+      status: 'SHIPPING',
+      shippedAt: '2026-11-21T05:00:00.000Z',
+      shippingInfo: { carrierName: 'Viettel Post', trackingCode: 'VTP123' },
+      payoutHold: { heldAt: '2026-11-22T03:00:00.000Z', note: 'Hàng không đúng mô tả' },
+    })
+    renderAs('seller-1', held)
+    // Lý do chưa có dấu chấm thì trang thêm một dấu; bỏ giữ không trả tiền ngay
+    expect(
+      await screen.findByText(
+        /ToyFlow đang tạm giữ tiền trong lúc Admin xem xét\. Lý do: Hàng không đúng mô tả\. Tiền về ví ngay khi người mua xác nhận đã nhận hàng\. Nếu người mua không xác nhận, đơn chỉ tự hoàn tất sau khi Admin bỏ giữ \(sớm nhất lúc/,
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('lý do đã có dấu chấm thì không thêm dấu chấm thứ hai', async () => {
+    renderAs('seller-1', order({
+      status: 'SHIPPING',
+      shippedAt: '2026-11-21T05:00:00.000Z',
+      shippingInfo: { carrierName: 'Viettel Post', trackingCode: 'VTP123' },
+      payoutHold: { heldAt: '2026-11-22T03:00:00.000Z', note: 'Đang xem xét báo cáo hàng không đúng mô tả.' },
+    }))
+    expect(await screen.findByText(/Lý do: Đang xem xét báo cáo hàng không đúng mô tả\. Tiền về ví ngay/)).toBeInTheDocument()
+    expect(screen.queryByText(/mô tả\.\./)).not.toBeInTheDocument()
+  })
+
+  it('người mua của đơn đang giữ tiền thấy thông báo', async () => {
+    renderAs('buyer-1', order({
+      status: 'SHIPPING',
+      shippedAt: '2026-11-21T05:00:00.000Z',
+      shippingInfo: { carrierName: 'Viettel Post', trackingCode: 'VTP123' },
+      payoutHold: { heldAt: '2026-11-22T03:00:00.000Z', note: 'Hàng không đúng mô tả' },
+    }))
+    expect(await screen.findByText(/Admin đang tạm giữ tiền của đơn trong lúc xem xét báo cáo của bạn/)).toBeInTheDocument()
+  })
 })

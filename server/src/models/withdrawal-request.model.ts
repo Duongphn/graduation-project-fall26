@@ -14,7 +14,9 @@ const withdrawalRequestSchema = new Schema({
     processedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     // Lúc Admin chuyển khoản xong (completed) hoặc từ chối và hoàn tiền (rejected)
     processedAt: { type: Date },
-    notes: { type: String }
+    notes: { type: String },
+    // UC23, DEF-ST-99: mã giao dịch ngân hàng Admin nhập khi xác nhận đã chuyển khoản
+    bankReference: { type: String }
 }, { timestamps: { createdAt: 'createdAt', updatedAt: 'updatedAt' } });
 
 // Tạo các Index đồng bộ tuyệt đối với Atlas

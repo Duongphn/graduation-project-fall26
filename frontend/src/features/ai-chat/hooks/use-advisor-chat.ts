@@ -17,6 +17,8 @@ export interface ChatMessage {
   isError?: boolean
   /** Đồ chơi Robo gợi ý kèm câu trả lời */
   toys?: AdvisorToy[]
+  /** MSG48: AI lỗi khi chưa biết nhu cầu, hiện link sang trang Tìm kiếm */
+  showSearchLink?: boolean
 }
 
 /**
@@ -47,6 +49,7 @@ export function useAdvisorChat() {
             role: 'assistant',
             text: data.advice,
             toys: data.listings,
+            showSearchLink: data.source === 'fallback' && data.listings.length === 0,
           })
         },
         onError: (error) =>

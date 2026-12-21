@@ -3,6 +3,7 @@ import { Types, type ClientSession, type Model } from 'mongoose';
 import type { ReportStatus, ReportTargetKind } from '../constants/violation-report.js';
 import { Conversation } from '../models/conversation.model.js';
 import { Message, type IMessage } from '../models/message.model.js';
+import { PurchaseOrder, type IPurchaseOrder } from '../models/purchase-order.model.js';
 import { Toy } from '../models/toy.model.js';
 import { User } from '../models/user.model.js';
 import { ViolationReport, type IViolationReport } from '../models/violation-report.model.js';
@@ -234,3 +235,47 @@ export const findMessagesByIds = (ids: Types.ObjectId[]) =>
     : Messages.find({ _id: { $in: ids } })
         .select('conversationId senderId content createdAt')
         .lean<MessageTarget[]>();
+
+// ---- Payout hold of a reported seller's purchase orders (UC29, JOB-08) ----
+
+/** Sent but not completed: the money is still in escrow and JOB-08 would pay the seller. */
+export const HOLDABLE_PURCHASE_STATUSES = ['SHIPPING', 'DELIVERED'] as const;
+
+export type PurchaseOrderRecord = IPurchaseOrder;
+
+/** Purchases from `sellerId` to `buyerId` that are sent but not completed, newest first. */
+export const findHoldablePurchases = (buyerId: Types.ObjectId, sellerId: Types.ObjectId) =>
+  PurchaseOrder.find({ buyerId, sellerId, status: { $in: HOLDABLE_PURCHASE_STATUSES } })
+    .sort({ createdAt: -1 })
+    .limit(20)
+    .lean<PurchaseOrderRecord[]>();
+
+export const findPurchaseBetween = (
+  orderId: string,
+  buyerId: Types.ObjectId,
+  sellerId: Types.ObjectId,
+  session?: ClientSession,
+) =>
+  PurchaseOrder.findOne({ _id: orderId, buyerId, sellerId })
+    .session(session ?? null)
+    .lean<PurchaseOrderRecord>();
+
+/** Sets the hold only on a sent, not completed order that is not held yet. Null otherwise. */
+export const holdPurchasePayout = (
+  orderId: Types.ObjectId,
+  hold: NonNullable<IPurchaseOrder['payoutHold']>,
+  session?: ClientSession,
+) =>
+  PurchaseOrder.findOneAndUpdate(
+    { _id: orderId, status: { $in: HOLDABLE_PURCHASE_STATUSES }, payoutHold: { $exists: false } },
+    { $set: { payoutHold: hold } },
+    { new: true, session: session ?? null },
+  ).lean<PurchaseOrderRecord>();
+
+/** Removes the hold of a held order. Null when it is not held. */
+export const releasePurchasePayout = (orderId: Types.ObjectId, session?: ClientSession) =>
+  PurchaseOrder.findOneAndUpdate(
+    { _id: orderId, payoutHold: { $exists: true } },
+    { $unset: { payoutHold: 1 } },
+    { new: true, session: session ?? null },
+  ).lean<PurchaseOrderRecord>();

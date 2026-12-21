@@ -251,6 +251,39 @@ const reportConversationSchema = z
   .openapi('ReportConversation');
 export type ReportConversation = z.infer<typeof reportConversationSchema>;
 
+/** A purchase from the reported user (seller) to the reporter (buyer) whose payout can be held. */
+export const reportPurchaseOrderSchema = z
+  .object({
+    id: z.string(),
+    code: z.string(),
+    status: z.enum(['SHIPPING', 'DELIVERED']),
+    totalPayable: z.number().int(),
+    autoCompleteAt: isoDateTimeSchema.nullable().openapi({
+      description: 'When JOB-08 pays the seller if nobody acts; it does not run while held.',
+    }),
+    payoutHold: z
+      .object({ heldAt: isoDateTimeSchema, note: z.string(), reportId: z.string() })
+      .nullable(),
+  })
+  .openapi('ReportPurchaseOrder');
+export type ReportPurchaseOrder = z.infer<typeof reportPurchaseOrderSchema>;
+
+/** Hold or release the payout of one of those purchase orders (UC29, JOB-08). */
+export const payoutHoldBodySchema = z
+  .object({
+    orderId: objectIdSchema,
+    hold: z.boolean().openapi({ description: 'true: hold the payout; false: release it.' }),
+    note: z.string().trim().min(5).max(300).openapi({
+      description: 'Shown to the buyer and the seller.',
+      example: 'Người mua báo hàng không đúng mô tả, Admin đang xem xét.',
+    }),
+  })
+  .strict()
+  .openapi('PurchasePayoutHoldRequest');
+export type PayoutHoldBody = z.infer<typeof payoutHoldBodySchema>;
+
+export const payoutHoldResultSchema = reportPurchaseOrderSchema.openapi('PurchasePayoutHoldResult');
+
 export const adminReportDetailSchema = adminReportListItemSchema
   .extend({
     reporter: personSchema.extend({ maskedPhone: z.string() }).nullable(),
@@ -285,6 +318,11 @@ export const adminReportDetailSchema = adminReportListItemSchema
     ),
     otherPendingReports: z.number().int().openapi({
       description: 'Other pending reports on the same target; they are closed with this one.',
+    }),
+    purchaseOrders: z.array(reportPurchaseOrderSchema).openapi({
+      description:
+        'Purchase orders from the reported user to the reporter that are sent but not completed ' +
+        '(Shipping, Delivered): the money is still in escrow, and the Admin can hold it (JOB-08).',
     }),
   })
   .openapi('ViolationReportDetail');

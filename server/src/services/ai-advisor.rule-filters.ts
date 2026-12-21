@@ -49,10 +49,24 @@ const EXPLICIT_PER_DAY = /(?:\b(?:1|mot)\s*ngay\b|\/\s*ngay\b|\bmoi ngay\b|\bper
 /** Đọc số ngày của kỳ hạn thuê từ câu đã bỏ dấu; trả null nếu là giá/ngày hoặc không nêu kỳ hạn. */
 export const detectRentalPeriodDays = (normalizedText: string): number | null => {
   if (EXPLICIT_PER_DAY.test(normalizedText)) return null;
-  // Loại bỏ cụm tuổi theo tháng/tuần ("bé 8 tháng", "18 tháng tuổi", "3 tuần tuổi") để tránh chia nhầm.
+  // Loại bỏ cụm tuổi theo tháng/tuần ("bé 8 tháng", "18 tháng tuổi", "3 tuần tuổi") và mốc thời điểm ("cuối năm", "năm sau").
   const cleaned = normalizedText
     .replace(/\b(?:be|con|chau)(?:\s+\w+){0,3}\s+\d{1,2}\s*(?:thang|tuan)(?:\s*tuoi)?\b/g, ' ')
-    .replace(/\b\d{1,2}\s*(?:thang|tuan)\s*tuoi\b/g, ' ');
+    .replace(/\b\d{1,2}\s*(?:thang|tuan)\s*tuoi\b/g, ' ')
+    .replace(/\b(?:cuoi|dau|giua|sang|tet)\s+nam\b/g, ' ')
+    .replace(/\bnam\s+(?:nay|sau|ngoai|toi|moi)\b/g, ' ');
+
+  if (/\bnua\s*nam\b/.test(cleaned)) return 180;
+
+  const yearMatch =
+    /(?:(?:\b(?:tren|cho|trong|thue|khoang|tam)\s*|\/\s*)(\d+|mot)?\s*nam\b|\b(\d+|mot)\s*nam\b)/.exec(
+      cleaned,
+    );
+  if (yearMatch) {
+    const raw = yearMatch[1] ?? yearMatch[2];
+    const count = !raw || raw === 'mot' ? 1 : Number(raw);
+    if (Number.isInteger(count) && count >= 1 && count <= 5) return count * 365;
+  }
 
   if (/\bnua\s*thang\b/.test(cleaned)) return 15;
 

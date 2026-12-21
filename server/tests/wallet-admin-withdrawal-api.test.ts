@@ -48,7 +48,7 @@ describe('Admin withdrawal API', () => {
     const id = await requestWithdrawal();
     expect((await request(app).get(BASE).set(authHeader(userId))).status).toBe(403);
     expect((await request(app).get(`${BASE}/counts`).set(authHeader(userId))).status).toBe(403);
-    expect((await request(app).patch(`${BASE}/${id}/process`).set(authHeader(userId)).send({ status: 'completed' })).status).toBe(403);
+    expect((await request(app).patch(`${BASE}/${id}/process`).set(authHeader(userId)).send({ status: 'completed', bankReference: 'FT26353001' })).status).toBe(403);
     expect((await request(app).get(BASE)).status).toBe(401);
   });
 
@@ -77,11 +77,28 @@ describe('Admin withdrawal API', () => {
     expect(counts.body.data).toEqual({ pending: 1, completed: 0, rejected: 1 });
   });
 
+  // DEF-ST-99, UC23: the Admin confirms the transfer only with its bank reference
+  it('refuses to complete without a bank reference and keeps the reference it gets', async () => {
+    const id = await requestWithdrawal();
+    for (const body of [{ status: 'completed' }, { status: 'approved', bankReference: '   ' }, { status: 'completed', bankReference: 'x'.repeat(51) }]) {
+      const bad = await processRequest(id, body as never);
+      expect(bad.status).toBe(400);
+      expect(bad.body.error.code).toBe('VALIDATION_ERROR');
+    }
+    expect(await balanceOf({ ownerType: 'escrow' })).toBe(300_000);
+
+    const ok = await processRequest(id, { status: 'completed', bankReference: ' FT26353009 ' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.data.bankReference).toBe('FT26353009');
+    const audit = await AuditLog.findOne({ action: 'withdrawal.complete' }).lean();
+    expect(JSON.stringify(audit)).toContain('FT26353009');
+  });
+
   it('completes a request: the money leaves escrow, the wallet stays debited, audit row written', async () => {
     const id = await requestWithdrawal();
     expect(await balanceOf({ ownerType: 'escrow' })).toBe(300_000);
 
-    const res = await processRequest(id, { status: 'completed' });
+    const res = await processRequest(id, { status: 'completed', bankReference: 'FT26353001' });
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/hoàn tất chuyển tiền/);
     expect(res.body.data).toMatchObject({ id, status: 'completed', processedBy: adminId, user: { id: userId } });
@@ -103,7 +120,7 @@ describe('Admin withdrawal API', () => {
 
   it('treats "approved" as completed, like the lead’s API', async () => {
     const id = await requestWithdrawal();
-    const res = await processRequest(id, { status: 'approved' });
+    const res = await processRequest(id, { status: 'approved', bankReference: 'FT26353002' });
     expect(res.status).toBe(200);
     expect(res.body.data.status).toBe('completed');
   });
@@ -136,11 +153,11 @@ describe('Admin withdrawal API', () => {
   it('processes a request only once', async () => {
     const id = await requestWithdrawal();
     const [a, b] = await Promise.all([
-      processRequest(id, { status: 'completed' }),
+      processRequest(id, { status: 'completed', bankReference: 'FT26353001' }),
       processRequest(id, { status: 'rejected', notes: 'Từ chối cùng lúc' }),
     ]);
     expect([a.status, b.status].sort()).toEqual([200, 409]);
-    const again = await processRequest(id, { status: 'completed' });
+    const again = await processRequest(id, { status: 'completed', bankReference: 'FT26353001' });
     expect(again.status).toBe(409);
     expect(again.body.error.code).toBe('WITHDRAWAL_ALREADY_PROCESSED');
     // Money moved exactly once: escrow is empty and the user has either 700k (paid) or 1M (refunded)
@@ -149,8 +166,8 @@ describe('Admin withdrawal API', () => {
   });
 
   it('refuses unknown or invalid ids', async () => {
-    expect((await processRequest('64b000000000000000000000', { status: 'completed' })).status).toBe(404);
-    expect((await processRequest('not-an-id', { status: 'completed' })).status).toBe(400);
+    expect((await processRequest('64b000000000000000000000', { status: 'completed', bankReference: 'FT26353001' })).status).toBe(404);
+    expect((await processRequest('not-an-id', { status: 'completed', bankReference: 'FT26353001' })).status).toBe(400);
     expect((await processRequest('64b000000000000000000000', { status: 'paid' })).status).toBe(400);
   });
 
@@ -158,7 +175,7 @@ describe('Admin withdrawal API', () => {
     const id = await requestWithdrawal();
     await User.updateOne({ _id: userId }, { $set: { status: 'LOCKED', lock: { reason: 'Vi phạm', lockedAt: new Date() } } });
 
-    const payout = await processRequest(id, { status: 'completed' });
+    const payout = await processRequest(id, { status: 'completed', bankReference: 'FT26353001' });
     expect(payout.status).toBe(403);
     expect(payout.body.error.code).toBe('WALLET_FROZEN');
     expect((await WithdrawalRequest.findById(id).lean())?.status).toBe('pending');

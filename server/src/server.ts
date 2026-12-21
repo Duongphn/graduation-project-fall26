@@ -8,6 +8,7 @@ import {
 } from './config/database.js';
 import { createContainer } from './container.js';
 import { cloudinaryConfigWarning } from './integrations/cloudinary/default-storages.js';
+import { emailConfigWarning } from './integrations/email/notification-mailer.js';
 import { registerEventHandlers } from './event-handlers.js';
 import { startAccountUnlockJob } from './jobs/account-unlock.job.js';
 import { startDonationExpiryJob } from './jobs/donation-expiry.job.js';
@@ -26,6 +27,9 @@ const startServer = async (): Promise<void> => {
   // DEF-ST-17: thiếu khóa Cloudinary thì báo ngay, không để tới lúc người dùng tải ảnh mới biết
   const cloudinaryWarning = cloudinaryConfigWarning();
   if (cloudinaryWarning) console.warn(cloudinaryWarning);
+  // DEF-ST-17: thiếu cấu hình email thì báo ngay, không lặng lẽ chỉ ghi log khi gửi
+  const emailWarning = emailConfigWarning();
+  if (emailWarning) console.warn(emailWarning);
   await connectDatabase(env.mongoDbUri);
   registerEventHandlers();
   const donationExpiryJob = startDonationExpiryJob();

@@ -206,13 +206,19 @@ export type WithdrawalIdParams = z.infer<typeof withdrawalIdParamsSchema>;
  * PATCH /wallets/admin/withdrawals/:id/process (same body as the lead's adminProcessWithdrawalSchema):
  * completed = money transferred to the user's bank; approved means the same; rejected = refund
  * to the wallet, with a reason of 5–500 characters (the shared ReasonModal rule).
+ * UC23, DEF-ST-99: completed/approved needs the bank reference of the transfer (1–50 characters).
  */
 export const adminProcessWithdrawalSchema = z
   .object({
     status: z.enum(['completed', 'rejected', 'approved']),
     notes: z.string().trim().max(500, 'Ghi chú tối đa 500 ký tự.').optional(),
+    bankReference: z.string().trim().max(50, 'Mã giao dịch tối đa 50 ký tự.').optional(),
   })
   .strict()
+  .refine((body) => body.status === 'rejected' || (body.bankReference?.length ?? 0) >= 1, {
+    message: 'Vui lòng nhập mã giao dịch ngân hàng sau khi chuyển khoản.',
+    path: ['bankReference'],
+  })
   .refine((body) => body.status !== 'rejected' || (body.notes?.length ?? 0) >= 5, {
     message: 'Vui lòng nhập lý do từ chối (tối thiểu 5 ký tự).',
     path: ['notes'],

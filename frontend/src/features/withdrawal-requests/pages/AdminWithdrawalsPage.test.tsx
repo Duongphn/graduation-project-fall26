@@ -69,9 +69,19 @@ describe('AdminWithdrawalsPage', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getAllByText('Xác nhận đã chuyển khoản?').length).toBeGreaterThan(0)
     expect(within(dialog).getByText('TOYFLOW WD1763519600000123')).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'Đã chuyển khoản' }))
+    // DEF-ST-99 (UC23): the button stays off until the box is ticked and the bank reference typed
+    const ok = within(dialog).getByRole('button', { name: 'Đã chuyển khoản' })
+    expect(ok).toBeDisabled()
+    await user.click(within(dialog).getByRole('checkbox'))
+    expect(ok).toBeDisabled()
+    await user.type(within(dialog).getByRole('textbox', { name: 'Mã giao dịch ngân hàng' }), ' FT26353001 ')
+    expect(ok).toBeEnabled()
+    await user.click(within(dialog).getByRole('checkbox'))
+    expect(ok).toBeDisabled()
+    await user.click(within(dialog).getByRole('checkbox'))
+    await user.click(ok)
 
-    await waitFor(() => expect(processRequest).toHaveBeenCalledWith('w1', { status: 'completed' }))
+    await waitFor(() => expect(processRequest).toHaveBeenCalledWith('w1', { status: 'completed', bankReference: 'FT26353001' }))
     expect(await screen.findByText('Đã ghi nhận chuyển khoản cho người dùng.')).toBeInTheDocument()
   }, MODAL_TEST_TIMEOUT)
 
@@ -108,7 +118,10 @@ describe('AdminWithdrawalsPage', () => {
     const user = renderAt()
 
     await user.click(await screen.findByRole('button', { name: /Đã chuyển khoản/ }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Đã chuyển khoản' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByRole('textbox', { name: 'Mã giao dịch ngân hàng' }), 'FT26353001')
+    await user.click(within(dialog).getByRole('checkbox'))
+    await user.click(within(dialog).getByRole('button', { name: 'Đã chuyển khoản' }))
     expect(await screen.findByText('Ví đang bị đóng băng vì tài khoản bị khóa.', {}, { timeout: 5000 })).toBeInTheDocument()
   }, MODAL_TEST_TIMEOUT)
 

@@ -77,11 +77,26 @@ describe('extractFiltersByRules', () => {
       listingType: 'rent',
       maxPrice: 20_000,
     });
-    // Không chia nhầm khi đã nêu rõ giá/ngày hoặc tháng là tuổi của bé
+    expect(extractFiltersByRules('Thuê đồ chơi 3,65 triệu trên 1 năm cho bé 5 tuổi')).toEqual({
+      ageYears: 5,
+      listingType: 'rent',
+      maxPrice: 10_000,
+    });
+    expect(extractFiltersByRules('Thuê nửa năm khoảng 1,8 triệu cho bé 4 tuổi')).toEqual({
+      ageYears: 4,
+      listingType: 'rent',
+      maxPrice: 10_000,
+    });
+    // Không chia nhầm khi đã nêu rõ giá/ngày, tháng là tuổi của bé, hoặc cụm "cuối năm"
     expect(extractFiltersByRules('Thuê đồ chơi bé 8 tháng giá 25k một ngày')).toEqual({
       ageYears: 0,
       listingType: 'rent',
       maxPrice: 25_000,
+    });
+    expect(extractFiltersByRules('Cuối năm thuê đồ chơi cho bé 4 tuổi dưới 30k')).toEqual({
+      ageYears: 4,
+      listingType: 'rent',
+      maxPrice: 30_000,
     });
   });
 

@@ -37,5 +37,5 @@ export type WithdrawalCounts = Record<'pending' | 'completed' | 'rejected', numb
 
 /** completed: Admin đã chuyển khoản (kèm mã tham chiếu nếu có); rejected: hoàn tiền vào ví, kèm lý do 5–500 ký tự */
 export type ProcessWithdrawalInput =
-  | { status: 'completed'; notes?: string }
+  | { status: 'completed'; bankReference: string; notes?: string }
   | { status: 'rejected'; notes: string }

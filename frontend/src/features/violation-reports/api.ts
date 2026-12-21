@@ -5,6 +5,8 @@ import type {
   ReportFilters,
   ReportListItem,
   ReportListParams,
+  PayoutHoldInput,
+  ReportPurchaseOrder,
   ReportStatusCounts,
   ResolveReportInput,
   ResolveReportResult,
@@ -26,4 +28,8 @@ export const violationReportsApi = {
 
   resolve: (id: string, input: ResolveReportInput) =>
     apiPost<ResolveReportResult>(`${ADMIN_BASE}/${id}/resolve`, input),
+
+  // Hold or release the payout of a sent purchase from the reported user to the reporter.
+  payoutHold: (id: string, input: PayoutHoldInput) =>
+    apiPost<ReportPurchaseOrder>(`${ADMIN_BASE}/${id}/payout-hold`, input),
 }

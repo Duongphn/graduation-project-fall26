@@ -58,6 +58,8 @@ const REPLIES = Object.freeze({
   freeToyRedirect:
     'Robo chỉ gợi ý đồ chơi cho thuê hoặc đang bán lại, không tìm đồ chơi miễn phí (0 đồng). Bạn có thể vào mục Quyên góp / Đồ tặng trên ToyFlow để xem hoặc gửi yêu cầu nhận đồ chơi tặng nhé!',
   aiBusy: 'Trợ lý AI đang bận, mình gửi bạn các món phù hợp với bộ lọc hiện tại.',
+  // MSG48 (R03 IV.1.3): AI lỗi khi chưa biết nhu cầu thì không đoán món, mời dùng Tìm kiếm.
+  aiUnavailable: 'Trợ lý AI hiện chưa sẵn sàng. Bạn vui lòng dùng chức năng Tìm kiếm nhé.',
   defaultIntro: 'Đây là các món mình thấy phù hợp với bé.',
   smallParts:
     'Lưu ý: bé dưới 3 tuổi, bố mẹ kiểm tra kỹ các chi tiết nhỏ có thể gây hóc trước khi cho bé chơi.',
@@ -200,6 +202,13 @@ export const parseLlmJson = (result: LlmJsonResult): Record<string, unknown> => 
   if (!isRecord(parsed)) throw new LlmOutputError('Gemini trả về JSON không phải object.');
   return parsed;
 };
+
+/** Đã biết ít nhất một nhu cầu (tuổi, loại, thuê hay mua, giá) để tìm món. */
+const isNeedKnown = (filters: AdvisorFilters): boolean =>
+  filters.ageYears !== null ||
+  filters.category !== 'any' ||
+  filters.listingType !== 'any' ||
+  filters.maxPrice !== null;
 
 const fallbackReason = (toy: AdvisorToyRecord) =>
   `Dành cho bé ${toy.ageRange.minAge}–${toy.ageRange.maxAge} tuổi, ${LISTING_LABELS[toy.listingType]}.`;
@@ -368,6 +377,10 @@ export class AiAssistanceService {
             { ...extractFiltersByRules(message, filters.maxPrice) },
             slugs,
           );
+          // DEF-UT-05: không đọc được tuổi, loại, hình thức hay giá thì trả MSG48, không gợi ý món mới nhất.
+          if (!isNeedKnown(filters)) {
+            return await this.finish(turn, 'fallback', REPLIES.aiUnavailable, filters);
+          }
         }
       }
 

@@ -96,6 +96,8 @@ export interface PurchaseOrderDto {
     platformFee: number;
     autoSettled?: boolean | undefined;
   } | undefined;
+  /** Admin đang giữ tiền vì người mua đã báo cáo người bán (UC28, UC29) */
+  payoutHold?: { heldAt: string; note: string } | undefined;
   timer?: {
     dueAt?: string | undefined;
   } | undefined;
@@ -702,7 +704,12 @@ export class PurchaseOrderService {
     limit = 100,
   ): Promise<{ cancelled: number; autoCompleted: number; failed: number }> {
     const due = await this.purchaseOrderModel
-      .find({ status: { $in: ['PAID', 'SHIPPING', 'DELIVERED'] }, 'timer.dueAt': { $lte: now } })
+      .find({
+        status: { $in: ['PAID', 'SHIPPING', 'DELIVERED'] },
+        'timer.dueAt': { $lte: now },
+        // Đơn Admin đang giữ tiền (báo cáo UC28) chờ Admin bỏ giữ, không tự hoàn tất
+        payoutHold: { $exists: false },
+      })
       .sort({ 'timer.dueAt': 1 })
       .limit(limit)
       .select({ _id: 1, status: 1 })
@@ -885,13 +892,18 @@ export class PurchaseOrderService {
     });
   }
 
-  /** SHIPPING / DELIVERED quá 7 ngày không xác nhận, không khiếu nại: tự hoàn tất và trả tiền người bán. */
+  /** SHIPPING / DELIVERED quá 7 ngày không xác nhận, không khiếu nại, không bị Admin giữ tiền: tự hoàn tất và trả tiền người bán. */
   private async autoComplete(orderId: Types.ObjectId, now: Date): Promise<boolean> {
     const completed = await withTransaction(async (session: ClientSession) => {
       const order = await this.purchaseOrderModel
-        .findOne({ _id: orderId, status: { $in: ['SHIPPING', 'DELIVERED'] }, 'timer.dueAt': { $lte: now } })
+        .findOne({
+          _id: orderId,
+          status: { $in: ['SHIPPING', 'DELIVERED'] },
+          'timer.dueAt': { $lte: now },
+          payoutHold: { $exists: false },
+        })
         .session(session);
-      if (!order) return null; // Người mua vừa xác nhận, hoặc đơn đang khiếu nại
+      if (!order) return null; // Người mua vừa xác nhận, đơn đang khiếu nại, hoặc Admin vừa giữ tiền
       await this.settleToSeller(order, session, now, true);
       return order;
     });
@@ -1046,6 +1058,10 @@ export class PurchaseOrderService {
         ? { by: doc.cancellation.by, reason: doc.cancellation.reason }
         : undefined,
       settlement,
+      payoutHold:
+        doc.payoutHold && doc.status !== 'COMPLETED' && doc.status !== 'CANCELLED'
+          ? { heldAt: doc.payoutHold.heldAt.toISOString(), note: doc.payoutHold.note }
+          : undefined,
       timer: doc.timer?.dueAt ? { dueAt: doc.timer.dueAt.toISOString() } : undefined,
       createdAt: doc.createdAt?.toISOString?.() ?? new Date().toISOString(),
     };
