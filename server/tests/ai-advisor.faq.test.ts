@@ -63,6 +63,9 @@ const FAQ_QUESTIONS: Array<[string, FaqTopic]> = [
   ['Chủ không phản hồi thì sao', 'cancel'],
   ['Mua lại hoạt động thế nào?', 'buy'],
   ['Tin mua lại là gì?', 'buy'],
+  ['Mình muốn rút tiền trong ví về ngân hàng', 'withdrawal'],
+  ['Cách rút tiền từ ví ToyFlow thế nào?', 'withdrawal'],
+  ['Thuê đồ chơi tối thiểu mấy ngày, tối đa bao lâu?', 'rental_period'],
 ];
 
 // Câu tìm đồ chơi: phải để Gemini tư vấn, không được khớp nhầm FAQ.
@@ -98,9 +101,9 @@ describe('advisor FAQ', () => {
     expect(findFaq(question)).toBeNull();
   });
 
-  it('has 20 topics and tests every one of them', () => {
+  it('has 21 topics and tests every one of them', () => {
     const topics = ADVISOR_FAQ.map((entry) => entry.topic);
-    expect(new Set(topics).size).toBe(20);
+    expect(new Set(topics).size).toBe(21);
     expect(new Set(FAQ_QUESTIONS.map(([, topic]) => topic))).toEqual(new Set(topics));
   });
 

@@ -11,6 +11,7 @@ export type FaqTopic =
   | 'damage'
   | 'deposit'
   | 'fees'
+  | 'withdrawal'
   | 'payment'
   | 'cancel'
   | 'donate'
@@ -126,6 +127,19 @@ export const ADVISOR_FAQ: readonly FaqEntry[] = [
     answer:
       'Sau khi bạn gửi yêu cầu thuê, chủ đồ chơi có thời hạn để đồng ý hoặc từ chối; quá hạn không phản hồi thì yêu cầu tự hết hạn và bạn chưa bị trừ tiền. Sau khi chủ đồng ý, nếu bạn không thanh toán trong thời hạn thì đơn cũng tự hết hạn. Bạn cũng có thể tự huỷ: vào Đơn thuê của tôi, mở đơn và bấm "Huỷ đơn thuê" (nêu lý do). Đơn chưa thanh toán huỷ không mất phí; đơn đã thanh toán thì phí huỷ được tính trên tiền thuê theo mức ToyFlow quy định, phần còn lại (gồm tiền cọc) được hoàn về ví, và nếu quá hạn gửi hàng (tính từ lúc bạn thanh toán) mà chủ đồ chưa gửi thì bạn được huỷ miễn phí và hoàn đủ. Khi chủ đồ chơi đã gửi đồ thì không huỷ được nữa, nếu có vấn đề bạn mở khiếu nại.',
   },
+  // Đứng trước 'payment': "Rút tiền trong ví về ngân hàng" là câu hỏi rút tiền, không phải nạp tiền.
+  {
+    topic: 'withdrawal',
+    keywords: [
+      'rut tien',
+      'rut ve ngan hang',
+      'rut vi',
+      'chuyen tien ve ngan hang',
+      'rut so du',
+    ],
+    answer:
+      'Để rút tiền từ ví ToyFlow về tài khoản ngân hàng, bạn vào Ví ToyFlow → Rút tiền, nhập số tiền muốn rút (trong hạn mức quy định) và thông tin tài khoản ngân hàng chính chủ. Số tiền sẽ được giữ chờ Admin duyệt và chuyển khoản; nếu yêu cầu bị từ chối, tiền được hoàn lại vào ví kèm lý do.',
+  },
   {
     topic: 'payment',
     keywords: [
@@ -197,6 +211,11 @@ export const ADVISOR_FAQ: readonly FaqEntry[] = [
     keywords: [
       'thue toi da',
       'thue toi thieu',
+      'thue do choi toi da',
+      'thue do choi toi thieu',
+      'toi thieu may ngay',
+      'toi da may ngay',
+      'toi da bao lau',
       'thue bao lau',
       'thue duoc bao lau',
       'bao nhieu ngay',

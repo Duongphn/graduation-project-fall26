@@ -21,8 +21,11 @@ import {
   type AdvisorToyRecord,
 } from '../types/ai-advisor.types.js';
 import { serviceUnavailable, tooManyRequests } from '../utils/http-errors.js';
-import { matchFaq } from './ai-advisor.faq.js';
-import { extractFiltersByRules } from './ai-advisor.rule-filters.js';
+import { matchFaq, normalizeVietnamese } from './ai-advisor.faq.js';
+import {
+  extractFiltersByRules,
+  normalizeRentBudgetToDaily,
+} from './ai-advisor.rule-filters.js';
 import {
   ADVISE_JSON_SCHEMA,
   ADVISE_SYSTEM_PROMPT,
@@ -52,6 +55,8 @@ const REPLIES = Object.freeze({
     'Hiện chưa có đồ chơi nào phù hợp trên ToyFlow. Bạn thử đổi độ tuổi, loại đồ chơi, hình thức hoặc mức giá nhé.',
   toyUnavailable:
     'Đồ chơi bạn hỏi hiện không còn khả dụng trên ToyFlow (chưa được duyệt, đã ẩn, đã bán hoặc tạm ngừng). Bạn có thể cho mình biết độ tuổi, loại đồ chơi và mức giá để mình gợi ý các món khác đang có sẵn nhé!',
+  freeToyRedirect:
+    'Robo chỉ gợi ý đồ chơi cho thuê hoặc đang bán lại, không tìm đồ chơi miễn phí (0 đồng). Bạn có thể vào mục Quyên góp / Đồ tặng trên ToyFlow để xem hoặc gửi yêu cầu nhận đồ chơi tặng nhé!',
   aiBusy: 'Trợ lý AI đang bận, mình gửi bạn các món phù hợp với bộ lọc hiện tại.',
   // MSG48 (R03 IV.1.3): AI lỗi khi chưa biết nhu cầu thì không đoán món, mời dùng Tìm kiếm.
   aiUnavailable: 'Trợ lý AI hiện chưa sẵn sàng. Bạn vui lòng dùng chức năng Tìm kiếm nhé.',
@@ -127,6 +132,17 @@ export const sanitizeFilters = (
   area: asArea(raw?.area),
 });
 
+/** Nhận diện câu hỏi tìm đồ chơi miễn phí / 0 đồng (loại trừ "miễn phí ship/giao hàng/huỷ"). */
+const isFreeToyInquiry = (message: string): boolean => {
+  const normalized = normalizeVietnamese(message);
+  if (!normalized) return false;
+  const withoutFreeShipping = normalized.replace(
+    /\b(?:mien phi|free)\s*(?:ship|giao|van chuyen|huy|dich vu)\b/g,
+    ' ',
+  );
+  return /\b(?:mien phi|0\s*(?:d|dong|vnd)|khong mat tien|do tang|free)\b/.test(withoutFreeShipping);
+};
+
 /** US-02: giữ bộ lọc lượt trước, chỉ đổi các trường AI trích được từ câu vừa hỏi. */
 export const mergeExtractedFilters = (
   current: AdvisorFilters,
@@ -137,8 +153,17 @@ export const mergeExtractedFilters = (
   const age = asAge(extracted.ageYears);
   if (age !== null) next.ageYears = age;
   if (extracted.category !== undefined) next.category = asCategory(extracted.category, slugs);
+  const prevListingType = current.listingType;
   if (extracted.listingType !== undefined) next.listingType = asListingType(extracted.listingType);
-  if (extracted.maxPrice !== undefined) next.maxPrice = asPrice(extracted.maxPrice);
+  const switchedRentSell =
+    (prevListingType === 'rent' && next.listingType === 'sell') ||
+    (prevListingType === 'sell' && next.listingType === 'rent');
+  if (extracted.maxPrice !== undefined) {
+    next.maxPrice = asPrice(extracted.maxPrice);
+  } else if (switchedRentSell) {
+    // Giá thuê/ngày không tương thích với giá bán (và ngược lại) -> tự xoá trần giá cũ.
+    next.maxPrice = null;
+  }
   if (extracted.area !== undefined) next.area = asArea(extracted.area);
   return next;
 };
@@ -248,6 +273,8 @@ interface TurnContext {
 export class AiAssistanceService {
   private readonly clock: { now(): Date };
   private readonly logger: Pick<Console, 'warn' | 'error'>;
+  /** Chống race condition hạn mức ngày khi cùng 1 tài khoản gửi nhiều request song song (TC-EVAL-323). */
+  private readonly inFlightByUser = new Map<string, number>();
 
   public constructor(private readonly deps: AiAdvisorDependencies) {
     this.clock = deps.clock ?? { now: () => new Date() };
@@ -286,94 +313,116 @@ export class AiAssistanceService {
       if (answer) return this.finish(turn, 'faq', answer, filters);
     }
 
-    // 2. Giới hạn lượt hỏi mỗi ngày (BR-08).
-    const used = await this.deps.usageLog.countSince(
-      input.userId,
-      startOfVietnamDay(this.clock.now()),
-    );
-    if (used >= this.deps.settings.dailyLimit) {
-      throw tooManyRequests(
-        'AI_DAILY_LIMIT',
-        `Bạn đã dùng hết ${this.deps.settings.dailyLimit} lượt hỏi trợ lý AI hôm nay. Hẹn bạn ngày mai nhé!`,
+    // 2. Giới hạn lượt hỏi mỗi ngày (BR-08) — giữ slot nguyên tử trước await để chống race condition.
+    const reserved = (this.inFlightByUser.get(input.userId) ?? 0) + 1;
+    this.inFlightByUser.set(input.userId, reserved);
+    try {
+      const used = await this.deps.usageLog.countSince(
+        input.userId,
+        startOfVietnamDay(this.clock.now()),
       );
-    }
-
-    // 2b. DEF-ST-134 (STC_AI_06): nếu hỏi đích danh tên đồ chơi không còn khả dụng, báo rõ thay vì chào chung chung.
-    if (!input.filtersFromButtons && message) {
-      const unavailable = await this.deps.catalog.hasUnavailableNamedToy?.(message);
-      if (unavailable) return this.finish(turn, 'no_result', REPLIES.toyUnavailable, filters);
-    }
-
-    // 3. Lần gọi 1: trích bộ lọc. Bỏ qua khi chọn bằng nút bấm (US-04, mục 8.7).
-    let aiFailed = false;
-    if (!input.filtersFromButtons) {
-      try {
-        const extracted = await this.callJsonWithRetry(
-          turn,
-          {
-            systemInstruction: buildExtractSystemPrompt([...slugs]),
-            prompt: buildExtractPrompt({ message, filters, history: recentHistory(input.history) }),
-            responseJsonSchema: EXTRACT_JSON_SCHEMA,
-            maxOutputTokens: ADVISOR_LIMITS.extractMaxOutputTokens,
-          },
-          'trích bộ lọc',
+      if (used + reserved > this.deps.settings.dailyLimit) {
+        throw tooManyRequests(
+          'AI_DAILY_LIMIT',
+          `Bạn đã dùng hết ${this.deps.settings.dailyLimit} lượt hỏi trợ lý AI hôm nay. Hẹn bạn ngày mai nhé!`,
         );
-        if (extracted.isToyRelated === false) {
-          return this.finish(turn, 'off_topic', REPLIES.offTopic, filters);
-        }
-        if (extracted.isToyRelated !== true) throw new Error('Thiếu isToyRelated.');
-        filters = mergeExtractedFilters(filters, extracted, slugs);
-      } catch (error) {
-        aiFailed = true;
-        this.warn('trích bộ lọc', error);
-        // US-05: Gemini lỗi thì vẫn giữ tuổi, hình thức, ngân sách đọc được từ câu hỏi bằng luật,
-        // để fallback không gợi ý món sai tuổi hoặc vượt ngân sách.
-        filters = mergeExtractedFilters(
-          filters,
-          { ...extractFiltersByRules(message, filters.maxPrice) },
-          slugs,
-        );
-        // DEF-UT-05: không đọc được tuổi, loại, hình thức hay giá thì trả MSG48, không gợi ý món mới nhất.
-        if (!isNeedKnown(filters)) {
-          return this.finish(turn, 'fallback', REPLIES.aiUnavailable, filters);
+      }
+
+      // 2a. Câu chỉ chứa emoji / dấu câu không có chữ hay số (TC-EVAL-202) -> off_topic ngay, không tốn token.
+      if (!input.filtersFromButtons && message && !/[\p{L}\p{N}]/u.test(message)) {
+        return await this.finish(turn, 'off_topic', REPLIES.offTopic, filters);
+      }
+
+      // 2b. Câu hỏi đồ miễn phí / 0 đồng (TC-EVAL-165): không bỏ trần giá, hướng dẫn sang Quyên góp.
+      if (!input.filtersFromButtons && message && isFreeToyInquiry(message)) {
+        return await this.finish(turn, 'no_result', REPLIES.freeToyRedirect, filters);
+      }
+
+      // 2c. DEF-ST-134 (STC_AI_06): nếu hỏi đích danh tên đồ chơi không còn khả dụng, báo rõ thay vì chào chung chung.
+      if (!input.filtersFromButtons && message) {
+        const unavailable = await this.deps.catalog.hasUnavailableNamedToy?.(message);
+        if (unavailable) return await this.finish(turn, 'no_result', REPLIES.toyUnavailable, filters);
+      }
+
+      // 3. Lần gọi 1: trích bộ lọc. Bỏ qua khi chọn bằng nút bấm (US-04, mục 8.7).
+      let aiFailed = false;
+      if (!input.filtersFromButtons) {
+        try {
+          const extracted = await this.callJsonWithRetry(
+            turn,
+            {
+              systemInstruction: buildExtractSystemPrompt([...slugs]),
+              prompt: buildExtractPrompt({ message, filters, history: recentHistory(input.history) }),
+              responseJsonSchema: EXTRACT_JSON_SCHEMA,
+              maxOutputTokens: ADVISOR_LIMITS.extractMaxOutputTokens,
+            },
+            'trích bộ lọc',
+          );
+          if (extracted.isToyRelated === false) {
+            return await this.finish(turn, 'off_topic', REPLIES.offTopic, filters);
+          }
+          if (extracted.isToyRelated !== true) throw new Error('Thiếu isToyRelated.');
+          filters = mergeExtractedFilters(filters, extracted, slugs);
+          filters = {
+            ...filters,
+            maxPrice: normalizeRentBudgetToDaily(message, filters.listingType, filters.maxPrice),
+          };
+        } catch (error) {
+          aiFailed = true;
+          this.warn('trích bộ lọc', error);
+          // US-05: Gemini lỗi thì vẫn giữ tuổi, hình thức, ngân sách đọc được từ câu hỏi bằng luật,
+          // để fallback không gợi ý món sai tuổi hoặc vượt ngân sách.
+          filters = mergeExtractedFilters(
+            filters,
+            { ...extractFiltersByRules(message, filters.maxPrice) },
+            slugs,
+          );
+          // DEF-UT-05: không đọc được tuổi, loại, hình thức hay giá thì trả MSG48, không gợi ý món mới nhất.
+          if (!isNeedKnown(filters)) {
+            return await this.finish(turn, 'fallback', REPLIES.aiUnavailable, filters);
+          }
         }
       }
-    }
 
-    // 4. Tìm trong MongoDB trước (mục 8.1), nới bộ lọc nếu cần (BR-07).
-    const { toys, relaxation } = await this.searchWithRelaxation(filters, input.userId, categories);
-    if (toys.length === 0) {
-      // Không có món nào: trả lời mẫu, KHÔNG gọi Gemini lần hai.
-      return aiFailed
-        ? this.finish(turn, 'fallback', `${REPLIES.aiBusy}\n${REPLIES.noResult}`, filters)
-        : this.finish(turn, 'no_result', REPLIES.noResult, filters);
-    }
-    if (aiFailed) return this.fallback(turn, filters, toys, relaxation);
+      // 4. Tìm trong MongoDB trước (mục 8.1), nới bộ lọc nếu cần (BR-07).
+      const { toys, relaxation } = await this.searchWithRelaxation(filters, input.userId, categories);
+      if (toys.length === 0) {
+        // Không có món nào: trả lời mẫu, KHÔNG gọi Gemini lần hai.
+        return aiFailed
+          ? await this.finish(turn, 'fallback', `${REPLIES.aiBusy}\n${REPLIES.noResult}`, filters)
+          : await this.finish(turn, 'no_result', REPLIES.noResult, filters);
+      }
+      if (aiFailed) return await this.fallback(turn, filters, toys, relaxation);
 
-    // 5. Lần gọi 2: tư vấn trên tối đa 5 món đã tìm được.
-    try {
-      const advice = await this.callJson(turn, {
-        systemInstruction: ADVISE_SYSTEM_PROMPT,
-        prompt: buildAdvisePrompt({ message, filters, toys, relaxation }),
-        responseJsonSchema: ADVISE_JSON_SCHEMA,
-        maxOutputTokens: ADVISOR_LIMITS.adviseMaxOutputTokens,
-      });
-      const picked = pickListedToys(advice.picks, toys, filters.maxPrice);
-      if (picked.length === 0) throw new Error('AI không chọn món nào trong danh sách.');
-      const intro =
-        typeof advice.intro === 'string' && advice.intro.trim()
-          ? truncate(advice.intro, INTRO_CHARS)
-          : REPLIES.defaultIntro;
-      return this.finish(
-        turn,
-        'ai',
-        this.composeReply(intro, filters, relaxation, picked),
-        filters,
-        picked,
-      );
-    } catch (error) {
-      this.warn('tư vấn', error);
-      return this.fallback(turn, filters, toys, relaxation);
+      // 5. Lần gọi 2: tư vấn trên tối đa 5 món đã tìm được.
+      try {
+        const advice = await this.callJson(turn, {
+          systemInstruction: ADVISE_SYSTEM_PROMPT,
+          prompt: buildAdvisePrompt({ message, filters, toys, relaxation }),
+          responseJsonSchema: ADVISE_JSON_SCHEMA,
+          maxOutputTokens: ADVISOR_LIMITS.adviseMaxOutputTokens,
+        });
+        const picked = pickListedToys(advice.picks, toys, filters.maxPrice);
+        if (picked.length === 0) throw new Error('AI không chọn món nào trong danh sách.');
+        const intro =
+          typeof advice.intro === 'string' && advice.intro.trim()
+            ? truncate(advice.intro, INTRO_CHARS)
+            : REPLIES.defaultIntro;
+        return await this.finish(
+          turn,
+          'ai',
+          this.composeReply(intro, filters, relaxation, picked),
+          filters,
+          picked,
+        );
+      } catch (error) {
+        this.warn('tư vấn', error);
+        return await this.fallback(turn, filters, toys, relaxation);
+      }
+    } finally {
+      const remaining = (this.inFlightByUser.get(input.userId) ?? 1) - 1;
+      if (remaining <= 0) this.inFlightByUser.delete(input.userId);
+      else this.inFlightByUser.set(input.userId, remaining);
     }
   }
 
