@@ -1,5 +1,6 @@
 import axios, { isAxiosError, type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { env } from '../config/env'
+import { ApiError } from './api-error'
 import { clearAuthTokens, getAccessToken, getRefreshToken, replaceAuthTokens } from './token-storage'
 
 /** Envelope phản hồi thành công của backend — xem server/docs/api-conventions.md */
@@ -117,12 +118,15 @@ httpClient.interceptors.response.use(undefined, async (error: AxiosError) => {
 })
 
 export function getApiErrorCode(error: unknown): string | undefined {
+  // Lỗi từ apiGet/apiPost… (services/http.ts) đã được đổi thành ApiError
+  if (error instanceof ApiError) return error.code
   return isAxiosError<ApiErrorResponse>(error) ? error.response?.data?.error?.code : undefined
 }
 
 export const TIMEOUT_MESSAGE = 'Máy chủ phản hồi quá lâu (có thể đang khởi động). Vui lòng thử lại sau ít giây.'
 
 export function getApiErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message
   if (isAxiosError<ApiErrorResponse>(error)) {
     const message = error.response?.data?.error?.message
     if (message) return message

@@ -57,7 +57,7 @@ export function AccountListPage() {
       key: 'user',
       render: (_, item) => (
         <div className="flex items-center gap-3">
-          <Avatar src={item.avatar ?? undefined} icon={<UserOutlined />} />
+          <Avatar src={item.avatar ?? undefined} alt="" icon={<UserOutlined />} />
           <div className="flex flex-col">
             <Link to={adminPaths.user(item.id)} className="font-medium">
               {item.fullName}

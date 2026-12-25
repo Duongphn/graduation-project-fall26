@@ -47,9 +47,11 @@
  * nên chỉ cần đổi biến trong .account-layout. Màu nhấn (primary, secondary, error) sáng lên và chữ
  * "trắng" trên nền nhấn thành chữ tối (giống colorTextLightSolid của antd dark).
  */
+/* .tf-theme: trang hoặc hộp thoại (render ngoài khung tài khoản) có dùng thẻ, chữ tf-* */
 /* .catalog-page: trang Tìm đồ chơi / chi tiết đồ chơi dùng khung trang chủ nhưng vẫn dùng thẻ tf-* của khu tài khoản */
 .dark .account-layout,
-.dark .catalog-page {
+.dark .catalog-page,
+.dark .tf-theme {
   color-scheme: dark;
   --color-white: #1c1d27;
   --color-tf-page: #15161e;

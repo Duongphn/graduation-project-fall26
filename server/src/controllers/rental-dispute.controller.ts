@@ -24,6 +24,12 @@ export class RentalDisputeController {
     sendSuccess(response, await this.service.detail(id));
   };
 
+  /** Chat của đơn, chỉ đọc; mỗi lần xem được ghi nhật ký. */
+  public conversation = async (request: Request, response: Response): Promise<void> => {
+    const { id } = getValidatedParams<IdParams>(response);
+    sendSuccess(response, await this.service.conversation(getAdminContext(request), id));
+  };
+
   public resolve = async (request: Request, response: Response): Promise<void> => {
     const { id } = getValidatedParams<IdParams>(response);
     const result = await this.service.resolve(

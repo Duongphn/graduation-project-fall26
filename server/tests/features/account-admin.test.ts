@@ -11,6 +11,7 @@ import { errorHandler } from '../../src/middlewares/error-handler.js';
 import { AuditLog } from '../../src/models/audit-log.model.js';
 import { Notification } from '../../src/models/notification.model.js';
 import { RefreshToken } from '../../src/models/refresh-token.model.js';
+import { Review } from '../../src/models/review.model.js';
 import { RentalOrder } from '../../src/models/rental-order.model.js';
 import { Toy } from '../../src/models/toy.model.js';
 import { User } from '../../src/models/user.model.js';
@@ -275,6 +276,31 @@ describe('UC29 account list and detail', () => {
     const after = (await get(`/${renter._id}`)).body.data;
     expect(new Date(after.lastLoginAt).getTime()).toBeGreaterThanOrEqual(signInAt - 1000);
     expect(new Date(after.lastLoginAt).getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('shows the average of every rating received, 1 decimal, null without one (DEF-ST-78)', async () => {
+    const user = await createUser('Người Thuê');
+    const other = await createUser('Chủ Đồ');
+    const rate = (direction: string, userRating: number, revieweeId = user._id, reviewerId = other._id) =>
+      Review.create({
+        orderType: direction === 'BUYER_TO_SELLER' ? 'purchase_order' : 'rental_order',
+        orderId: newId(),
+        direction,
+        reviewerId,
+        revieweeId,
+        toyId: newId(),
+        userRating,
+      });
+
+    expect((await get(`/${user._id}`)).body.data.averageRating).toBeNull();
+    await rate('OWNER_TO_RENTER', 5);
+    // A rating the user gave does not count.
+    await rate('RENTER_TO_OWNER', 1, other._id, user._id);
+    expect((await get(`/${user._id}`)).body.data.averageRating).toBe(5);
+    await rate('RENTER_TO_OWNER', 4);
+    await rate('BUYER_TO_SELLER', 4);
+    expect((await get(`/${user._id}`)).body.data.averageRating).toBe(4.3);
+    expect((await get(`/${other._id}`)).body.data.averageRating).toBe(1);
   });
 
   it('is Admin only', async () => {

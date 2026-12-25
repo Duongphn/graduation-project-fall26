@@ -9,7 +9,7 @@ import { register as registerAccount, type OtpChallenge } from '../auth-api'
 import { registerSchema, type RegisterFormInput, type RegisterFormValues } from '../auth-schemas'
 import { FormItem } from '../../../components/ui/form-item'
 import { PATHS } from '../../../routes/paths'
-import { getApiErrorMessage } from '../../../services/http-client'
+import { getApiErrorCode, getApiErrorMessage } from '../../../services/http-client'
 
 const EMPTY_VALUES: RegisterFormInput = {
   fullName: '',
@@ -19,6 +19,11 @@ const EMPTY_VALUES: RegisterFormInput = {
   confirmPassword: '',
   acceptTerms: false,
 }
+
+/** Email hoặc số điện thoại đã có tài khoản: báo ngay dưới ô đó (R03 UC01 2.1, MSG06, MSG07) */
+const TAKEN_FIELDS: Record<string, 'email' | 'phone'> = { EMAIL_EXISTS: 'email', PHONE_EXISTS: 'phone' }
+
+const takenFieldOf = (error: unknown) => TAKEN_FIELDS[getApiErrorCode(error) ?? '']
 
 const HALF_COLUMN = { xs: 24, sm: 12 } as const
 
@@ -32,6 +37,7 @@ export function RegisterForm({ initialValues = EMPTY_VALUES, onOtpSent }: Regist
     control,
     handleSubmit,
     getValues,
+    setError,
     formState: { errors },
   } = useForm<RegisterFormInput, unknown, RegisterFormValues>({
     resolver: zodResolver(registerSchema),
@@ -44,6 +50,10 @@ export function RegisterForm({ initialValues = EMPTY_VALUES, onOtpSent }: Regist
   const registerMutation = useMutation({
     mutationFn: registerAccount,
     onSuccess: (challenge) => onOtpSent(challenge, getValues()),
+    onError: (error) => {
+      const field = takenFieldOf(error)
+      if (field) setError(field, { type: 'server', message: getApiErrorMessage(error) })
+    },
   })
 
   const isSubmitting = registerMutation.isPending
@@ -125,7 +135,7 @@ export function RegisterForm({ initialValues = EMPTY_VALUES, onOtpSent }: Regist
         )}
       />
 
-      {registerMutation.isError && (
+      {registerMutation.isError && !takenFieldOf(registerMutation.error) && (
         <Alert type="error" showIcon title={getApiErrorMessage(registerMutation.error)} className="auth-form__alert" />
       )}
 

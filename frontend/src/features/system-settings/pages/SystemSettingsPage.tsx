@@ -157,6 +157,7 @@ export function SystemSettingsPage() {
                 dataSource={items}
                 pagination={false}
                 size="middle"
+                scroll={{ x: 760 }}
                 aria-label={label}
               />
             </Card>

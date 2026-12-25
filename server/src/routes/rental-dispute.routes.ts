@@ -21,6 +21,11 @@ export function createAdminDisputeRouter(service: RentalDisputeService): Router 
     validateRequest({ params: idParamsSchema, query: emptyObjectSchema }),
     controller.detail,
   );
+  router.get(
+    '/:id/conversation',
+    validateRequest({ params: idParamsSchema, query: emptyObjectSchema }),
+    controller.conversation,
+  );
   router.post(
     '/:id/resolve',
     validateRequest({ params: idParamsSchema, body: resolveDisputeBodySchema }),

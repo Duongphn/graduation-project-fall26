@@ -1,6 +1,7 @@
 import type { Types } from 'mongoose';
 
 import * as repository from '../repositories/account-admin.repository.js';
+import { findRatingsReceived } from '../repositories/user-rating.repository.js';
 import type { AdminContext } from '../utils/admin-context.js';
 import { toIsoString } from '../utils/dates.js';
 import { notFound } from '../utils/http-errors.js';
@@ -121,7 +122,7 @@ export const getAccountDetail = async (id: string): Promise<AccountDetail> => {
   const now = new Date();
   const user = await repository.findAccountById(id);
   if (!user) throw accountNotFound();
-  const [counts, activeListingCount, completedBookingCount, reports, rentals, lockerNames, trustBlock] =
+  const [counts, activeListingCount, completedBookingCount, reports, rentals, lockerNames, trustBlock, ratings] =
     await Promise.all([
       repository.countViolationsOf(user._id),
       repository.countActiveToysOf(user._id),
@@ -130,6 +131,7 @@ export const getAccountDetail = async (id: string): Promise<AccountDetail> => {
       repository.findRentalBreachesOf(user._id),
       repository.findUserNames(user.lock?.lockedBy ? [user.lock.lockedBy as Types.ObjectId] : []),
       getTrustBlockView(user.trust, repository.findUserNames),
+      findRatingsReceived([user._id]),
     ]);
   const violations: AccountViolation[] = [
     ...reports.map((report) => ({
@@ -153,8 +155,8 @@ export const getAccountDetail = async (id: string): Promise<AccountDetail> => {
     phone: user.phone,
     email: user.email,
     lastLoginAt: toIsoString(user.lastLoginAt),
-    // Ratings (UC24) are not built yet: no average to show.
-    averageRating: null,
+    // Every rating received, as Renter, Owner or Seller (UC24).
+    averageRating: ratings.get(String(user._id))?.average ?? null,
     completedBookingCount,
     lock: locked
       ? {

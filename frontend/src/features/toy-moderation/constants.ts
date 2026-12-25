@@ -1,11 +1,7 @@
-import type { ToyStatus } from '../../constants/domain'
+import type { ToyModerationStatus } from '../../constants/domain'
 
-// Tabs of the queue, in the order the Admin works through them.
-export const queueStatusTabs: readonly ToyStatus[] = [
-  'pending',
-  'active',
-  'hidden',
-]
+// Tabs of the queue: Pending, Approved and Rejected (R03 III.7.1.1 (3)).
+export const queueStatusTabs: readonly ToyModerationStatus[] = ['pending', 'active', 'rejected']
 
 // The Admin safety checklist of UC27 (R03 II.7.2, GB-48): every item must be ticked before a
 // post can be approved. Keys match the server's ApproveToyRequest.safetyChecklist.

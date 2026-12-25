@@ -88,7 +88,7 @@ openApiRegistry.registerPath({
   method: 'get',
   path: '/api/v1/settings/public',
   tags,
-  summary: 'Settings shown to every user (withdrawal limits), no sign-in',
+  summary: 'Settings shown to every user (withdrawal limits, rental policy, sale commission), no sign-in',
   responses: {
     200: {
       description: 'Public settings',

@@ -275,8 +275,15 @@ describe('Admin system settings (UC30)', () => {
         lateFeeMultiplier: 1,
         cancelFeeRate: 0.2,
       },
+      purchase: { commissionRate: 0.05 },
       reviewWindowDays: 14,
     });
+  });
+
+  it('serves the sale commission the Admin set (DEF-ST-08)', async () => {
+    await SystemSetting.collection.insertOne({ key: 'purchase.commissionRate', value: '0.075' });
+    const response = await request(app).get('/api/v1/settings/public');
+    expect(response.body.data.purchase).toEqual({ commissionRate: 0.075 });
   });
 
   it('keeps the Admin-only trust thresholds out of the public settings', async () => {

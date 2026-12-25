@@ -9,6 +9,8 @@ export const disputeKeys = {
   all: ['disputes'] as const,
   list: (params: DisputeListParams) => [...disputeKeys.all, 'list', params] as const,
   detail: (id: string) => [...disputeKeys.all, 'detail', id] as const,
+  // Not under `all`: a ruling must not read the chat again (each reading is audit-logged).
+  conversation: (id: string) => ['dispute-conversation', id] as const,
 }
 
 export const useDisputes = (params: DisputeListParams) =>
@@ -23,6 +25,18 @@ export const useDispute = (id: string) =>
     queryKey: disputeKeys.detail(id),
     queryFn: () => disputesApi.detail(id),
     enabled: Boolean(id),
+  })
+
+// The server logs every reading, so the chat is read once per visit and only when asked for.
+export const useDisputeConversation = (id: string, enabled: boolean) =>
+  useQuery({
+    queryKey: disputeKeys.conversation(id),
+    queryFn: () => disputesApi.conversation(id),
+    enabled,
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   })
 
 // After a 409 (another Admin decided first, or the reply window is still open) the case is

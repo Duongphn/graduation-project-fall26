@@ -6,6 +6,7 @@ import { accentInsensitivePattern } from '../utils/text.js';
 import { Toy } from '../models/toy.model.js';
 import type {
   ModerationListingType,
+  ModerationQueueStatus,
   ModerationToyStatus,
   SafetyChecklist,
 } from '../validations/toy-moderation.validation.js';
@@ -13,7 +14,7 @@ import type {
 // Database access of the Admin moderation screens, on develop's toys / users / categories models.
 
 export interface ToyQueueFilter {
-  status?: ModerationToyStatus | undefined;
+  status?: ModerationQueueStatus | undefined;
   listingType?: ModerationListingType | undefined;
   categoryId?: string | undefined;
   q?: string | undefined;
@@ -22,24 +23,46 @@ export interface ToyQueueFilter {
 export type ToySort = Record<string, 1 | -1>;
 
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
-// Below this length a word search is too short for the text index: match a title prefix instead.
+// Below this length a word search is too short for the text index: match a title prefix and the
+// start of a word of the Owner's name instead.
 const TEXT_SEARCH_MIN_LENGTH = 3;
 const ACTIVE_STATUS = /^active$/i;
+// A rejected post is stored as hidden with the Admin's reason (R03 III.3.2.1).
+const HAS_REJECT_REASON = { $exists: true, $nin: [null, ''] };
 
-const toMongoFilter = (filter: ToyQueueFilter): Record<string, unknown> => {
+/** Owners whose name contains the search text, whatever its accents, case and spaces. */
+const findOwnerIdsByName = (search: string): Promise<Types.ObjectId[]> => {
+  const pattern = accentInsensitivePattern(search);
+  const start = search.length < TEXT_SEARCH_MIN_LENGTH ? '(^|\\s)' : '';
+  return User.distinct('_id', { fullName: { $regex: `${start}${pattern}`, $options: 'i' } });
+};
+
+const toMongoFilter = async (filter: ToyQueueFilter): Promise<Record<string, unknown>> => {
   const mongo: Record<string, unknown> = {};
-  if (filter.status) mongo.status = filter.status;
+  if (filter.status === 'rejected') {
+    mongo.status = 'hidden';
+    mongo['moderation.rejectReason'] = HAS_REJECT_REASON;
+  } else if (filter.status) {
+    mongo.status = filter.status;
+  }
   if (filter.listingType) mongo.listingType = filter.listingType;
   if (filter.categoryId) mongo.categoryId = new Types.ObjectId(filter.categoryId);
   const search = filter.q;
   if (search) {
     if (OBJECT_ID.test(search)) {
       mongo._id = new Types.ObjectId(search);
-    } else if (search.length >= TEXT_SEARCH_MIN_LENGTH) {
-      // Index keyword_search (title + description).
-      mongo.$text = { $search: search };
     } else {
-      mongo.title = { $regex: `^${accentInsensitivePattern(search)}`, $options: 'i' };
+      const [ownerIds, titleMatch] = await Promise.all([
+        findOwnerIdsByName(search),
+        search.length >= TEXT_SEARCH_MIN_LENGTH
+          ? // Index keyword_search (title + description). An aggregation refuses $text inside $or,
+            // so the ids are read first.
+            Toy.distinct('_id', { ...mongo, $text: { $search: search } }).then((ids) => ({
+              _id: { $in: ids },
+            }))
+          : { title: { $regex: `^${accentInsensitivePattern(search)}`, $options: 'i' } },
+      ]);
+      mongo.$or = [titleMatch, { ownerId: { $in: ownerIds } }];
     }
   }
   return mongo;
@@ -127,7 +150,7 @@ export const findQueueToys = async (
     ]),
   );
   return (await Toy.aggregate([
-    { $match: toMongoFilter(filter) },
+    { $match: await toMongoFilter(filter) },
     { $addFields: { [QUEUE_TIME]: { $ifNull: ['$moderation.submittedAt', '$createdAt'] } } },
     { $sort: sort },
     { $skip: paging.skip },
@@ -136,11 +159,14 @@ export const findQueueToys = async (
   ])) as unknown as ToyRow[];
 };
 
-export const countToys = (filter: ToyQueueFilter) => Toy.countDocuments(toMongoFilter(filter));
+export const countToys = async (filter: ToyQueueFilter): Promise<number> =>
+  Toy.countDocuments(await toMongoFilter(filter));
 
-export const countToysByStatus = (filter: Omit<ToyQueueFilter, 'status'>) =>
+export const countToysByStatus = async (
+  filter: Omit<ToyQueueFilter, 'status'>,
+): Promise<{ _id: string; count: number }[]> =>
   Toy.aggregate<{ _id: string; count: number }>([
-    { $match: toMongoFilter(filter) },
+    { $match: await toMongoFilter(filter) },
     { $group: { _id: '$status', count: { $sum: 1 } } },
   ]);
 

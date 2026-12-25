@@ -2,7 +2,7 @@ import { ArrowLeftOutlined, CheckCircleOutlined } from '@ant-design/icons'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { Alert, Button, Form, Input, Typography, type GetRef } from 'antd'
-import { useRef } from 'react'
+import { useRef, type ClipboardEvent } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { FormItem } from '../../../components/ui/form-item'
 import { useCountdown } from '../../../hooks/use-countdown'
@@ -75,6 +75,23 @@ export function OtpVerificationForm<TResult>({
     },
   })
 
+  /** Đủ 6 số → tự gửi mã (R03 III.1.1.1 (12)) */
+  const submitCode = (code: string) => {
+    setValue('otp', code)
+    if (!verifyMutation.isPending) verifyMutation.mutate({ otp: code })
+  }
+
+  /**
+   * Mã chép từ email thường kèm dấu cách, xuống dòng (" 123456 "): Input.OTP cắt 6 ký tự đầu rồi mới bỏ
+   * ký tự không phải số nên thiếu số. Dán đủ 6 số thì tự điền; dán ít hơn để Input.OTP xử lý.
+   */
+  const handlePaste = (event: ClipboardEvent) => {
+    const digits = event.clipboardData.getData('text').replace(/\D/g, '')
+    if (digits.length < OTP_LENGTH) return
+    event.preventDefault()
+    submitCode(digits.slice(0, OTP_LENGTH))
+  }
+
   const isVerifying = verifyMutation.isPending
   const serverError = verifyMutation.error ?? resendMutation.error
 
@@ -101,21 +118,20 @@ export function OtpVerificationForm<TResult>({
 
       <FormItem control={control} name="otp" label="Mã xác minh">
         {(field, controlProps) => (
-          <Input.OTP
-            {...controlProps}
-            ref={otpRef}
-            value={field.value}
-            // onInput: mỗi lần gõ/xoá một ô; onChange: chỉ khi đủ 6 số → tự gửi mã (R03 III.1.1.1 (12))
-            onInput={(cells) => field.onChange(cells.join(''))}
-            onChange={(code) => {
-              field.onChange(code)
-              if (!verifyMutation.isPending) verifyMutation.mutate({ otp: code })
-            }}
-            length={OTP_LENGTH}
-            formatter={(value) => value.replace(/\D/g, '')}
-            autoFocus
-            className="otp-input"
-          />
+          <div onPaste={handlePaste}>
+            <Input.OTP
+              {...controlProps}
+              ref={otpRef}
+              value={field.value}
+              // onInput: mỗi lần gõ/xoá một ô; onChange: chỉ khi đủ 6 số
+              onInput={(cells) => field.onChange(cells.join(''))}
+              onChange={submitCode}
+              length={OTP_LENGTH}
+              formatter={(value) => value.replace(/\D/g, '')}
+              autoFocus
+              className="otp-input"
+            />
+          </div>
         )}
       </FormItem>
 

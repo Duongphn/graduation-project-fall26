@@ -56,9 +56,10 @@ openApiRegistry.registerPath({
   method: 'get',
   path: `${BASE}/{id}`,
   tags,
-  summary: 'One verification, with 5-minute document links while PENDING',
+  summary: 'One verification, with 10-minute document links while PENDING',
   description:
-    'Links are signed only while the request is PENDING, never as a raw or public URL, and each ' +
+    'Each link expires 10 minutes after it is issued. Links are signed only while the request is ' +
+    'PENDING (null after the decision), never as a raw or public URL, and each ' +
     'issue is written to the audit log as identity.view_documents. Refetch before ' +
     'previewExpiresAt for fresh links.',
   security: bearerAuthSecurity,

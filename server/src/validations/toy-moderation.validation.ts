@@ -10,6 +10,12 @@ import { z } from './zod.js';
 // Values stored by develop's toys / users models.
 export const moderationToyStatuses = ['pending', 'active', 'hidden'] as const;
 export type ModerationToyStatus = (typeof moderationToyStatuses)[number];
+/**
+ * Tabs of the queue: the stored statuses plus Rejected (R03 III.7.1.1 (3)), which is never stored:
+ * a rejected post is hidden with a reject reason. `hidden` still lists every hidden post.
+ */
+export const moderationQueueStatuses = [...moderationToyStatuses, 'rejected'] as const;
+export type ModerationQueueStatus = (typeof moderationQueueStatuses)[number];
 export const moderationListingTypes = ['rent', 'sell', 'donate'] as const;
 export type ModerationListingType = (typeof moderationListingTypes)[number];
 const verificationStatuses = ['unverified', 'pending', 'verified', 'rejected'] as const;
@@ -29,12 +35,13 @@ const filterShape = {
   listingType: z.enum(moderationListingTypes).optional(),
   categoryId: objectIdSchema.optional(),
   q: searchQuerySchema.openapi({
-    description: 'Words of the title or description, or the id of a post.',
+    description:
+      'Words of the title or description, part of the Owner name (with or without accents), or the id of a post.',
   }),
 };
 
 export const toyModerationQueueQuerySchema = paginationQueryWithSort(toyModerationSortFields)
-  .extend({ status: z.enum(moderationToyStatuses).default('pending'), ...filterShape })
+  .extend({ status: z.enum(moderationQueueStatuses).default('pending'), ...filterShape })
   .strict();
 export type ToyModerationQueueQuery = z.infer<typeof toyModerationQueueQuerySchema>;
 
@@ -139,8 +146,8 @@ export const toyModerationListItemSchema = z
 export type ToyModerationListItem = z.infer<typeof toyModerationListItemSchema>;
 
 export const toyStatusCountsSchema = z
-  .record(z.enum(moderationToyStatuses), z.number().int())
-  .openapi('ToyStatusCounts', { example: { pending: 4, active: 20, hidden: 2 } });
+  .record(z.enum(moderationQueueStatuses), z.number().int())
+  .openapi('ToyStatusCounts', { example: { pending: 4, active: 20, hidden: 2, rejected: 1 } });
 export type ToyStatusCounts = z.infer<typeof toyStatusCountsSchema>;
 
 export const moderationWarningCodes = [

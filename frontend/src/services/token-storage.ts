@@ -11,6 +11,8 @@ interface StoredTokens {
 export interface StoredUser {
   id: string
   fullName: string
+  /** Ảnh đại diện hiện ở nút tài khoản trên header (R03 UC03) */
+  avatar?: string
 }
 
 /** Sự kiện báo token vừa đổi trong tab hiện tại (sự kiện `storage` chỉ báo thay đổi từ tab khác) */
@@ -36,7 +38,20 @@ export function saveSession(
   const storage = remember ? localStorage : sessionStorage
   storage.setItem(ACCESS_TOKEN_KEY, session.accessToken)
   if (session.refreshToken) storage.setItem(REFRESH_TOKEN_KEY, session.refreshToken)
-  storage.setItem(USER_KEY, JSON.stringify({ id: session.user.id, fullName: session.user.fullName }))
+  const { id, fullName, avatar } = session.user
+  storage.setItem(USER_KEY, JSON.stringify({ id, fullName, avatar }))
+  notifyTokenChange()
+}
+
+/** Hồ sơ vừa tải hoặc vừa đổi: cập nhật tên và ảnh đang lưu để header hiện đúng ngay, không cần đăng nhập lại */
+export function updateStoredUser(patch: Partial<StoredUser>) {
+  const current = getStoredUser()
+  // Có id thì phải đúng người đang đăng nhập (có thể vừa đổi tài khoản trong lúc chờ API)
+  if (!current || (patch.id && patch.id !== current.id)) return
+  const next = { ...current, ...patch }
+  if (next.fullName === current.fullName && next.avatar === current.avatar) return
+  const storage = localStorage.getItem(USER_KEY) !== null ? localStorage : sessionStorage
+  storage.setItem(USER_KEY, JSON.stringify(next))
   notifyTokenChange()
 }
 
@@ -62,7 +77,12 @@ export function getStoredUser(): StoredUser | null {
   if (!raw) return null
   try {
     const user = JSON.parse(raw) as Partial<StoredUser>
-    return typeof user.id === 'string' && typeof user.fullName === 'string' ? { id: user.id, fullName: user.fullName } : null
+    if (typeof user.id !== 'string' || typeof user.fullName !== 'string') return null
+    return {
+      id: user.id,
+      fullName: user.fullName,
+      ...(typeof user.avatar === 'string' && user.avatar ? { avatar: user.avatar } : {}),
+    }
   } catch {
     return null
   }
@@ -83,7 +103,7 @@ export const clearAccessToken = clearAuthTokens
 /** Đăng ký nghe thay đổi đăng nhập/đăng xuất (cả tab này lẫn tab khác) — dùng với useSyncExternalStore */
 export function subscribeAccessToken(onChange: () => void): () => void {
   const handleStorage = (event: StorageEvent) => {
-    if (event.key === null || event.key === ACCESS_TOKEN_KEY) onChange()
+    if (event.key === null || event.key === ACCESS_TOKEN_KEY || event.key === USER_KEY) onChange()
   }
   window.addEventListener(TOKEN_CHANGE_EVENT, onChange)
   window.addEventListener('storage', handleStorage)

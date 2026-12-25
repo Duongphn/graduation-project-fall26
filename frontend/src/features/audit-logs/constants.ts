@@ -37,6 +37,7 @@ export const auditActionLabels: Record<string, string> = {
   'voucher.update': 'Sửa voucher',
   'voucher.disable': 'Tắt voucher',
   'dispute.resolve': 'Phán quyết khiếu nại',
+  'dispute.view_conversation': 'Xem tin nhắn của đơn bị khiếu nại',
   'organization.create': 'Thêm tổ chức',
   'organization.update': 'Sửa tổ chức',
   'organization.hide': 'Ẩn tổ chức',

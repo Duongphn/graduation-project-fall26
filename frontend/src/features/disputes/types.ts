@@ -1,6 +1,7 @@
 import type { DisputeStatus } from '../../constants/domain'
 import type { DisputeRuling, RentalHistoryEntry, RentalOrder } from '../rentals/rental-orders-api'
 import type { ToyImage } from '../toy-listings/toy-listing-api'
+import type { ConversationEvidence } from '../violation-reports/types'
 
 // Shapes of the Admin dispute API (server routes/rental-dispute.routes.ts, UC19).
 
@@ -14,6 +15,14 @@ export interface DisputeParty {
   avatar?: string
   trustScore?: number
 }
+
+export interface DisputeOwner extends DisputeParty {
+  // Stars received as Owner or Seller; average null without a rating.
+  rating?: { average: number | null; count: number }
+}
+
+/** Chat of the disputed order; null when the two sides have not written to each other. */
+export type DisputeConversation = ConversationEvidence | null
 
 export interface DisputeListItem {
   id: string
@@ -29,7 +38,7 @@ export interface DisputeListItem {
   frozenAmount: number
   order: { id: string; code: string; status: string }
   toy: { id: string; title: string; image?: ToyImage } | null
-  owner: DisputeParty | null
+  owner: DisputeOwner | null
   renter: DisputeParty | null
 }
 

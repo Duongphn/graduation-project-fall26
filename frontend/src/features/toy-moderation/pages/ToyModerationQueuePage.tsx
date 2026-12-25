@@ -107,8 +107,7 @@ export function ToyModerationQueuePage() {
       key: 'submittedAt',
       render: (_, item) => <RelativeTime value={item.moderation.submittedAt} />,
     },
-    // Rejected posts are hidden with a reason.
-    ...(status === 'hidden'
+    ...(status === 'rejected'
       ? [
           {
             title: 'Lý do từ chối',
@@ -161,8 +160,8 @@ export function ToyModerationQueuePage() {
             key={q ?? ''}
             defaultValue={q}
             allowClear
-            placeholder="Tìm theo tên, mô tả hoặc mã tin"
-            aria-label="Tìm tin đăng theo tên, mô tả hoặc mã tin"
+            placeholder="Tìm theo tên đồ chơi, người đăng hoặc mã tin"
+            aria-label="Tìm tin đăng theo tên đồ chơi, người đăng hoặc mã tin"
             onSearch={(value) => setFilter('q', value.trim() || undefined)}
           />
         </div>

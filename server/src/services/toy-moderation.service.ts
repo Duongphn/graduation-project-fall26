@@ -17,7 +17,7 @@ import {
 } from './toy-moderation.mapper.js';
 import * as repository from '../repositories/toy-moderation.repository.js';
 import {
-  moderationToyStatuses,
+  moderationQueueStatuses,
   toyModerationSortFields,
   type ModerationToyStatus,
   type ApproveToyBody,
@@ -71,7 +71,9 @@ const resolvePaging = (query: ToyModerationQueueQuery) => {
 /** Filters of the queue list. countQueue uses the same ones, so a count always matches its list. */
 type ToyQueueFilterQuery = Pick<ToyModerationQueueQuery, 'status' | 'listingType' | 'categoryId' | 'q'>;
 
-const toQueueFilter = (query: ToyQueueFilterQuery): repository.ToyQueueFilter => ({
+const toQueueFilter = (
+  query: Omit<ToyQueueFilterQuery, 'status'> & { status?: ToyQueueFilterQuery['status'] },
+): repository.ToyQueueFilter => ({
   status: query.status,
   listingType: query.listingType,
   categoryId: query.categoryId,
@@ -105,14 +107,17 @@ export const listQueue = async (
 export const countQueue = (query: ToyQueueFilterQuery): Promise<number> =>
   repository.countToys(toQueueFilter(query));
 
-/** Number of posts in every status, for the queue tabs. Filters other than status apply. */
+/**
+ * Number of posts in every status, for the queue tabs. Filters other than status apply. The
+ * rejected posts are also part of `hidden`.
+ */
 export const countByStatus = async (query: ToyModerationCountsQuery): Promise<ToyStatusCounts> => {
-  const rows = await repository.countToysByStatus({
-    listingType: query.listingType,
-    categoryId: query.categoryId,
-    q: query.q || undefined,
-  });
-  return zeroFilledCounts(moderationToyStatuses, rows);
+  const filter = toQueueFilter(query);
+  const [rows, rejected] = await Promise.all([
+    repository.countToysByStatus(filter),
+    repository.countToys({ ...filter, status: 'rejected' }),
+  ]);
+  return { ...zeroFilledCounts(moderationQueueStatuses, rows), rejected };
 };
 
 // ---- Detail ----

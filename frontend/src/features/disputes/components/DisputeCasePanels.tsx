@@ -2,9 +2,9 @@ import { Alert, Card, Descriptions, Tag, Timeline, Typography } from 'antd'
 
 import { ImageGallery } from '../../../components/common'
 import { formatDate, formatDateTime, formatMoney } from '../../../utils/format'
-import { complaintReasonLabel, RENTAL_STATUS_META, useNow } from '../../rentals/rental-display'
+import { complaintReasonLabel, historyNoteText, RENTAL_STATUS_META, useNow } from '../../rentals/rental-display'
 import type { ToyImage } from '../../toy-listings/toy-listing-api'
-import type { DisputeDetail, DisputeParty } from '../types'
+import type { DisputeDetail, DisputeOwner, DisputeParty } from '../types'
 
 const DAY_MS = 86_400_000
 // R03 III.7.4.1 field 1: a case is flagged after 7 days (the target time).
@@ -19,14 +19,17 @@ const checkText = (check: { complete: boolean; missingNote?: string } | undefine
 const toGallery = (photos: ToyImage[] | undefined) =>
   (photos ?? []).map((photo) => ({ url: photo.url, key: photo.publicId }))
 
-function Party({ party, role }: { party: DisputeParty | null; role: 'owner' | 'renter' }) {
+const ratingText = (rating: DisputeOwner['rating']) =>
+  rating?.average ? `${rating.average.toFixed(1).replace('.', ',')}/5 ★ (${rating.count} đánh giá)` : 'Chưa có đánh giá'
+
+function Party({ party, badge }: { party: DisputeParty | null; badge?: string | false | undefined }) {
   if (!party) return <Typography.Text type="secondary">Không tìm thấy tài khoản</Typography.Text>
   return (
     <span className="flex flex-wrap items-center gap-2">
       {party.fullName}
-      {role === 'renter' && party.trustScore !== undefined && (
+      {badge && (
         <Tag color="blue" className="m-0">
-          Điểm tin cậy {party.trustScore}
+          {badge}
         </Tag>
       )}
     </span>
@@ -54,10 +57,13 @@ export function DisputeCaseCard({ dispute }: { dispute: DisputeDetail }) {
             ` · ${formatDate(dispute.rentalOrder.period.startDate)} → ${formatDate(dispute.rentalOrder.period.endDate)}`}
         </Descriptions.Item>
         <Descriptions.Item label="Chủ đồ">
-          <Party party={dispute.owner} role="owner" />
+          <Party party={dispute.owner} badge={ratingText(dispute.owner?.rating)} />
         </Descriptions.Item>
         <Descriptions.Item label="Người thuê">
-          <Party party={dispute.renter} role="renter" />
+          <Party
+            party={dispute.renter}
+            badge={dispute.renter?.trustScore !== undefined && `Điểm tin cậy ${dispute.renter.trustScore}`}
+          />
         </Descriptions.Item>
         <Descriptions.Item label="Bên khiếu nại">{dispute.claimant === 'owner' ? 'Chủ đồ' : 'Người thuê'}</Descriptions.Item>
         <Descriptions.Item label="Lý do">{complaintReasonLabel(dispute.reason)}</Descriptions.Item>
@@ -171,7 +177,7 @@ export function DisputeHistory({ dispute }: { dispute: DisputeDetail }) {
           content: (
             <div className="flex flex-col gap-1">
               <Typography.Text strong>{RENTAL_STATUS_META[entry.newStatus].label}</Typography.Text>
-              {entry.notes && <Typography.Text>{entry.notes}</Typography.Text>}
+              {historyNoteText(entry.notes) && <Typography.Text>{historyNoteText(entry.notes)}</Typography.Text>}
               <Typography.Text type="secondary">{formatDateTime(entry.occurredAt)}</Typography.Text>
             </div>
           ),

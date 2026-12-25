@@ -98,6 +98,13 @@ export const publicSettingsSchema = z
           .describe('Fraction of the rental fee kept when the Renter cancels a paid order before the start'),
       })
       .describe('Rental time limits and fees now in force (UC30)'),
+    purchase: z
+      .object({
+        commissionRate: z
+          .number()
+          .describe('Fraction of the asking price kept as commission when a sale completes'),
+      })
+      .describe('Sale commission now in force (UC30)'),
     reviewWindowDays: z
       .number()
       .openapi({ example: 14, description: 'UC24: days to review after completion.' }),
