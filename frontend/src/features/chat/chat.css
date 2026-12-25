@@ -221,6 +221,39 @@
     @apply size-10 shrink-0 rounded-lg object-cover;
   }
 
+  /* Thanh thông tin đơn thuê dưới đầu phòng (R03 Chat room (4)) */
+  .chat-booking {
+    @apply flex items-center gap-3 border-b border-site-line bg-tf-surface-low px-3 py-2 focus-ring sm:px-4 dark:border-night-700 dark:bg-night-800;
+  }
+
+  .chat-booking__photo {
+    @apply size-11 shrink-0 rounded-lg object-cover;
+  }
+
+  .chat-booking__photo--empty {
+    @apply grid place-items-center bg-tf-surface text-tf-ink-muted dark:bg-night-700 dark:text-slate-300;
+  }
+
+  .chat-booking__photo--empty svg {
+    @apply size-5;
+  }
+
+  .chat-booking__text {
+    @apply flex min-w-0 flex-1 flex-col;
+  }
+
+  .chat-booking__title {
+    @apply truncate text-sm font-semibold text-site-ink dark:text-white;
+  }
+
+  .chat-booking__facts {
+    @apply flex flex-wrap gap-x-3 text-xs text-tf-ink-muted dark:text-slate-400;
+  }
+
+  .chat-booking__arrow {
+    @apply size-4 shrink-0 text-tf-ink-muted dark:text-slate-400;
+  }
+
   /* UC28: báo cáo người đang trò chuyện */
   .chat-room__report {
     @apply grid size-9 shrink-0 place-items-center rounded-full text-tf-ink-muted hover:bg-tf-surface-low hover:text-tf-error focus-ring dark:text-slate-300 dark:hover:bg-night-800 dark:hover:text-red-300;
@@ -361,7 +394,7 @@
 
   /* UC28: nút cờ nhỏ cạnh giờ gửi của tin người kia */
   .chat-bubble__report {
-    @apply ml-1.5 inline-grid size-5 place-items-center rounded-full align-middle text-tf-ink-muted hover:bg-tf-surface-low hover:text-tf-error focus-ring dark:text-slate-500 dark:hover:bg-night-800 dark:hover:text-red-300;
+    @apply ml-1.5 inline-grid size-5 place-items-center rounded-full align-middle text-tf-ink-muted hover:bg-tf-surface-low hover:text-tf-error focus-ring dark:text-slate-400 dark:hover:bg-night-800 dark:hover:text-red-300;
   }
 
   .chat-bubble__report svg {
@@ -482,11 +515,11 @@
   }
 
   .chat-composer__counter {
-    @apply pointer-events-none absolute right-3 bottom-2.5 text-[11px] text-tf-ink-muted tabular-nums dark:text-slate-500;
+    @apply pointer-events-none absolute right-3 bottom-2.5 text-[11px] text-tf-ink-muted tabular-nums dark:text-slate-400;
   }
 
   .chat-composer__counter.is-over {
-    @apply font-semibold text-tf-error;
+    @apply font-semibold text-tf-error dark:text-red-300;
   }
 
   .chat-composer__send {

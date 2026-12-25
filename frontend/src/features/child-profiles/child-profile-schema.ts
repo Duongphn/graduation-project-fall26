@@ -100,8 +100,14 @@ export const childProfileFormSchema = z
     }
 
     if (values.preferredListingType !== 'donate' && values.maxBudgetText !== '') {
-      const cleaned = Number(values.maxBudgetText.replace(/[.,\s]/g, ''))
-      if (!Number.isInteger(cleaned) || cleaned < 1_000 || cleaned > 50_000_000) {
+      const cleaned = parseBudget(values.maxBudgetText)
+      if (cleaned === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['maxBudgetText'],
+          message: 'Dấu ngăn cách hàng nghìn chưa đúng. Nhập số tiền như 1.250.000 hoặc 1250000.',
+        })
+      } else if (!Number.isInteger(cleaned) || cleaned < 1_000 || cleaned > 50_000_000) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['maxBudgetText'],
@@ -112,6 +118,28 @@ export const childProfileFormSchema = z
   })
 
 export type ChildProfileFormValues = z.infer<typeof childProfileFormSchema>
+
+/** Chỉ chữ số, hoặc nhóm ba chữ số ngăn bằng cùng một dấu: "1250000", "1.250.000", "1 250 000" */
+const BUDGET_PATTERN = /^(?:\d+|\d{1,3}([.,\s])\d{3}(?:\1\d{3})*)$/
+
+/** "100.000" -> 100000; undefined khi dấu ngăn cách đặt sai ("12.5.0"): không tự đoán ra số khác. */
+export function parseBudget(text: string): number | undefined {
+  const value = text.trim()
+  return BUDGET_PATTERN.test(value) ? Number(value.replace(/\D/g, '')) : undefined
+}
+
+const countSeparators = (text: string) => text.replace(/[^.,\s-]/g, '').length
+
+/**
+ * Giá trị mới của ô ngân sách sau một lần gõ hoặc dán. Gõ, xoá chữ số thì tự chèn lại dấu chấm; người
+ * dùng tự gõ hoặc dán dấu ngăn cách sai chỗ thì giữ nguyên để báo lỗi, không đổi thành số khác.
+ */
+export function nextBudgetText(previous: string, raw: string, pasted = false): string {
+  const typed = raw.replace(/[^\d.,\s-]/g, '').trimStart()
+  const ownSeparators =
+    pasted || previous !== formatBudgetInput(previous) || countSeparators(typed) > countSeparators(previous)
+  return ownSeparators && typed.trim() !== '' && parseBudget(typed) === undefined ? typed : formatBudgetInput(typed)
+}
 
 /** Định dạng chuỗi chữ số tiền VND với dấu chấm ngăn cách hàng nghìn: "100000" -> "100.000". */
 export function formatBudgetInput(raw: string): string {

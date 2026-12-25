@@ -40,6 +40,8 @@ export interface Organization extends NeedsProfile {
   id: string
   name: string
   address: string
+  // Optional short introduction (UC34); missing from an older API.
+  description?: string | null
   contactInfo: string
   supportCriteria: string | null
   // null for an organization saved before receiving points existed.
@@ -64,6 +66,8 @@ export interface PublicOrganization extends NeedsProfile {
   id: string
   name: string
   address: string
+  // Optional short introduction (UC34).
+  description?: string | null
   // No longer returned (GB-62: contacts only on an accepted or shipping request). Kept optional
   // so the donor pages that still read it compile until they drop it.
   contactInfo?: string
@@ -92,6 +96,8 @@ export interface OrganizationSuggestionParams {
 export interface OrganizationInput {
   name: string
   address: string
+  // '' removes the saved description.
+  description?: string
   contactInfo: string
   verificationNote: string
   supportCriteria?: string

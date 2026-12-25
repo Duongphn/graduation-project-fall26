@@ -125,6 +125,20 @@ export const conversationSchema = z
         .nullable()
         .openapi({ description: 'Order status; null for a listing chat.', example: 'PAID' }),
     }),
+    rental: z
+      .object({
+        startDate: z.string().nullable().openapi({ example: '2026-11-18' }),
+        endDate: z.string().nullable().openapi({ example: '2026-11-20' }),
+        days: z.number().int().nullable(),
+        depositAmount: z.number().nullable(),
+        depositHeld: z.boolean(),
+      })
+      .nullable()
+      .openapi({
+        description:
+          'The booking context bar (R03 Chat room (4)); null unless this is a rental order chat. The ' +
+          'dates are null until the renter receives the toy; depositHeld: ToyFlow holds the deposit now.',
+      }),
     toy: z
       .object({ id: objectIdSchema, title: z.string(), imageUrl: z.string().nullable() })
       .nullable(),

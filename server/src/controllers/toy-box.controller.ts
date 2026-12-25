@@ -57,7 +57,7 @@ export class ToyBoxController {
       const userId = actorId(req.auth);
       const { itemId } = toyBoxItemParamsSchema.parse(req.params);
       await this.service.remove(userId, itemId);
-      res.status(200).json({ success: true, data: null, message: 'Đã bỏ món đồ khỏi Toy box.' });
+      res.status(200).json({ success: true, data: null, message: 'Đã bỏ món đồ khỏi Tủ đồ chơi.' });
     } catch (error) {
       next(error);
     }

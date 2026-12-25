@@ -173,6 +173,7 @@ export function AddressBookCard({ profile, onSaved }: AddressBookCardProps) {
         footer={null}
         destroyOnHidden
         width={560}
+        className="tf-theme"
       >
         {editing !== null && (
           <AddressForm

@@ -2,26 +2,26 @@ import { ArrowLeft, ExternalLink } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { QueryErrorAlert } from '../../../components/common'
-import { myRentalPath, PATHS, toyDetailPath } from '../../../routes/paths'
+import { PATHS, purchaseOrderPath, toyDetailPath } from '../../../routes/paths'
 import { ReportButton } from '../../violation-reports/components/ReportButton'
 import { counterpartName, type Conversation } from '../chat-api'
 import { useChatRoom } from '../hooks/use-chat-room'
+import { BookingBar } from './booking-bar'
 import { ChatAvatar } from './chat-avatar'
 import { MessageComposer } from './message-composer'
 import { MessageList } from './message-list'
 import { ReadOnlyBanner } from './read-only-banner'
 
-/** Đơn của phòng chat: mở trang chi tiết đơn (đơn mua chưa có trang thì chỉ hiện mã) */
+/** Đơn mua hoặc tin đăng của phòng chat (đơn thuê có thanh riêng: BookingBar) */
 function SubjectLink({ conversation }: { conversation: Conversation }) {
   const { subject, toy } = conversation
-  if (subject.kind === 'RENTAL_ORDER' && subject.code) {
+  if (subject.kind === 'PURCHASE_ORDER' && subject.code) {
     return (
-      <Link to={myRentalPath(subject.id)} className="chat-room__subject-link">
-        Đơn thuê {subject.code} <ExternalLink aria-hidden />
+      <Link to={purchaseOrderPath(subject.id)} className="chat-room__subject-link">
+        Đơn mua {subject.code} <ExternalLink aria-hidden />
       </Link>
     )
   }
-  if (subject.code) return <span>Đơn mua {subject.code}</span>
   if (toy) {
     return (
       <Link to={toyDetailPath(toy.id)} className="chat-room__subject-link">
@@ -36,6 +36,7 @@ function SubjectLink({ conversation }: { conversation: Conversation }) {
 export function ChatRoom({ conversationId }: { conversationId: string }) {
   const room = useChatRoom(conversationId)
   const conversation = room.conversation.data
+  const isBooking = conversation?.subject.kind === 'RENTAL_ORDER' && Boolean(conversation.subject.code)
 
   if (room.conversation.isError) {
     return (
@@ -59,11 +60,13 @@ export function ChatRoom({ conversationId }: { conversationId: string }) {
             <ChatAvatar person={conversation.counterpart} />
             <div className="chat-room__who">
               <h2 className="chat-room__name">{counterpartName(conversation.counterpart)}</h2>
-              <p className="chat-room__subject">
-                <SubjectLink conversation={conversation} />
-              </p>
+              {!isBooking && (
+                <p className="chat-room__subject">
+                  <SubjectLink conversation={conversation} />
+                </p>
+              )}
             </div>
-            {conversation.toy?.imageUrl && <img src={conversation.toy.imageUrl} alt="" className="chat-room__toy" />}
+            {!isBooking && conversation.toy?.imageUrl && <img src={conversation.toy.imageUrl} alt="" className="chat-room__toy" />}
             {/* UC28: báo cáo người đang trò chuyện (tài khoản đã xóa thì không còn gì để báo cáo) */}
             {conversation.counterpart && (
               <ReportButton
@@ -82,6 +85,8 @@ export function ChatRoom({ conversationId }: { conversationId: string }) {
           <span className="chat-room__head-skeleton" aria-hidden />
         )}
       </header>
+
+      {conversation && isBooking && <BookingBar conversation={conversation} />}
 
       {room.messagesQuery.isError ? (
         <div className="chat-room__error">

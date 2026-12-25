@@ -35,6 +35,20 @@ describe('OrganizationDetails', () => {
     expect(screen.getByText('01/11/2026')).toBeInTheDocument()
   })
 
+  it('shows the description only when there is one', () => {
+    const { rerender } = renderWithProviders(
+      <OrganizationDetails organization={organization} categoryNames={new Map()} />,
+    )
+    expect(screen.queryByText('Mô tả')).not.toBeInTheDocument()
+    rerender(
+      <OrganizationDetails
+        organization={{ ...organization, description: 'Nuôi dưỡng 40 trẻ.' }}
+        categoryNames={new Map()}
+      />,
+    )
+    expect(screen.getByText('Nuôi dưỡng 40 trẻ.')).toBeInTheDocument()
+  })
+
   it('marks an organization saved before the check was recorded', () => {
     renderWithProviders(
       <OrganizationDetails

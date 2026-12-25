@@ -22,7 +22,7 @@ export function CharityOrganizationDetailPage() {
 
   return (
     <SiteLayout>
-      <div className="home-container py-6 sm:py-8">
+      <div className="home-container tf-theme py-6 sm:py-8">
         <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-xs text-tf-ink-muted">
           <Link to={PATHS.home} className="inline-flex shrink-0 items-center gap-1 hover:text-tf-primary">
             <Home className="size-3.5" aria-hidden /> Trang chủ

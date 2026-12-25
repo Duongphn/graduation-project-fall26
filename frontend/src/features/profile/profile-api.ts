@@ -1,3 +1,4 @@
+import { updateStoredUser } from '../../services/token-storage'
 import { getApiErrorCode, getApiErrorMessage, httpClient, type ApiResponse } from '../../services/http-client'
 
 /** Các endpoint /users và /identity-verifications bọc kết quả trong envelope `{ success, data }` */
@@ -57,12 +58,15 @@ export interface LatestVerification {
 
 export async function fetchProfile(): Promise<UserProfile> {
   const { data } = await httpClient.get<ApiResponse<UserProfile>>('/users/profile')
+  // Phiên đăng nhập từ trước khi đổi ảnh/tên (hoặc đổi ở máy khác): header lấy theo hồ sơ mới nhất
+  updateStoredUser({ id: data.data.id, fullName: data.data.fullName, avatar: data.data.avatarUrl })
   return data.data
 }
 
 /** Backend chỉ cho sửa họ tên, ngày sinh, giới tính, giới thiệu; gửi trường khác sẽ bị từ chối 400 */
 export async function updateProfile(patch: ProfilePatch): Promise<UserProfile> {
   const { data } = await httpClient.patch<ApiResponse<UserProfile>>('/users/profile', patch)
+  updateStoredUser({ id: data.data.id, fullName: data.data.fullName })
   return data.data
 }
 
@@ -90,6 +94,7 @@ export async function uploadAvatar(file: File): Promise<string> {
   const form = new FormData()
   form.append('avatar', file)
   const { data } = await httpClient.post<ApiResponse<{ avatarUrl: string }>>('/users/avatar', form, { timeout: 60_000 })
+  updateStoredUser({ avatar: data.data.avatarUrl })
   return data.data.avatarUrl
 }
 

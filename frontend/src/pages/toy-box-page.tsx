@@ -31,26 +31,27 @@ export function ToyBoxPage() {
   const toyBox = useQuery(toyBoxQuery(filter))
   // Chưa có hồ sơ trẻ thì không biết tuổi của bé: gợi ý thêm hồ sơ để được nhắc
   const children = useQuery(childProfilesQuery)
+  const hasChildren = children.isSuccess && children.data.length > 0
   const noChildren = children.isSuccess && children.data.length === 0
 
   const remove = useMutation({
     mutationFn: (item: ToyBoxItem) => removeToyBoxItem(item.id),
     onSuccess: () => {
-      message.success('Đã bỏ món đồ khỏi Toy box.')
+      message.success('Đã bỏ món đồ khỏi Tủ đồ chơi.')
       void queryClient.invalidateQueries({ queryKey: TOY_BOX_ROOT_KEY })
     },
     onError: (error) => message.error(getApiErrorMessage(error)),
   })
 
   useEffect(() => {
-    document.title = 'Toy box - ToyFlow'
+    document.title = 'Tủ đồ chơi - ToyFlow'
   }, [])
 
   const askRemove = (item: ToyBoxItem) =>
     confirmAction({
-      title: `Bỏ “${item.title}” khỏi Toy box?`,
-      content: 'Món đồ sẽ không hiện trong Toy box và bạn không nhận nhắc nhở cho món này nữa.',
-      okText: 'Bỏ khỏi Toy box',
+      title: `Bỏ “${item.title}” khỏi Tủ đồ chơi?`,
+      content: 'Món đồ sẽ không hiện trong Tủ đồ chơi và bạn không nhận nhắc nhở cho món này nữa.',
+      okText: 'Bỏ khỏi Tủ đồ chơi',
       danger: true,
       onOk: () => remove.mutateAsync(item),
     })
@@ -65,13 +66,13 @@ export function ToyBoxPage() {
         </Link>
         <ChevronRight aria-hidden />
         <span aria-current="page" className="tf-breadcrumb__current">
-          Toy box
+          Tủ đồ chơi
         </span>
       </nav>
 
       <header className="listings-header">
         <div className="listings-header__text">
-          <h1 className="listings-header__title">Toy box</h1>
+          <h1 className="listings-header__title">Tủ đồ chơi</h1>
           <p className="listings-header__lead">
             Đồ chơi bạn đã mua hoặc được tặng trên ToyFlow. Khi bé đã lớn hơn độ tuổi của món đồ, ToyFlow sẽ nhắc để bạn
             đăng lại cho thuê, bán hoặc quyên góp.
@@ -88,7 +89,7 @@ export function ToyBoxPage() {
         </p>
       )}
 
-      <div role="group" aria-label="Lọc Toy box" className="mb-4 flex gap-2">
+      <div role="group" aria-label="Lọc Tủ đồ chơi" className="mb-4 flex gap-2">
         {FILTERS.map((option) => (
           <button
             key={option.value}
@@ -110,7 +111,7 @@ export function ToyBoxPage() {
         <QueryErrorAlert error={toyBox.error} onRetry={() => void toyBox.refetch()} />
       ) : toyBox.isPending ? (
         <p className="text-sm text-tf-ink-muted" aria-busy="true">
-          Đang tải Toy box...
+          Đang tải Tủ đồ chơi...
         </p>
       ) : items.length === 0 ? (
         <div className="favorites-empty">
@@ -118,11 +119,13 @@ export function ToyBoxPage() {
             <Archive aria-hidden />
           </span>
           <p className="favorites-empty__title">
-            {filter === 'outgrown' ? 'Chưa có món nào bé đã lớn hơn' : 'Toy box đang trống'}
+            {filter === 'outgrown' ? 'Chưa có món nào bé đã lớn hơn' : 'Tủ đồ chơi đang trống'}
           </p>
           <p className="favorites-empty__text">
             {filter === 'outgrown'
-              ? 'Các món đồ vẫn còn vừa tuổi với bé nhà bạn.'
+              ? hasChildren
+                ? 'Các món đồ vẫn còn vừa tuổi với bé nhà bạn.'
+                : 'ToyFlow cần tuổi của bé trong hồ sơ trẻ để biết món nào bé đã lớn hơn.'
               : 'Đồ chơi bạn mua hoặc được tặng sẽ tự xuất hiện ở đây khi đơn hoàn tất.'}
           </p>
           {filter === 'all' && (

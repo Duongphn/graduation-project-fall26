@@ -2,6 +2,7 @@ import { Input, Select } from 'antd'
 import { useFormState, useWatch, type Control, type UseFormSetValue } from 'react-hook-form'
 
 import { FormField } from '../../../components/common'
+import { matchesWithoutTones } from '../../../utils/text'
 import type { Category } from '../../toy-listings/toy-listing-api'
 import {
   AGE_OPTIONS,
@@ -55,8 +56,7 @@ export function DonationToySection({ control, setValue, categories, categoriesLo
             loading={categoriesLoading}
             placeholder="Chọn danh mục"
             options={categories.map((category) => ({ value: category.id, label: category.name }))}
-            showSearch
-            optionFilterProp="label"
+            showSearch={{ filterOption: (input, option) => matchesWithoutTones(input, option?.label) }}
           />
         )}
       </FormField>

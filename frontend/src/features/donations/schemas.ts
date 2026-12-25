@@ -52,9 +52,12 @@ export const donationFiltersSchema = z.object({
  */
 export const TRACKING_CODE_MAX = 50
 
+// MSG52 (GB-58): a handover needs a method; the form never chooses one for the Donor.
+const HANDOVER_METHOD_REQUIRED = 'Vui lòng chọn mang đến hoặc gửi qua vận chuyển.'
+
 export const shipDonationSchema = z
   .object({
-    method: z.enum(handoverMethods),
+    method: z.enum(handoverMethods, { error: HANDOVER_METHOD_REQUIRED }),
     carrier: z.string(),
     trackingCode: z.string().trim().max(TRACKING_CODE_MAX, `Mã vận đơn tối đa ${TRACKING_CODE_MAX} ký tự.`),
     photos: z
@@ -97,7 +100,7 @@ export type ConfirmReceiptValues = z.infer<typeof confirmReceiptSchema>
 // (POST /donation-requests/to-organization). MSG52: the handover method is required.
 export const sendToOrganizationSchema = z.object({
   organizationId: z.string().min(1, 'Chọn tổ chức tiếp nhận.'),
-  handoverMethod: z.enum(handoverMethods, { error: 'Vui lòng chọn mang đến hoặc gửi qua vận chuyển.' }),
+  handoverMethod: z.enum(handoverMethods, { error: HANDOVER_METHOD_REQUIRED }),
   note: z
     .string()
     .trim()

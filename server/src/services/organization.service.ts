@@ -12,7 +12,7 @@ import { conflict, notFound, unprocessable } from '../utils/http-errors.js';
 import type { AdminContext } from '../utils/admin-context.js';
 import { isDuplicateKeyError } from '../utils/mongo-errors.js';
 import { toMongoPaging } from '../utils/response.js';
-import { accentInsensitivePattern } from '../utils/text.js';
+import { accentInsensitivePattern, provinceNamePattern } from '../utils/text.js';
 import { assertTransition } from '../utils/transitions.js';
 import {
   ageRangesOverlap,
@@ -92,6 +92,7 @@ const toStored = (body: UpdateOrganizationBody): Record<string, unknown> => {
   const stored: Record<string, unknown> = {};
   if (body.name !== undefined) stored.name = body.name;
   if (body.address !== undefined) stored.address = body.address;
+  if (body.description) stored.description = body.description;
   if (body.contactInfo !== undefined) stored.contact_info = body.contactInfo;
   if (body.supportCriteria !== undefined) stored.support_criteria = body.supportCriteria;
   if (body.verificationNote !== undefined) stored.verificationNote = body.verificationNote;
@@ -146,7 +147,7 @@ const provinceFilter = (province: string | undefined) =>
   province
     ? {
         'receivingPoint.province': {
-          $regex: `^${accentInsensitivePattern(province)}$`,
+          $regex: provinceNamePattern(province),
           $options: 'i',
         },
       }
@@ -234,10 +235,12 @@ export const updateOrganization = async (
       const set = toStored(body);
       // UC34: an organization added before the check was recorded gets its date with its note.
       if (body.verificationNote !== undefined && !before.verifiedAt) set.verifiedAt = new Date();
-      const after = await updateOrganizationFields(before._id, set, [], session);
+      // An empty description clears the saved one.
+      const unset = body.description === '' ? ['description'] : [];
+      const after = await updateOrganizationFields(before._id, set, unset, session);
       if (!after) throw organizationNotFound();
 
-      const changed = Object.keys(set).some(
+      const changed = [...Object.keys(set), ...unset].some(
         (key) =>
           !isDeepStrictEqual(
             (before as unknown as Record<string, unknown>)[key],
@@ -381,7 +384,7 @@ export const suggestOrganizations = async (query: OrganizationSuggestionQuery) =
       ...ageGroupFilter(toyRange),
       categoryIds: new Types.ObjectId(query.categoryId),
     },
-    query.province ? accentInsensitivePattern(query.province) : undefined,
+    query.province ? provinceNamePattern(query.province) : undefined,
   );
   return records
     .filter((record) => (record.ageGroups ?? []).some((group) => ageRangesOverlap(toyRange, group)))

@@ -5,6 +5,7 @@ import {
   CHAT_PREVIEW_MAX,
   type ChatOrderKind,
 } from '../constants/chat.js';
+import { ESCROW_HELD_RENTAL_STATUSES } from '../constants/wallet-transaction.js';
 import type {
   ChatOrder,
   ChatToy,
@@ -14,6 +15,7 @@ import type {
 } from '../repositories/chat.repository.js';
 import { buildPrivateImageUrl } from '../utils/cloudinary-signing.js';
 import { toIsoString } from '../utils/dates.js';
+import { formatDateOnly } from './rental-time.js';
 import type { ChatMessageDto, ConversationDto } from '../validations/chat.validation.js';
 
 // Database documents -> chat DTOs (UC25).
@@ -68,6 +70,18 @@ export const isParticipant = (conversation: ConversationRecord, userId: string):
 export const previewOf = (text: string): string =>
   text.length <= CHAT_PREVIEW_MAX ? text : `${text.slice(0, CHAT_PREVIEW_MAX - 1).trimEnd()}…`;
 
+/** R03 Chat room (4): the rental period and the deposit shown in the booking context bar. */
+const rentalOf = (order: ChatOrder | undefined): ConversationDto['rental'] =>
+  order?.rental
+    ? {
+        startDate: order.rental.startDate ? formatDateOnly(order.rental.startDate) : null,
+        endDate: order.rental.endDate ? formatDateOnly(order.rental.endDate) : null,
+        days: order.rental.days ?? null,
+        depositAmount: order.rental.depositAmount ?? null,
+        depositHeld: (ESCROW_HELD_RENTAL_STATUSES as readonly string[]).includes(order.status),
+      }
+    : null;
+
 export const toConversationDto = (
   conversation: ConversationRecord,
   viewerId: string,
@@ -89,6 +103,7 @@ export const toConversationDto = (
     subject: ref
       ? { kind: ref.kind, id: ref.id, code: order?.code ?? null, status: order?.status ?? null }
       : { kind: 'TOY', id: toyId ?? '', code: null, status: null },
+    rental: rentalOf(order),
     toy: toy
       ? { id: String(toy._id), title: toy.title, imageUrl: toy.images?.[0]?.url ?? null }
       : null,

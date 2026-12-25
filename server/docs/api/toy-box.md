@@ -33,6 +33,8 @@ All routes are mounted at `/api/v1/toy-box` behind `authenticate` + `requireActo
 | `POST` | `/:itemId/relisted` | Link the new listing to the item. Body `{ "toyId": "<id>" }` |
 | `DELETE` | `/:itemId` | Remove the item from the Toy box (the user no longer has it): it is no longer shown or reminded, and the sync never brings it back |
 
+If the new listing is deleted, the item goes back to `in_box` the next time it is read, so the user can post the toy again. If that listing was sold or donated before it was deleted, the item stays `relisted` without `relistedToyId`, because the user no longer has the toy.
+
 Errors: `404 TOY_BOX_ITEM_NOT_FOUND` (unknown item, another user's item, or a removed item); `409 TOY_BOX_ITEM_ALREADY_RELISTED` (draft or link on an item that was already relisted); `400 VALIDATION_ERROR` (bad id or `filter`).
 
 ### Relisting flow (frontend)

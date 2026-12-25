@@ -21,6 +21,16 @@ export interface Conversation {
     code: string | null
     status: string | null
   }
+  /** Chỉ chat của đơn thuê: kỳ thuê và tiền cọc cho thanh thông tin đơn (R03 Chat room (4)) */
+  rental?: {
+    /** YYYY-MM-DD; null khi người thuê chưa nhận đồ */
+    startDate: string | null
+    endDate: string | null
+    days: number | null
+    depositAmount: number | null
+    /** ToyFlow đang giữ cọc (đã thanh toán, chưa quyết toán) */
+    depositHeld: boolean
+  } | null
   toy: { id: string; title: string; imageUrl: string | null } | null
   counterpart: ChatPerson | null
   lastMessage: {

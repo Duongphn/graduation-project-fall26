@@ -98,6 +98,16 @@ const verificationItems = (organization: Organization): DescriptionsProps['items
 export function OrganizationDetails({ organization, categoryNames }: OrganizationDetailsProps) {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {organization.description && (
+        <Descriptions
+          size="small"
+          column={1}
+          bordered
+          title="Giới thiệu"
+          className="lg:col-span-2"
+          items={[{ key: 'description', label: 'Mô tả', children: organization.description }]}
+        />
+      )}
       <Descriptions
         size="small"
         column={1}

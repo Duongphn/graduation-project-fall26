@@ -532,6 +532,81 @@ describe('public list', () => {
   });
 });
 
+// DEF-ST-81: the province is free text in the Admin form.
+describe('province written with or without "Tỉnh", "TP." or "Thành phố" (GB-52)', () => {
+  it.each([
+    ['Tỉnh Lào Cai', ['Lào Cai', 'lao cai', 'LÀO CAI', 'tinh lao cai', '  Lào   Cai ']],
+    ['Lào Cai', ['Tỉnh Lào Cai', 'lao cai']],
+    ['Thành phố Hà Nội', ['Hà Nội', 'ha noi', 'TP. Hà Nội', 'TP Hà Nội', 'tp.ha noi']],
+    ['TP. Hồ Chí Minh', ['Hồ Chí Minh', 'Thành phố Hồ Chí Minh', 'tp ho chi minh']],
+  ])('finds a point saved as "%s"', async (stored, typed) => {
+    await createOrganization({ receivingPoint: receivingPoint({ province: stored }) });
+    await createOrganization({
+      name: 'Tổ chức ở Hà Giang',
+      receivingPoint: receivingPoint({ province: 'Hà Giang' }),
+    });
+    for (const province of typed) {
+      const response = await request(app).get('/api/v1/organizations').query({ province });
+      expect(
+        response.body.data.map((o: { name: string }) => o.name),
+        province,
+      ).toEqual(['Mái ấm Hoa Hồng']);
+    }
+  });
+
+  it("puts the Donor's province first in the suggestions whatever the prefix", async () => {
+    await createOrganization({
+      name: 'A Hà Giang',
+      receivingPoint: receivingPoint({ province: 'Hà Giang' }),
+    });
+    await createOrganization({
+      name: 'B Lào Cai',
+      receivingPoint: receivingPoint({ province: 'Tỉnh Lào Cai' }),
+    });
+    const response = await request(app)
+      .get('/api/v1/organizations/suggestions')
+      .query({ categoryId: puzzleCategoryId, minAge: '3', maxAge: '5', province: 'Lào Cai' });
+    expect(response.body.data.map((o: { name: string }) => o.name)).toEqual([
+      'B Lào Cai',
+      'A Hà Giang',
+    ]);
+  });
+});
+
+// DEF-IT-22: R03 III.7.5.1 (1), an optional short introduction.
+describe('organization description (UC34)', () => {
+  it('is optional, saved trimmed and shown to Donors', async () => {
+    const without = await createOrganization({ name: 'Không mô tả' });
+    expect(without.description).toBeNull();
+
+    const created = await createOrganization({ description: '  Nuôi dưỡng   40 trẻ mồ côi.  ' });
+    expect(created.description).toBe('Nuôi dưỡng 40 trẻ mồ côi.');
+    const detail = await request(app).get(`/api/v1/organizations/${created.id}`);
+    expect(detail.body.data.description).toBe('Nuôi dưỡng 40 trẻ mồ côi.');
+    const blank = await createOrganization({ name: 'Mô tả trống', description: '   ' });
+    expect(blank.description).toBeNull();
+  });
+
+  it('is changed, kept when not sent and removed by an empty text', async () => {
+    const { id } = await createOrganization({ description: 'Mô tả đầu' });
+    const changed = await adminApi.update(id, { description: 'Mô tả mới' });
+    expect(changed.body.data.description).toBe('Mô tả mới');
+    const kept = await adminApi.update(id, { isAccepting: false });
+    expect(kept.body.data.description).toBe('Mô tả mới');
+    const before = await AuditLog.countDocuments({});
+    const removed = await adminApi.update(id, { description: '' });
+    expect(removed.status).toBe(200);
+    expect(removed.body.data.description).toBeNull();
+    expect(await AuditLog.countDocuments({})).toBe(before + 1);
+  });
+
+  it('takes at most 500 characters', async () => {
+    expect((await adminApi.create(validBody({ description: 'a'.repeat(501) }))).status).toBe(400);
+    const created = await createOrganization({ description: 'a'.repeat(500) });
+    expect(created.description).toHaveLength(500);
+  });
+});
+
 describe('suggestions (GB-54)', () => {
   const suggest = (query: Record<string, string>) =>
     request(app).get('/api/v1/organizations/suggestions').query(query);

@@ -81,7 +81,7 @@ const renderPage = (entry: string = PATHS.toyBox) => {
   return userEvent.setup()
 }
 
-describe('Trang Toy box', () => {
+describe('Trang Tủ đồ chơi', () => {
   it('hiện đồ đã mua / được tặng, nhắc món bé đã lớn và link đăng lại điền sẵn', async () => {
     renderPage()
 
@@ -109,6 +109,40 @@ describe('Trang Toy box', () => {
     expect(within(relisted).queryByRole('link', { name: /Cho thuê/ })).not.toBeInTheDocument()
   })
 
+  // DEF-ST-121
+  it('dùng tên tiếng Việt "Tủ đồ chơi"', async () => {
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tủ đồ chơi' })).toBeInTheDocument()
+    await screen.findByRole('article', { name: 'Lego Duplo' })
+    expect(document.title).toBe('Tủ đồ chơi - ToyFlow')
+    expect(document.body).not.toHaveTextContent(/toy box/i)
+  })
+
+  // DEF-ST-118: tin đăng lại không còn (đã bán rồi xóa) thì không có link
+  it('không dẫn tới tin đăng lại đã bị xóa', async () => {
+    box = [item('i3', 'Xe đạp', { status: 'relisted', relistedAs: 'sell' })]
+    renderPage()
+    const card = await screen.findByRole('article', { name: 'Xe đạp' })
+    expect(within(card).getByText(/Đã đăng lại để bán lại/)).toBeInTheDocument()
+    expect(within(card).queryByRole('link', { name: 'Xem tin' })).not.toBeInTheDocument()
+  })
+
+  // DEF-ST-119
+  it('tab "Bé đã lớn" trống: chỉ nói đồ còn vừa tuổi khi đã có hồ sơ trẻ', async () => {
+    box = []
+    children = []
+    renderPage(`${PATHS.toyBox}?filter=outgrown`)
+    expect(await screen.findByText(/ToyFlow cần tuổi của bé trong hồ sơ trẻ/)).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Thêm hồ sơ trẻ' })).toBeInTheDocument()
+    expect(screen.queryByText(/vẫn còn vừa tuổi/)).not.toBeInTheDocument()
+  })
+
+  it('tab "Bé đã lớn" trống khi có hồ sơ trẻ: các món vẫn còn vừa tuổi', async () => {
+    box = []
+    renderPage(`${PATHS.toyBox}?filter=outgrown`)
+    expect(await screen.findByText('Các món đồ vẫn còn vừa tuổi với bé nhà bạn.')).toBeInTheDocument()
+  })
+
   it('lọc riêng các món bé đã lớn', async () => {
     const user = renderPage()
     await screen.findByRole('article', { name: 'Xúc xắc' })
@@ -120,21 +154,21 @@ describe('Trang Toy box', () => {
     expect(screen.getByRole('button', { name: 'Bé đã lớn' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('bỏ một món khỏi Toy box sau khi xác nhận', async () => {
+  it('bỏ một món khỏi Tủ đồ chơi sau khi xác nhận', async () => {
     const user = renderPage()
-    await user.click(await screen.findByRole('button', { name: 'Bỏ "Xúc xắc" khỏi Toy box' }))
-    await user.click(await screen.findByRole('button', { name: 'Bỏ khỏi Toy box' }))
+    await user.click(await screen.findByRole('button', { name: 'Bỏ "Xúc xắc" khỏi Tủ đồ chơi' }))
+    await user.click(await screen.findByRole('button', { name: 'Bỏ khỏi Tủ đồ chơi' }))
 
     await waitFor(() => expect(del).toHaveBeenCalledWith('/toy-box/i2'))
     await waitFor(() => expect(screen.queryByRole('article', { name: 'Xúc xắc' })).not.toBeInTheDocument())
   })
 
-  it('gợi ý thêm hồ sơ trẻ khi chưa có, và báo Toy box trống', async () => {
+  it('gợi ý thêm hồ sơ trẻ khi chưa có, và báo Tủ đồ chơi trống', async () => {
     box = []
     children = []
     renderPage()
 
-    expect(await screen.findByText('Toy box đang trống')).toBeInTheDocument()
+    expect(await screen.findByText('Tủ đồ chơi đang trống')).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Thêm hồ sơ trẻ' })).toHaveAttribute('href', PATHS.profile)
   })
 })

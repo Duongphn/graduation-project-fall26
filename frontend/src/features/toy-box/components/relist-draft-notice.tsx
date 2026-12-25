@@ -10,12 +10,12 @@ import type { ToyBoxRelistDraft } from '../toy-box-api'
 export function RelistDraftNotice({ draft }: { draft: ToyBoxRelistDraft }) {
   return (
     <section
-      aria-label="Đăng lại từ Toy box"
+      aria-label="Đăng lại từ Tủ đồ chơi"
       className="rounded-xl border border-tf-primary/30 bg-tf-primary/5 p-4 text-sm text-tf-ink dark:text-slate-200"
     >
       <p className="flex items-center gap-2 font-bold">
         <Archive className="size-4 text-tf-primary" aria-hidden />
-        Đăng lại “{draft.title}” từ Toy box
+        Đăng lại “{draft.title}” từ Tủ đồ chơi
       </p>
       <p className="mt-1 leading-6 text-tf-ink-muted dark:text-slate-300">
         Thông tin đã được điền sẵn từ tin cũ, bạn có thể sửa lại cho đúng hiện trạng.

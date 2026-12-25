@@ -143,6 +143,7 @@ export function SendToOrganizationModal({ open, onClose, toy }: SendToOrganizati
       loading={send.isPending}
       okDisabled={organizations?.length === 0}
       width={600}
+      className="tf-theme"
       onCancel={close}
       onSubmit={() => void submit()}
     >
@@ -179,7 +180,7 @@ export function SendToOrganizationModal({ open, onClose, toy }: SendToOrganizati
         )}
       </FormField>
       {suggestions.isError && (
-        <p role="alert" className="-mt-2 mb-4 text-sm text-red-600">
+        <p role="alert" className="-mt-2 mb-4 text-sm text-tf-error">
           Không tải được danh sách tổ chức. Vui lòng thử lại sau.
         </p>
       )}

@@ -5,12 +5,16 @@ import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 
 import { FormField, ImageUploader, useConfirmAction } from '../../../components/common'
-import { handoverMethodLabels, handoverMethods, shippingCarriers } from '../constants'
+import { donationHandoverMethodLabels, handoverMethodLabels, shippingCarriers, type HandoverMethod } from '../constants'
 import { shipDonationSchema, toHandoverInput, TRACKING_CODE_MAX, type ShipDonationValues } from '../schemas'
-import type { HandoverInput } from '../types'
+import type { DonationHandoverMethod, HandoverInput } from '../types'
 
 interface ShipDonationFormProps {
   receiverName: string
+  /** GB-58: cách bàn giao mà điểm nhận chấp nhận (người nhận là cá nhân: cả hai) */
+  allowedMethods: readonly HandoverMethod[]
+  /** Cách người tặng đã chọn lúc gửi yêu cầu; chỉ để nhắc, không chọn sẵn (MSG52) */
+  requestedMethod?: DonationHandoverMethod | null
   loading: boolean
   onSubmit: (input: HandoverInput) => void
 }
@@ -18,11 +22,11 @@ interface ShipDonationFormProps {
 const carrierOptions = shippingCarriers.map((carrier) => ({ value: carrier, label: carrier }))
 
 /** Donor đánh dấu "Đã gửi hàng" (ACCEPTED → SHIPPING): cách gửi, mã vận đơn, ảnh kiện hàng */
-export function ShipDonationForm({ receiverName, loading, onSubmit }: ShipDonationFormProps) {
+export function ShipDonationForm({ receiverName, allowedMethods, requestedMethod, loading, onSubmit }: ShipDonationFormProps) {
   const [uploading, setUploading] = useState(false)
   const { control, handleSubmit } = useForm<ShipDonationValues>({
     resolver: zodResolver(shipDonationSchema),
-    defaultValues: { method: 'CARRIER', carrier: '', trackingCode: '', photos: [], note: '' },
+    defaultValues: { carrier: '', trackingCode: '', photos: [], note: '' },
   })
   const method = useWatch({ control, name: 'method' })
 
@@ -49,12 +53,18 @@ export function ShipDonationForm({ receiverName, loading, onSubmit }: ShipDonati
       </p>
 
       <Form layout="vertical" component="div" className="mt-4" disabled={loading}>
-        <FormField control={control} name="method" label="Cách bàn giao" required>
+        <FormField
+          control={control}
+          name="method"
+          label="Cách bàn giao"
+          required
+          extra={requestedMethod ? `Bạn đã chọn khi gửi yêu cầu: ${donationHandoverMethodLabels[requestedMethod]}.` : undefined}
+        >
           {(field) => (
             <Radio.Group
               value={field.value}
               onChange={(event) => field.onChange(event.target.value)}
-              options={handoverMethods.map((value) => ({ value, label: handoverMethodLabels[value] }))}
+              options={allowedMethods.map((value) => ({ value, label: handoverMethodLabels[value] }))}
             />
           )}
         </FormField>

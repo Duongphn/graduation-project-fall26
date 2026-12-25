@@ -32,6 +32,8 @@ import {
   formatBudgetInput,
   getAvatarEmoji,
   getBirthYearOptions,
+  nextBudgetText,
+  parseBudget,
   type ChildProfileFormValues,
 } from '../child-profile-schema'
 
@@ -45,7 +47,7 @@ function toPayload(values: ChildProfileFormValues): ChildProfilePayload {
   const maxBudget =
     values.preferredListingType === 'donate' || values.maxBudgetText.trim() === ''
       ? null
-      : Number(values.maxBudgetText.replace(/[.,\s]/g, ''))
+      : (parseBudget(values.maxBudgetText) ?? null)
 
   return {
     nickname: values.nickname.trim(),
@@ -283,7 +285,7 @@ export function ChildProfilesCard({ onSaved }: ChildProfilesCardProps) {
                 >
                   <button
                     type="button"
-                    className="address-card__edit text-rose-600 hover:text-rose-700"
+                    className="address-card__edit text-tf-error"
                     aria-label={`Xoá hồ sơ ${child.nickname}`}
                   >
                     <Trash2 aria-hidden />
@@ -303,6 +305,7 @@ export function ChildProfilesCard({ onSaved }: ChildProfilesCardProps) {
         centered
         destroyOnHidden
         width={600}
+        className="tf-theme"
         styles={{ body: { maxHeight: '72vh', overflowY: 'auto', paddingRight: 4 } }}
         onCancel={() => {
           if (!saveMutation.isPending) setEditing(null)
@@ -434,7 +437,7 @@ function ChildProfileForm({
             className="tf-input"
             {...register('nickname')}
           />
-          {errors.nickname && <span className="text-xs text-rose-600">{errors.nickname.message}</span>}
+          {errors.nickname && <span className="text-xs text-tf-error">{errors.nickname.message}</span>}
         </label>
 
         <label className="flex flex-col gap-1">
@@ -461,7 +464,7 @@ function ChildProfileForm({
               </option>
             ))}
           </select>
-          {errors.birthMonth && <span className="text-xs text-rose-600">{errors.birthMonth.message}</span>}
+          {errors.birthMonth && <span className="text-xs text-tf-error">{errors.birthMonth.message}</span>}
         </label>
 
         <label className="flex flex-col gap-1">
@@ -475,7 +478,7 @@ function ChildProfileForm({
               </option>
             ))}
           </select>
-          {errors.birthYear && <span className="text-xs text-rose-600">{errors.birthYear.message}</span>}
+          {errors.birthYear && <span className="text-xs text-tf-error">{errors.birthYear.message}</span>}
         </label>
 
         <label className="flex flex-col gap-1">
@@ -527,7 +530,7 @@ function ChildProfileForm({
           })}
         </div>
         {errors.favoriteCategoryIds && (
-          <span className="mt-1 block text-xs text-rose-600">{errors.favoriteCategoryIds.message}</span>
+          <span className="mt-1 block text-xs text-tf-error">{errors.favoriteCategoryIds.message}</span>
         )}
       </div>
 
@@ -564,9 +567,11 @@ function ChildProfileForm({
                     const raw = input.value
                     const caret = input.selectionStart ?? raw.length
                     const digitsBeforeCaret = raw.slice(0, caret).replace(/\D/g, '').length
-                    const formatted = formatBudgetInput(raw)
+                    const inputType = (e.nativeEvent as InputEvent).inputType ?? ''
+                    const pasted = inputType === 'insertFromPaste' || inputType === 'insertFromDrop'
+                    const formatted = nextBudgetText(field.value, raw, pasted)
                     field.onChange(formatted)
-                    if (caret < raw.length) {
+                    if (caret < raw.length && formatted !== raw) {
                       queueMicrotask(() => {
                         let seen = 0
                         let nextPos = 0
@@ -581,7 +586,7 @@ function ChildProfileForm({
                 />
               )}
             />
-            {errors.maxBudgetText && <span className="text-xs text-rose-600">{errors.maxBudgetText.message}</span>}
+            {errors.maxBudgetText && <span className="text-xs text-tf-error">{errors.maxBudgetText.message}</span>}
           </label>
         )}
       </div>
@@ -595,7 +600,7 @@ function ChildProfileForm({
           className="tf-input !h-auto py-2"
           {...register('notes')}
         />
-        {errors.notes && <span className="text-xs text-rose-600">{errors.notes.message}</span>}
+        {errors.notes && <span className="text-xs text-tf-error">{errors.notes.message}</span>}
       </label>
 
       <label className="flex items-center gap-2 text-sm text-tf-ink">

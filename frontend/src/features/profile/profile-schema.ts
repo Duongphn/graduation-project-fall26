@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { DOMESTIC_MOBILE_PATTERN } from '../../utils/phone'
+import { DOMESTIC_MOBILE_PATTERN, toDomesticPhone } from '../../utils/phone'
 
 /** Khớp kiểm tra của backend (user.service.ts, address.validation.ts) */
 
@@ -50,7 +50,12 @@ const VN_IDCARD_REGEX = /^[0-9]{9}$|^[0-9]{12}$/
 
 export const verificationSchema = z.object({
   idCardNumber: z.string().trim().regex(VN_IDCARD_REGEX, 'Số CCCD/CMND gồm 12 hoặc 9 chữ số, không có dấu cách.'),
-  phone: z.string().trim().regex(VN_PHONE_REGEX, 'Số điện thoại chưa đúng định dạng, ví dụ 0901234567.'),
+  // Gõ có dấu cách, dấu chấm hay +84 đều được, như ở form đăng ký
+  phone: z
+    .string()
+    .trim()
+    .transform(toDomesticPhone)
+    .pipe(z.string().regex(VN_PHONE_REGEX, 'Số điện thoại chưa đúng định dạng, ví dụ 0901234567.')),
 })
 
 export type VerificationValues = z.infer<typeof verificationSchema>

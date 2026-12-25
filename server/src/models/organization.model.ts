@@ -35,6 +35,8 @@ const organizationSchema = new Schema(
     name: { type: String, required: true },
     address: { type: String, required: true },
     contact_info: { type: String, required: true },
+    // Optional short introduction shown to Donors (UC34, R03 III.7.5.1 (1)).
+    description: { type: String },
     // Free-text note on what the organization needs; the structured needs are below.
     support_criteria: { type: String },
     status: { type: String, required: true, default: 'active' },
@@ -74,6 +76,7 @@ export interface IOrganization {
   name: string;
   address: string;
   contact_info: string;
+  description?: string;
   support_criteria?: string;
   status: string;
   verificationNote?: string;
