@@ -17,7 +17,8 @@ const rule = (source: string, selector: string) => {
 describe('rental pages in dark mode', () => {
   it('takes the card background from the theme variable that dark mode switches', () => {
     expect(rule(css, '.rental-page')).toMatch(/--rp-paper:\s*var\(--color-white\)/)
-    expect(rule(accountCss, '.dark .catalog-page')).toMatch(/--color-white:\s*#1c1d27/)
+    // The selector may share its rule with others, in any order.
+    expect(accountCss).toMatch(/\.dark \.catalog-page[^{}]*\{[^}]*--color-white:\s*#1c1d27/)
   })
 
   it('writes text on the accent colours in the card colour, so it turns dark when the accents turn light', () => {

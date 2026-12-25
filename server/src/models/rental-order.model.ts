@@ -25,6 +25,19 @@ export interface HandoverCheck {
   missingParts?: string[];
 }
 
+/** Nơi và người nhận đồ của đơn thuê: bản chụp từ sổ địa chỉ của người thuê (R03 IV.2.3) */
+export interface RentalDelivery {
+  recipientName: string;
+  phone: string;
+  province: string;
+  ward: string;
+  street: string;
+}
+
+/** Cách giao đồ hai bên đã thống nhất trong chat (R03 III.4.1.2 (8)); ToyFlow không nối với hãng vận chuyển (LI-05) */
+export const rentalHandoverMethods = ['DELIVERY', 'LOCAL_PICKUP'] as const;
+export type RentalHandoverMethod = (typeof rentalHandoverMethods)[number];
+
 export interface RentalPhoto {
   url: string;
   publicId: string;
@@ -46,6 +59,8 @@ export interface IRentalOrder {
   pricing: RentalPricing;
   /** Copy of the System Settings time limits taken at creation (GB-38); missing on older orders */
   policy?: Partial<RentalOrderPolicy>;
+  /** Người thuê chưa có địa chỉ, hoặc đơn cũ, thì không có */
+  delivery?: RentalDelivery;
   status: RentalOrderStatus;
   timer?: {
     kind: RentalTimerKind;
@@ -62,6 +77,10 @@ export interface IRentalOrder {
   handover?: {
     ownerPhotos: RentalPhoto[];
     shippedAt?: Date;
+    /** Cách giao chủ đồ khai lúc xác nhận đã giao; đơn cũ không có */
+    method?: RentalHandoverMethod;
+    carrierName?: string;
+    trackingCode?: string;
     /** Chủ đồ xác nhận lúc giao (GB-41) */
     ownerCheck?: HandoverCheck;
     renterPhotos: RentalPhoto[];
@@ -135,6 +154,17 @@ const policySchema = new Schema(
   { _id: false },
 );
 
+const deliverySchema = new Schema<RentalDelivery>(
+  {
+    recipientName: { type: String, required: true },
+    phone: { type: String, required: true },
+    province: { type: String, required: true },
+    ward: { type: String, required: true },
+    street: { type: String, required: true },
+  },
+  { _id: false },
+);
+
 const handoverCheckSchema = new Schema<HandoverCheck>(
   {
     complete: { type: Boolean, required: true },
@@ -157,6 +187,7 @@ const rentalOrderSchema = new Schema<IRentalOrder>(
     shipDueAt: { type: Date },
     pricing: { type: pricingSchema, required: true },
     policy: { type: policySchema },
+    delivery: { type: deliverySchema },
     status: {
       type: String,
       required: true,
@@ -178,6 +209,9 @@ const rentalOrderSchema = new Schema<IRentalOrder>(
     handover: {
       ownerPhotos: { type: [photoSchema], default: [] },
       shippedAt: { type: Date },
+      method: { type: String, enum: rentalHandoverMethods },
+      carrierName: { type: String },
+      trackingCode: { type: String },
       ownerCheck: { type: handoverCheckSchema },
       renterPhotos: { type: [photoSchema], default: [] },
       receivedAt: { type: Date },

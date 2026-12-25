@@ -147,6 +147,11 @@ export function formatVnDate(d: Date): string {
   return `${day}/${m}/${y}`;
 }
 
+/** Số giờ trong thông báo, dấu phẩy thập phân như trang cấu hình: 24 → "24 giờ", 0.1 → "0,1 giờ" */
+export function formatHours(hours: number): string {
+  return `${hours.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} giờ`;
+}
+
 /** HH:mm dd/mm/yyyy theo giờ Việt Nam từ một thời điểm */
 export function formatVnDateTime(d: Date): string {
   const vn = new Date(d.getTime() + VN_OFFSET_HOURS * HOUR_MS);

@@ -174,6 +174,9 @@ export interface RentalOrderDto {
   handover?: {
     ownerPhotos: ToyImage[];
     shippedAt?: Date | undefined;
+    method?: 'DELIVERY' | 'LOCAL_PICKUP' | undefined;
+    carrierName?: string | undefined;
+    trackingCode?: string | undefined;
     ownerCheck?: HandoverCheckDto | undefined;
     renterPhotos: ToyImage[];
     receivedAt?: Date | undefined;
@@ -408,6 +411,18 @@ export interface RentalOrderDetailDto extends Omit<RentalOrderDto, 'pricing'> {
   toy?: RentalToySummaryDto | undefined;
   timeline?: RentalTimelineEntryDto[] | undefined;
   financialBreakdown?: RentalFinancialBreakdownDto | undefined;
+  /** Chỉ có khi người xem được phép thấy (canSeeRentalDelivery) */
+  delivery?: RentalDeliveryDto | undefined;
+  /** Hạn người thuê khiếu nại (UC17), có từ lúc nhận đồ */
+  complaintDueAt?: Date | undefined;
+}
+
+export interface RentalDeliveryDto {
+  recipientName: string;
+  phone: string;
+  province: string;
+  ward: string;
+  street: string;
 }
 
 export interface RentalHistoryEntryDto {

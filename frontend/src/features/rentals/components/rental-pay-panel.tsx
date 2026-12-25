@@ -309,8 +309,8 @@ export function RentalPayPanel({ order, remaining }: RentalPayPanelProps) {
 
       <p className="rental-pay__escrow">
         <ShieldCheck aria-hidden />
-        Tiền được giữ trong ví ký quỹ ToyFlow, không chuyển thẳng cho chủ đồ. Quá hạn chưa thanh toán, đơn tự huỷ và lịch
-        được mở lại.
+        Tiền được giữ trong ví ký quỹ ToyFlow, không chuyển thẳng cho chủ đồ. Quá hạn chưa thanh toán, đơn hết hạn và món đồ
+        được mở cho người khác thuê.
       </p>
     </section>
   )

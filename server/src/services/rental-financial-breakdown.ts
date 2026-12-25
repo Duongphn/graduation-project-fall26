@@ -209,7 +209,12 @@ export function computeFinancialBreakdown(
           : `Đơn thuê đã bị huỷ sau khi thanh toán. Toàn bộ ${formatCurrency(cancelSplit?.refund ?? depositRefunded)} đã được hoàn lại vào ví của bạn.`;
       break;
     case 'CANCELLED':
-      renterDescription = 'Đơn thuê đã bị huỷ trước khi thanh toán.';
+      renterDescription =
+        order.status === 'REJECTED'
+          ? 'Chủ đồ đã từ chối yêu cầu thuê. Đơn chưa thanh toán nên không có tiền nào bị trừ.'
+          : order.status === 'EXPIRED'
+            ? 'Đơn thuê đã hết hạn trước khi thanh toán nên không có tiền nào bị trừ.'
+            : 'Đơn thuê đã bị huỷ trước khi thanh toán.';
       break;
   }
 

@@ -1,6 +1,11 @@
+import {
+  TERMINAL_RENTAL_STATUSES,
+  type RentalOrderStatus,
+} from '../constants/rental-order-status.js';
 import { type IRentalOrder, type RentalOrderDoc } from '../models/rental-order.model.js';
 import { type EnrichedRentalOrderDoc } from '../repositories/rental-order.repository.js';
 import {
+  type RentalDeliveryDto,
   type RentalFinancialBreakdownDto,
   type RentalOrderDetailDto,
   type RentalOrderDto,
@@ -68,6 +73,9 @@ export function toRentalOrderDto(doc: RentalOrderDoc | IRentalOrder): RentalOrde
         ? {
             ownerPhotos: doc.handover.ownerPhotos ?? [],
             shippedAt: doc.handover.shippedAt ?? undefined,
+            method: doc.handover.method ?? undefined,
+            carrierName: doc.handover.carrierName ?? undefined,
+            trackingCode: doc.handover.trackingCode ?? undefined,
             ownerCheck: toCheckDto(doc.handover.ownerCheck),
             renterPhotos: doc.handover.renterPhotos ?? [],
             receivedAt: doc.handover.receivedAt ?? undefined,
@@ -165,6 +173,35 @@ export function toRentalOrderItemDto(
   };
 }
 
+/**
+ * R03 IV.2.3, I.4.4 [11] [12]: địa chỉ và số điện thoại của người thuê chỉ hiện khi đơn đang diễn ra.
+ * Người thuê thấy của chính mình từ lúc gửi yêu cầu; chủ đồ thấy từ lúc chấp nhận; Admin chỉ khi xử lý
+ * khiếu nại. Đơn đã kết thúc thì không ai thấy nữa.
+ */
+export function canSeeRentalDelivery(
+  status: RentalOrderStatus,
+  viewerRole: 'renter' | 'owner' | 'admin',
+): boolean {
+  if (viewerRole === 'admin') return status === 'DISPUTING';
+  if (TERMINAL_RENTAL_STATUSES.includes(status)) return false;
+  return viewerRole === 'renter' || status !== 'PENDING';
+}
+
+const toDeliveryDto = (
+  order: RentalOrderDoc | IRentalOrder,
+  viewerRole: 'renter' | 'owner' | 'admin' | undefined,
+): RentalDeliveryDto | undefined => {
+  const { delivery } = order;
+  if (!delivery || !viewerRole || !canSeeRentalDelivery(order.status, viewerRole)) return undefined;
+  return {
+    recipientName: delivery.recipientName,
+    phone: delivery.phone,
+    province: delivery.province,
+    ward: delivery.ward,
+    street: delivery.street,
+  };
+};
+
 /** Chuyển document đơn thuê sang Detail DTO hoàn chỉnh kèm metadata mở rộng. */
 export function toRentalOrderDetailDto(
   order: RentalOrderDoc | IRentalOrder,
@@ -175,6 +212,7 @@ export function toRentalOrderDetailDto(
     timeline?: RentalTimelineEntryDto[] | undefined;
     financialBreakdown?: RentalFinancialBreakdownDto | undefined;
     viewerRole?: 'renter' | 'owner' | 'admin' | undefined;
+    complaintDueAt?: Date | undefined;
   } = {},
 ): RentalOrderDetailDto {
   const baseDto = toRentalOrderDto(order);
@@ -190,9 +228,12 @@ export function toRentalOrderDetailDto(
     pricing.platformFeeRate = order.pricing.platformFeeRate;
     pricing.platformFee = order.pricing.platformFee;
   }
+  const delivery = toDeliveryDto(order, extras.viewerRole);
   return {
     ...baseDto,
     pricing,
+    ...(delivery ? { delivery } : {}),
+    ...(extras.complaintDueAt ? { complaintDueAt: extras.complaintDueAt } : {}),
     ...(extras.toy !== undefined ? { toy: extras.toy } : {}),
     ...(extras.renter !== undefined ? { renter: extras.renter } : {}),
     ...(extras.owner !== undefined ? { owner: extras.owner } : {}),

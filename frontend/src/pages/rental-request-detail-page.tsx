@@ -6,8 +6,10 @@ import { OpenChatButton } from '../features/chat/components/open-chat-button'
 
 import { QueryErrorAlert, ReasonModal, useConfirmAction } from '../components/common'
 import { profileQuery } from '../features/profile/profile-queries'
+import { RentalDeliveryCard } from '../features/rentals/components/rental-delivery-card'
 import { RentalFinancialBreakdown } from '../features/rentals/components/rental-financial-breakdown'
 import { RentalPeriod, RentalStatusBadge, RentalThumb } from '../features/rentals/components/rental-parts'
+import { RentalProgress } from '../features/rentals/components/rental-progress'
 import { RentalTimeline } from '../features/rentals/components/rental-timeline'
 import { RentalCancelAction } from '../features/rentals/components/rental-cancel-action'
 import { RentalComplaintPanel } from '../features/rentals/components/rental-complaint-panel'
@@ -34,6 +36,7 @@ import {
   RENTAL_STATUS_META,
   useNow,
 } from '../features/rentals/rental-display'
+import { formatPercent } from '../features/toy-catalog/rental-policy-format'
 import { formatVnd } from '../features/toy-listings/format-vnd'
 import { AccountLayout } from '../layouts/account/account-layout'
 import { PATHS } from '../routes/paths'
@@ -76,7 +79,7 @@ function RenterCard({ renter }: { renter: RentalOrderDetail['renter'] }) {
           {score === undefined ? (
             <span className="rental-renter__no-score">Chưa có điểm</span>
           ) : (
-            <strong>{score.toFixed(1)}</strong>
+            <strong>{score.toFixed(1).replace('.', ',')}</strong>
           )}
         </dd>
       </dl>
@@ -85,6 +88,17 @@ function RenterCard({ renter }: { renter: RentalOrderDetail['renter'] }) {
       </p>
     </section>
   )
+}
+
+/** Hạn chủ đồ phải giao và quyền huỷ miễn phí khi quá hạn (UC09, UC14); đơn cũ không có hạn thì nói chung */
+const shipDueText = (order: RentalOrderDetail, now: number) => {
+  if (!order.shipDueAt || order.period) {
+    return 'Chủ đồ sẽ giao đồ chơi kèm ảnh tình trạng; bạn kiểm tra và xác nhận khi nhận được.'
+  }
+  const due = formatDateTime(order.shipDueAt)
+  return now >= Date.parse(order.shipDueAt)
+    ? `Chủ đồ chưa giao trước hạn ${due}. Bạn có thể huỷ đơn ngay và được hoàn đủ tiền, hoặc chờ thêm.`
+    : `Chủ đồ phải giao trước ${due}, kèm ảnh tình trạng để bạn kiểm tra khi nhận. Quá hạn mà chưa giao, bạn được huỷ đơn miễn phí và hoàn đủ tiền.`
 }
 
 interface DecisionPanelProps {
@@ -128,7 +142,7 @@ function DecisionPanel({ order, isOwner, isRenter, now }: DecisionPanelProps) {
         </h2>
         <p className="rental-decision__text">
           Chấp nhận: người thuê được báo và phải thanh toán tiền thuê cùng tiền cọc vào ví ToyFlow trong thời hạn, nếu
-          không đơn tự huỷ. Từ chối: bạn cần nêu lý do, món đồ được mở cho người khác thuê ngay.
+          không đơn hết hạn. Từ chối: bạn cần nêu lý do, món đồ được mở cho người khác thuê ngay.
         </p>
         <div className="rental-decision__actions">
           <button type="button" className="rental-btn rental-btn--primary" disabled={busy} onClick={confirmAccept}>
@@ -221,7 +235,7 @@ function DecisionPanel({ order, isOwner, isRenter, now }: DecisionPanelProps) {
   if (order.status === 'PENDING') {
     title = isOwner ? 'Đã quá hạn phản hồi' : 'Đang chờ chủ đồ duyệt'
     text = isOwner
-      ? 'Yêu cầu sẽ được hệ thống tự huỷ và món đồ được mở cho người khác thuê.'
+      ? 'Hệ thống sẽ chuyển yêu cầu sang “Hết hạn” và món đồ được mở cho người khác thuê.'
       : order.timer
         ? `Chủ đồ phản hồi trước ${formatDateTime(order.timer.dueAt)}.`
         : null
@@ -229,12 +243,13 @@ function DecisionPanel({ order, isOwner, isRenter, now }: DecisionPanelProps) {
     title = isRenter ? 'Đã quá hạn thanh toán' : 'Đang chờ người thuê thanh toán'
     text =
       order.timer && remaining
-        ? `Hạn thanh toán ${formatDateTime(order.timer.dueAt)} (${remaining}). Quá hạn, đơn tự huỷ và món đồ được mở cho người khác thuê.`
-        : 'Đã quá hạn thanh toán, đơn sẽ được hệ thống tự huỷ.'
+        ? `Hạn thanh toán ${formatDateTime(order.timer.dueAt)} (${remaining}). Quá hạn, đơn hết hạn và món đồ được mở cho người khác thuê.`
+        : 'Đã quá hạn thanh toán, hệ thống sẽ chuyển đơn sang “Hết hạn”.'
   } else if (order.status === 'PAID') {
     title = 'Đang chờ chủ đồ giao đồ chơi'
-    text =
-      'Tiền thuê và tiền cọc đang được ToyFlow giữ. Chủ đồ sẽ giao đồ chơi kèm ảnh tình trạng; bạn kiểm tra và xác nhận khi nhận được.'
+    text = isRenter
+      ? `Tiền thuê và tiền cọc đang được ToyFlow giữ. ${shipDueText(order, now)}`
+      : 'Tiền thuê và tiền cọc đang được ToyFlow giữ. Chủ đồ sẽ giao đồ chơi kèm ảnh tình trạng để người thuê kiểm tra khi nhận.'
   } else if (order.status === 'SHIPPING') {
     title = isOwner ? 'Đang chờ người thuê xác nhận' : 'Đang chờ hệ thống tự xác nhận'
     text = isOwner
@@ -281,12 +296,19 @@ function DecisionPanel({ order, isOwner, isRenter, now }: DecisionPanelProps) {
         ? ` Người thuê được hoàn ${formatVnd(order.pricing.totalPayable - c.fee)}, phí huỷ ${formatVnd(c.fee)} chuyển cho chủ đồ.`
         : ''
     text = c
-      ? `Lý do: “${c.reason}” · ${formatDateTime(c.cancelledAt)}.${money} Lịch của món đồ đã được mở lại.`
-      : 'Lịch của món đồ đã được mở lại.'
+      ? `Lý do: “${c.reason}” · ${formatDateTime(c.cancelledAt)}.${money} Người khác có thể thuê món đồ này.`
+      : 'Người khác có thể thuê món đồ này.'
   } else {
-    // Còn lại EXPIRED: hệ thống tự huỷ vì quá hạn
-    title = 'Yêu cầu đã hết hạn'
-    text = 'Đơn đã tự huỷ vì quá hạn phản hồi hoặc thanh toán. Lịch của món đồ đã được mở lại.'
+    // Còn lại EXPIRED: hệ thống chuyển khi quá hạn; mốc cuối của lịch sử cho biết hạn nào đã qua
+    const from = order.timeline?.find((entry) => entry.newStatus === 'EXPIRED')?.oldStatus
+    const cause =
+      from === 'PENDING'
+        ? 'chủ đồ không phản hồi trong thời hạn'
+        : from === 'ACCEPTED'
+          ? 'người thuê không thanh toán trong thời hạn'
+          : 'quá hạn phản hồi hoặc thanh toán'
+    title = from === 'ACCEPTED' ? 'Đơn thuê đã hết hạn' : 'Yêu cầu đã hết hạn'
+    text = `Đơn hết hạn vì ${cause}. Không có tiền nào bị trừ, người khác có thể thuê món đồ này.`
   }
 
   return (
@@ -382,6 +404,7 @@ export function RentalRequestDetailPage() {
                   )}
                 </h1>
               </div>
+              <RentalProgress status={order.status} />
             </header>
 
             <aside className="rental-detail__side">
@@ -427,6 +450,8 @@ export function RentalRequestDetailPage() {
                 </p>
               </section>
 
+              <RentalDeliveryCard order={order} isRenter={isRenter} />
+
               <RentalHandoverRecord order={order} />
               <RentalReturnRecord order={order} isOwner={isOwner} />
               <RentalSettlementRecord order={order} isOwner={isOwner} />
@@ -458,7 +483,7 @@ export function RentalRequestDetailPage() {
                       <dd>{formatVnd(pricing.rentalFee)}</dd>
                     </div>
                     <div>
-                      <dt>Phí nền tảng {Math.round(pricing.platformFeeRate * 1000) / 10}%</dt>
+                      <dt>Phí nền tảng {formatPercent(pricing.platformFeeRate)}</dt>
                       <dd>−{formatVnd(pricing.platformFee)}</dd>
                     </div>
                     <div className="rental-money__total">

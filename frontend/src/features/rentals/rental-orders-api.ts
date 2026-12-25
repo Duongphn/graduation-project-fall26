@@ -2,7 +2,7 @@ import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import { App } from 'antd'
 import { useApiMutation } from '../../hooks/useApiMutation'
 import { ApiError } from '../../services/api-error'
-import { apiGet, apiPost, apiPostForm } from '../../services/http'
+import { apiGet, apiPatch, apiPost, apiPostForm } from '../../services/http'
 import type { RentalPricing } from '../toy-catalog/rental-request-api'
 import type { ToyImage } from '../toy-listings/toy-listing-api'
 import { myWalletQuery, walletKeys } from '../wallet/wallet-queries'
@@ -53,6 +53,10 @@ export interface RentalOrder {
   handover?: {
     ownerPhotos: ToyImage[]
     shippedAt?: string
+    /** Cách giao chủ đồ khai lúc xác nhận đã giao; đơn cũ không có */
+    method?: HandoverMethod
+    carrierName?: string
+    trackingCode?: string
     /** Chủ đồ xác nhận lúc giao: đủ như mô tả hay thiếu gì (GB-41) */
     ownerCheck?: HandoverCheck
     renterPhotos: ToyImage[]
@@ -245,6 +249,18 @@ export interface RentalOrderDetail extends RentalOrder {
   toy?: RentalToySummary
   timeline?: RentalTimelineEntry[]
   financialBreakdown?: RentalFinancialBreakdown
+  /** Nơi và người nhận đồ; server chỉ gửi cho người được xem khi đơn đang diễn ra */
+  delivery?: RentalDelivery
+  /** Hạn người thuê khiếu nại (UC17), có từ lúc nhận đồ */
+  complaintDueAt?: string
+}
+
+export interface RentalDelivery {
+  recipientName: string
+  phone: string
+  province: string
+  ward: string
+  street: string
 }
 
 /** Vai người xem trên danh sách; `all` chỉ dành cho quản trị viên */
@@ -376,7 +392,7 @@ export const useOwnerRentalDecision = (orderId: string, toyId: string | undefine
 
   const reject = useApiMutation({
     mutationFn: (reason: string) => apiPost<RentalOrder>(`/rentals/${orderId}/reject`, { reason }),
-    successMessage: 'Đã từ chối yêu cầu thuê. Lịch của món đồ đã được mở lại.',
+    successMessage: 'Đã từ chối yêu cầu thuê. Người khác có thể thuê món đồ này.',
     invalidate,
     invalidateOnConflict: true,
   })
@@ -440,6 +456,34 @@ const appendCheck = (form: FormData, check?: HandoverCheck) => {
   if (!check.complete) check.missingParts?.forEach((part) => form.append('missingParts', part))
 }
 
+/** Cách giao đồ hai bên đã thống nhất trong chat; giống các giá trị của đơn mua */
+export type HandoverMethod = 'DELIVERY' | 'LOCAL_PICKUP'
+export interface HandoverMethodInput {
+  method: HandoverMethod
+  carrierName: string
+  trackingCode: string
+}
+export const CARRIER_NAME_MAX = 100
+export const TRACKING_CODE_MAX = 50
+
+const appendMethod = (form: FormData, how?: HandoverMethodInput) => {
+  if (!how) return
+  form.append('method', how.method)
+  if (how.method === 'LOCAL_PICKUP') return
+  if (how.carrierName.trim()) form.append('carrierName', how.carrierName.trim())
+  if (how.trackingCode.trim()) form.append('trackingCode', how.trackingCode.trim())
+}
+
+/** Người thuê chọn địa chỉ nhận đồ trong sổ địa chỉ, cho riêng đơn này (trước khi chủ đồ giao) */
+export const useRentalDelivery = (orderId: string, onSuccess?: () => void) =>
+  useApiMutation({
+    mutationFn: (addressId: string) => apiPatch<RentalOrder>(`/rentals/${orderId}/delivery`, { addressId }),
+    successMessage: 'Đã cập nhật địa chỉ nhận đồ.',
+    invalidate: [rentalKeys.all],
+    invalidateOnConflict: true,
+    onSuccess,
+  })
+
 /** Bước bàn giao: chủ đồ gửi (PAID → SHIPPING) hoặc người thuê nhận (SHIPPING → IN_USE) */
 export type HandoverStep = 'ship' | 'receive'
 
@@ -452,10 +496,11 @@ const HANDOVER_SUCCESS: Record<HandoverStep, string> = {
 export const useRentalHandover = (orderId: string, step: HandoverStep, onSuccess?: () => void) => {
   const onError = usePhotoErrorHandler()
   return useApiMutation({
-    mutationFn: ({ photos, check }: { photos: File[]; check?: HandoverCheck }) => {
+    mutationFn: ({ photos, check, how }: { photos: File[]; check?: HandoverCheck; how?: HandoverMethodInput }) => {
       const form = new FormData()
       photos.forEach((file) => form.append('photos', file))
       appendCheck(form, check)
+      appendMethod(form, how)
       return apiPostForm<RentalOrder>(`/rentals/${orderId}/${step}`, form)
     },
     successMessage: HANDOVER_SUCCESS[step],
@@ -657,7 +702,7 @@ export const useRentalCancel = (orderId: string, toyId: string | undefined, onSu
       const refund = order.pricing.totalPayable - fee
       return order.status === 'CANCELLED' && fee > 0
         ? `Đã huỷ đơn. Hoàn ${refund.toLocaleString('vi-VN')} ₫ về ví người thuê, phí huỷ ${fee.toLocaleString('vi-VN')} ₫.`
-        : 'Đã huỷ đơn. Lịch của món đồ đã được mở lại.'
+        : 'Đã huỷ đơn. Người khác có thể thuê món đồ này.'
     },
     invalidate: [rentalKeys.all, walletKeys.me, ...(toyId ? [['toy-availability', toyId]] : [])],
     invalidateOnConflict: true,

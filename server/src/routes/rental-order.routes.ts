@@ -20,6 +20,7 @@ export function createRentalOrderRouter(
   router.get('/', authenticate, controller.list);
   router.get('/:id/history', authenticate, controller.history);
   router.get('/:id', authenticate, controller.get);
+  router.patch('/:id/delivery', authenticate, requireActor, controller.updateDelivery);
   router.post('/:id/accept', authenticate, requireActor, controller.accept);
   router.post('/:id/reject', authenticate, requireActor, controller.reject);
   router.post('/:id/cancel', authenticate, requireActor, controller.cancel);

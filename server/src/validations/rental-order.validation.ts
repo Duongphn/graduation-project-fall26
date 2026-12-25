@@ -20,6 +20,7 @@ import {
   type RentalStatusGroup,
   type RentalListQuery,
 } from '../types/rental-order.types.js';
+import { rentalHandoverMethods, type RentalHandoverMethod } from '../models/rental-order.model.js';
 import { AppError } from '../utils/app-error.js';
 
 export type { RentalListQuery } from '../types/rental-order.types.js';
@@ -278,6 +279,63 @@ export function validateHandoverCheckInput(body: unknown): HandoverCheckInput | 
       `Ghi rõ thiếu chi tiết gì, từ ${HANDOVER_MISSING_NOTE_MIN} đến ${HANDOVER_MISSING_NOTE_MAX} ký tự.`,
     ),
   };
+}
+
+export interface HandoverMethodInput {
+  method: RentalHandoverMethod;
+  carrierName?: string;
+  trackingCode?: string;
+}
+
+export const CARRIER_NAME_MAX = 100;
+export const TRACKING_CODE_MAX = 50;
+
+/**
+ * R03 III.4.1.2 (8): cách giao hai bên đã thống nhất. Bỏ trống `method` thì không ghi (client cũ).
+ * Đơn vị vận chuyển và mã vận đơn không bắt buộc, vì ToyFlow không nối với hãng vận chuyển (LI-05).
+ */
+export function validateHandoverMethodInput(body: unknown): HandoverMethodInput | undefined {
+  const { method, carrierName, trackingCode } =
+    typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+  if (method === undefined || method === '') return undefined;
+  if (!(rentalHandoverMethods as readonly unknown[]).includes(method)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Vui lòng chọn cách giao đồ chơi.', { field: 'method' });
+  }
+  if (method === 'LOCAL_PICKUP') return { method };
+  const carrier = readOptionalText(
+    carrierName,
+    CARRIER_NAME_MAX,
+    `Đơn vị vận chuyển tối đa ${CARRIER_NAME_MAX} ký tự.`,
+  );
+  const tracking = readOptionalText(
+    trackingCode,
+    TRACKING_CODE_MAX,
+    `Mã vận đơn tối đa ${TRACKING_CODE_MAX} ký tự.`,
+  );
+  return {
+    method: 'DELIVERY',
+    ...(carrier ? { carrierName: carrier } : {}),
+    ...(tracking ? { trackingCode: tracking } : {}),
+  };
+}
+
+function readOptionalText(value: unknown, max: number, message: string): string {
+  if (value === undefined || value === null) return '';
+  const trimmed = typeof value === 'string' ? value.trim() : undefined;
+  if (trimmed === undefined || trimmed.length > max) {
+    throw new AppError(400, 'VALIDATION_ERROR', message);
+  }
+  return trimmed;
+}
+
+/** Người thuê chọn địa chỉ nhận đồ trong sổ địa chỉ của mình */
+export function validateRentalDeliveryInput(body: unknown): { addressId: string } {
+  const { addressId } =
+    typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+  if (typeof addressId !== 'string' || !/^[a-f\d]{24}$/i.test(addressId)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Vui lòng chọn địa chỉ nhận đồ.', { field: 'addressId' });
+  }
+  return { addressId };
 }
 
 export function validateReturnRentalInput(body: unknown): { note?: string | undefined } {

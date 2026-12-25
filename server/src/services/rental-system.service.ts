@@ -3,6 +3,7 @@ import { type RentalOrderStatus, SYSTEM_ACTOR_ID } from '../constants/rental-ord
 import { type RentalOrderDoc } from '../models/rental-order.model.js';
 import {
   endOfStartDay,
+  formatHours,
   formatVnDate,
   nextOverdueReminder,
   rentalEnd,
@@ -66,13 +67,13 @@ export class RentalSystemService extends RentalOrderCore {
         updated,
         'renter',
         'Đơn thuê đã tự động xác nhận nhận hàng',
-        `Thời hạn ${s.receiptAutoConfirmHours} giờ đã hết, đơn thuê tự động chuyển sang trạng thái đang sử dụng. Hạn trả: hết ngày ${formatVnDate(period.endDate)}.`,
+        `Thời hạn ${formatHours(s.receiptAutoConfirmHours)} đã hết, đơn thuê tự động chuyển sang trạng thái đang sử dụng. Hạn trả: hết ngày ${formatVnDate(period.endDate)}.`,
       );
       await this.notifyParty(
         updated,
         'owner',
         'Đơn thuê đã tự động xác nhận nhận hàng',
-        `Thời hạn ${s.receiptAutoConfirmHours} giờ đã hết, đơn thuê tự động chuyển sang trạng thái đang sử dụng. Hạn trả: hết ngày ${formatVnDate(period.endDate)}.`,
+        `Thời hạn ${formatHours(s.receiptAutoConfirmHours)} đã hết, đơn thuê tự động chuyển sang trạng thái đang sử dụng. Hạn trả: hết ngày ${formatVnDate(period.endDate)}.`,
       );
     } catch (err) {
       if (err instanceof AppError && err.code === 'INVALID_RENTAL_TRANSITION') {
@@ -174,7 +175,7 @@ export class RentalSystemService extends RentalOrderCore {
       const s = withOrderPolicy(current, updated.policy);
 
       if (kind === 'OWNER_RESPONSE') {
-        const within = cutAtStartDay ? 'trước khi hết ngày bắt đầu thuê' : `trong vòng ${s.ownerResponseHours} giờ`;
+        const within = cutAtStartDay ? 'trước khi hết ngày bắt đầu thuê' : `trong vòng ${formatHours(s.ownerResponseHours)}`;
         await this.notifyParty(
           updated,
           'renter',
@@ -187,17 +188,17 @@ export class RentalSystemService extends RentalOrderCore {
           'Yêu cầu thuê đã hết hạn',
           cutAtStartDay
             ? 'Đã hết ngày bắt đầu thuê mà bạn chưa phản hồi. Yêu cầu thuê đã hết hạn.'
-            : `Thời hạn ${s.ownerResponseHours} giờ phản hồi đã hết. Yêu cầu thuê đã hết hạn.`,
+            : `Thời hạn ${formatHours(s.ownerResponseHours)} phản hồi đã hết. Yêu cầu thuê đã hết hạn.`,
         );
       } else {
-        const within = cutAtStartDay ? 'trước khi hết ngày bắt đầu thuê' : `trong vòng ${s.paymentHours} giờ`;
+        const within = cutAtStartDay ? 'trước khi hết ngày bắt đầu thuê' : `trong vòng ${formatHours(s.paymentHours)}`;
         await this.notifyParty(
           updated,
           'renter',
           'Đơn thuê đã hết hạn thanh toán',
           (cutAtStartDay
             ? 'Đã hết ngày bắt đầu thuê mà đơn chưa được thanh toán. Đơn thuê đã hết hạn.'
-            : `Thời hạn ${s.paymentHours} giờ thanh toán đã hết. Đơn thuê đã hết hạn.`) + noCharge,
+            : `Thời hạn ${formatHours(s.paymentHours)} thanh toán đã hết. Đơn thuê đã hết hạn.`) + noCharge,
         );
         await this.notifyParty(
           updated,

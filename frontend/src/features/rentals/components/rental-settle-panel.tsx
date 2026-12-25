@@ -2,6 +2,7 @@ import { App, Input } from 'antd'
 import { BadgeCheck, Clock, PackageX, Scale, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { useId, useState } from 'react'
 import { ImageGallery } from '../../../components/common'
+import { formatPercent } from '../../toy-catalog/rental-policy-format'
 import { formatVnd } from '../../toy-listings/format-vnd'
 import { useListingPhotos } from '../../toy-listings/hooks/use-listing-photos'
 import type { ToyImage } from '../../toy-listings/toy-listing-api'
@@ -46,7 +47,7 @@ function GoodSplit({ order, isOwner }: { order: RentalOrderDetail; isOwner: bool
         <dd>{formatVnd(rentalFee)}</dd>
       </div>
       <div>
-        <dt>Phí nền tảng {Math.round(platformFeeRate * 1000) / 10}%</dt>
+        <dt>Phí nền tảng {formatPercent(platformFeeRate)}</dt>
         <dd>−{formatVnd(platformFee)}</dd>
       </div>
       {lateFee > 0 && (
@@ -475,7 +476,7 @@ export function RentalSettlementRecord({ order, isOwner }: { order: RentalOrderD
             <blockquote className="rental-return-record__note">{settlement.description}</blockquote>
           )}
           <p className="rental-block__note">
-            Tiền thuê và tiền cọc ({formatVnd(order.pricing.rentalFee + order.pricing.depositAmount)}) được ToyFlow
+            Tiền thuê và tiền cọc ({formatVnd(order.pricing.totalPayable)}) được ToyFlow
             giữ cho đến khi quản trị viên giải quyết khiếu nại.
           </p>
         </div>

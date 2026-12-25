@@ -4,9 +4,10 @@ import { useState } from 'react'
 import { ImageGallery } from '../../../components/common'
 import { useListingPhotos } from '../../toy-listings/hooks/use-listing-photos'
 import type { ToyImage } from '../../toy-listings/toy-listing-api'
-import { useRentalHandover, type HandoverStep, type RentalOrderDetail } from '../rental-orders-api'
-import { endDateIfReceivedToday, formatDateTime, formatFullDate } from '../rental-display'
+import { useRentalHandover, type HandoverMethodInput, type HandoverStep, type RentalOrderDetail } from '../rental-orders-api'
+import { endDateIfReceivedToday, formatDateTime, formatFullDate, handoverMethodText } from '../rental-display'
 import { HandoverCheckField, HandoverCheckNote } from './handover-check-field'
+import { HandoverMethodField } from './handover-method-field'
 import { handoverCheckSummary, useHandoverCheck } from './use-handover-check'
 import { RentalPhotoPicker } from './rental-photo-picker'
 
@@ -44,6 +45,7 @@ export function RentalHandoverPanel({ order, step, remaining }: RentalHandoverPa
   const [missing, setMissing] = useState(false)
   const handover = useRentalHandover(order.id, step)
   const check = useHandoverCheck()
+  const [how, setHow] = useState<HandoverMethodInput>({ method: 'DELIVERY', carrierName: '', trackingCode: '' })
   const isShip = step === 'ship'
   const ownerPhotos = order.handover?.ownerPhotos ?? []
 
@@ -55,7 +57,7 @@ export function RentalHandoverPanel({ order, step, remaining }: RentalHandoverPa
     modal.confirm({
       title: isShip ? 'Xác nhận đã giao đồ chơi?' : 'Xác nhận đã nhận đồ chơi?',
       content: isShip
-        ? `Đơn chuyển sang “Đang giao” kèm ${files.length} ảnh tình trạng. Người thuê kiểm tra rồi xác nhận khi nhận được; ảnh không sửa được sau bước này. ${handoverCheckSummary(result)}`
+        ? `Đơn chuyển sang “Đang giao” kèm ${files.length} ảnh tình trạng. Người thuê kiểm tra rồi xác nhận khi nhận được; ảnh không sửa được sau bước này. Cách giao: ${handoverMethodText(how)}. ${handoverCheckSummary(result)}`
         : `Thời gian thuê bắt đầu tính ${order.period ? 'ngay khi bạn xác nhận' : 'từ hôm nay'}, hạn trả hết ngày ${formatFullDate(
             order.period?.endDate ?? endDateIfReceivedToday(order.pricing.days),
           )}. ${files.length} ảnh của bạn được lưu làm bằng chứng tình trạng lúc nhận.${
@@ -64,7 +66,7 @@ export function RentalHandoverPanel({ order, step, remaining }: RentalHandoverPa
       okText: isShip ? 'Đã giao' : 'Đã nhận',
       cancelText: 'Xem lại',
       // Giữ hộp thoại ở trạng thái chờ trong lúc tải ảnh; lỗi đã được useApiMutation báo
-      onOk: () => handover.mutateAsync({ photos: files, check: result }).catch(() => undefined),
+      onOk: () => handover.mutateAsync({ photos: files, check: result, how: isShip ? how : undefined }).catch(() => undefined),
     })
   }
 
@@ -114,6 +116,8 @@ export function RentalHandoverPanel({ order, step, remaining }: RentalHandoverPa
           </p>
         </>
       )}
+
+      {isShip && <HandoverMethodField value={how} onChange={setHow} disabled={handover.isPending} />}
 
       <RentalPhotoPicker
         label={isShip ? 'Ảnh tình trạng lúc giao' : 'Ảnh tình trạng lúc nhận'}
@@ -169,6 +173,9 @@ export function RentalHandoverRecord({ order }: { order: RentalOrderDetail }) {
             <time className="rental-handover-record__time" dateTime={handover.shippedAt}>
               {formatDateTime(handover.shippedAt)}
             </time>
+          )}
+          {handover.method && (
+            <p className="rental-handover-record__check">Cách giao: {handoverMethodText(handover)}</p>
           )}
           <ImageGallery images={handover.ownerPhotos.map((photo) => ({ url: photo.url, key: photo.publicId }))} size={72} />
           <HandoverCheckNote check={handover.ownerCheck} />

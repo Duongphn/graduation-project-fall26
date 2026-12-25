@@ -1,11 +1,10 @@
+import { formatPercent } from '../../toy-catalog/rental-policy-format'
 import { formatVnd } from '../../toy-listings/format-vnd'
 import type {
   OwnerFinancialItems,
   RentalFinancialBreakdown as Breakdown,
   RenterFinancialItems,
 } from '../rental-orders-api'
-
-const formatRate = (rate: number) => `${Math.round(rate * 1000) / 10}%`
 
 interface MoneyRow {
   label: string
@@ -69,7 +68,7 @@ const ownerRows = (items: OwnerFinancialItems): MoneyRow[] =>
     : [
         { label: 'Tiền thuê gộp', amount: items.grossRentalFee },
         ...ifPositive({ label: 'Hoàn tiền thuê cho người thuê', amount: items.rentRefund ?? 0, sign: '−' }),
-        { label: `Phí nền tảng ${formatRate(items.platformFeeRate)}`, amount: items.platformFee, sign: '−' },
+        { label: `Phí nền tảng ${formatPercent(items.platformFeeRate)}`, amount: items.platformFee, sign: '−' },
         { label: 'Bồi thường trả trễ', amount: items.lateCompensation, sign: '+' },
         ...ifPositive({ label: 'Bồi thường hư hỏng', amount: items.compensation ?? 0, sign: '+' }),
         { label: 'Thực nhận', amount: items.netEarnings, total: true },

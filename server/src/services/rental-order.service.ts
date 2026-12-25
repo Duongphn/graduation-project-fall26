@@ -6,11 +6,13 @@ import {
 } from '../constants/rental-order-status.js';
 import { type ToyImage } from '../interfaces/toy-listing.ports.js';
 import { type LedgerEntry } from '../interfaces/wallet.ports.js';
-import { type RentalOrderDoc } from '../models/rental-order.model.js';
+import { type RentalDelivery, type RentalOrderDoc } from '../models/rental-order.model.js';
 import { type IToy } from '../models/toy.model.js';
 import { withTransaction } from '../repositories/transaction.js';
 import {
+  addHours,
   assertRentalDays,
+  formatHours,
   ownerResponseDue,
   paymentDue,
   receiptDue,
@@ -60,6 +62,7 @@ import {
   type SettleRentalInput,
   validateDisputeResponseInput,
   validateHandoverCheckInput,
+  validateHandoverMethodInput,
   validateRenterComplaintInput,
   type HandoverCheckInput,
 } from '../validations/rental-order.validation.js';
@@ -89,7 +92,14 @@ interface RentEligibility {
   now: Date;
 }
 
-/** Hành động do Renter/Owner gọi qua API (UC06–UC11). */
+const toRentalDelivery = (address: RentalDelivery): RentalDelivery => ({
+  recipientName: address.recipientName,
+  phone: address.phone,
+  province: address.province,
+  ward: address.ward,
+  street: address.street,
+});
+
 /** Câu thêm vào thông báo khi lần bàn giao báo thiếu chi tiết (GB-42) */
 const missingNotice = (check: HandoverCheckInput | undefined, who: string) =>
   check && !check.complete ? ` ${who} thiếu chi tiết: ${check.missingNote}.` : '';
@@ -106,6 +116,7 @@ const assertPartsNotReportedBefore = (parts: readonly string[], earlier: readonl
   }
 };
 
+/** Hành động do Renter/Owner gọi qua API (UC06–UC11). */
 export class RentalOrderService extends RentalOrderCore {
   /** Như notifyParty: lỗi thông báo không được làm hỏng hành động đã commit. */
   private async notifyAdmins(title: string, body: string, link?: string): Promise<void> {
@@ -230,6 +241,7 @@ export class RentalOrderService extends RentalOrderCore {
 
   public async create(actor: RequestActor, input: RentalDaysInput): Promise<RentalOrderDto> {
     const { toy, settings, days, now } = await this.assertCanRent(actor, input);
+    const delivery = await this.defaultDelivery(actor.userId);
 
     const orderDoc = await withTransaction(async (session) => {
       // Ghi vào món để hai yêu cầu cùng lúc xung đột ghi và được tuần tự hoá
@@ -257,6 +269,7 @@ export class RentalOrderService extends RentalOrderCore {
             pricing,
             // GB-38: later steps use the time limits in force when the request was created
             policy: rentalPolicyOf(settings),
+            ...(delivery ? { delivery } : {}),
             status: 'PENDING',
             timer: { kind: 'OWNER_RESPONSE', dueAt },
           },
@@ -294,6 +307,55 @@ export class RentalOrderService extends RentalOrderCore {
     return toRentalOrderDto(orderDoc);
   }
 
+  /** Bản chụp địa chỉ mặc định của người thuê; chưa có địa chỉ thì để trống, bổ sung sau trên trang đơn */
+  private async defaultDelivery(userId: string): Promise<RentalDelivery | undefined> {
+    const address = await this.addressModel
+      .findOne({ userId: new Types.ObjectId(userId), status: 'active' })
+      .sort({ isDefault: -1, createdAt: 1, _id: 1 })
+      .lean();
+    return address ? toRentalDelivery(address) : undefined;
+  }
+
+  /** Người thuê đổi địa chỉ nhận đồ của riêng đơn này, trước khi chủ đồ giao (địa chỉ mặc định giữ nguyên). */
+  public async updateDelivery(
+    actor: RequestActor,
+    orderId: string,
+    addressId: string,
+  ): Promise<RentalOrderDto> {
+    const order = await this.loadForParty(actor, orderId, 'renter');
+    const address = await this.addressModel
+      .findOne({ _id: addressId, userId: new Types.ObjectId(actor.userId), status: 'active' })
+      .lean();
+    if (!address) {
+      throw new AppError(404, 'ADDRESS_NOT_FOUND', 'Không tìm thấy địa chỉ trong sổ địa chỉ của bạn.');
+    }
+
+    // Điều kiện trạng thái nằm trong câu update: chủ đồ vừa xác nhận giao thì không đổi được nữa
+    const updated = await this.rentalOrderModel.findOneAndUpdate(
+      { _id: order._id, status: { $in: ['PENDING', 'ACCEPTED', 'PAID'] } },
+      { $set: { delivery: toRentalDelivery(address) } },
+      { new: true },
+    );
+    if (!updated) {
+      throw new AppError(
+        409,
+        'INVALID_RENTAL_TRANSITION',
+        'Chủ đồ đã giao hoặc đơn đã kết thúc nên không đổi được địa chỉ nhận đồ.',
+      );
+    }
+
+    if (updated.status !== 'PENDING') {
+      await this.notifyParty(
+        updated,
+        'owner',
+        'Người thuê đổi địa chỉ nhận đồ',
+        `Người thuê đã cập nhật địa chỉ nhận đồ của đơn ${updated.code}. Vui lòng xem lại trước khi giao.`,
+      );
+    }
+
+    return toRentalOrderDto(updated);
+  }
+
   public async accept(actor: RequestActor, orderId: string): Promise<RentalOrderDto> {
     const order = await this.loadForParty(actor, orderId, 'owner');
     this.assertStatus(order, 'PENDING');
@@ -322,7 +384,7 @@ export class RentalOrderService extends RentalOrderCore {
       updated,
       'renter',
       'Yêu cầu thuê đã được chấp nhận',
-      'Chủ đồ chơi đã chấp nhận yêu cầu thuê của bạn. Vui lòng thanh toán trong thời hạn.',
+      `Đơn thuê ${updated.code} của bạn đã được chấp nhận. Vui lòng thanh toán trong thời hạn.`,
     );
 
     return toRentalOrderDto(updated);
@@ -441,7 +503,7 @@ export class RentalOrderService extends RentalOrderCore {
     return [
       { walletId: escrowWallet.id, amount: -order.pricing.totalPayable },
       { walletId: renterWallet.id, amount: split.refund },
-      ...(ownerWallet ? [{ walletId: ownerWallet.id, amount: split.fee }] : []),
+      ...(ownerWallet ? [{ walletId: ownerWallet.id, amount: split.fee, description: 'Phí hủy đơn thuê nhận được' }] : []),
     ].filter((entry) => entry.amount !== 0);
   }
 
@@ -585,7 +647,17 @@ export class RentalOrderService extends RentalOrderCore {
       wasPaid ? { wasPaid } : {},
     );
 
+    // GB-38: hạn khiếu nại theo số giờ của chính đơn này, cùng cách tính với openComplaint
+    const receivedAt = order.rentalStartedAt ?? order.handover?.receivedAt;
+    const complaintDueAt = receivedAt
+      ? addHours(
+          receivedAt,
+          withOrderPolicy(await this.settings.getRentalSettings(), order.policy).renterComplaintHours,
+        )
+      : undefined;
+
     return toRentalOrderDetailDto(order, {
+      complaintDueAt,
       toy: toyDto,
       renter: renterDto,
       owner: ownerDto,
@@ -838,6 +910,7 @@ export class RentalOrderService extends RentalOrderCore {
     this.assertStatus(existing, 'PAID');
     // Kiểm tra trước khi upload để dữ liệu sai không để lại ảnh rác
     const check = validateHandoverCheckInput(body);
+    const how = validateHandoverMethodInput(body);
 
     const updated = await this.withUploadedPhotos(files, async (photos) => {
       const now = this.clock.now();
@@ -851,6 +924,9 @@ export class RentalOrderService extends RentalOrderCore {
         set: {
           'handover.ownerPhotos': photos,
           'handover.shippedAt': now,
+          ...(how ? { 'handover.method': how.method } : {}),
+          ...(how?.carrierName ? { 'handover.carrierName': how.carrierName } : {}),
+          ...(how?.trackingCode ? { 'handover.trackingCode': how.trackingCode } : {}),
           ...(check ? { 'handover.ownerCheck': check } : {}),
           timer: {
             kind: 'RECEIPT_CONFIRM',
@@ -1155,7 +1231,7 @@ export class RentalOrderService extends RentalOrderCore {
       throw new AppError(
         409,
         'COMPLAINT_WINDOW_CLOSED',
-        `Chỉ có thể khiếu nại trong ${s.renterComplaintHours} giờ kể từ lúc nhận đồ chơi.`,
+        `Chỉ có thể khiếu nại trong ${formatHours(s.renterComplaintHours)} kể từ lúc nhận đồ chơi.`,
       );
     }
 
@@ -1202,7 +1278,7 @@ export class RentalOrderService extends RentalOrderCore {
       'Người thuê khiếu nại tình trạng đồ chơi',
       `Người thuê đơn ${updated.code} báo đồ chơi có vấn đề${
         input.missingParts ? ` (thiếu: ${input.missingParts.join(', ')})` : ''
-      }. Bạn có ${s.disputeReplyHours} giờ để phản hồi kèm bằng chứng.`,
+      }. Bạn có ${formatHours(s.disputeReplyHours)} để phản hồi kèm bằng chứng.`,
       'DISPUTE',
     );
     await this.notifyAdmins(
