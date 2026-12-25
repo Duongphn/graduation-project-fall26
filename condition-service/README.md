@@ -36,10 +36,13 @@ Bật ở server ToyFlow (`server/.env`): `AI_CONDITION_ENABLED=true`, `CONDITIO
   "label": "tot",
   "confidence": 0.8213,
   "needs_manual_check": false,
+  "image_problem": null,
   "probabilities": { "hong": 0.02, "moi": 0.05, "tot": 0.8213, "tray_xuoc": 0.1087 },
   "model": "efficientnet_b0"
 }
 ```
+
+`image_problem`: `"dark"` ảnh quá tối, `"blurry"` ảnh quá mờ, `null` bình thường. Có vấn đề thì `needs_manual_check` luôn là `true`.
 
 Lỗi: `400` không đọc được ảnh, `401` sai khoá, `413` ảnh quá lớn, `422` thiếu file.
 

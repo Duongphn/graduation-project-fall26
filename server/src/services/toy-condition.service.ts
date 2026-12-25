@@ -3,6 +3,7 @@ import {
   type ToyConditionLabel,
   type ToyConditionPrediction,
   type ToyConditionPredictor,
+  type ToyImageProblem,
   UnreadableToyImageError,
 } from '../interfaces/toy-condition.ports.js';
 import { AppError } from '../utils/app-error.js';
@@ -24,6 +25,8 @@ export interface ToyConditionSuggestion {
   /** Giá trị điền vào form; null: người đăng phải tự chọn. */
   suggestedCondition: string | null;
   needsManualCheck: boolean;
+  /** Ảnh quá tối hoặc quá mờ: form đề nghị chọn ảnh rõ hơn. */
+  imageProblem: ToyImageProblem | null;
 }
 
 interface ToyConditionServiceDeps {
@@ -52,10 +55,10 @@ export class ToyConditionService {
       throw this.unavailable('CONDITION_AI_UNAVAILABLE');
     }
 
-    const { label, confidence } = prediction;
+    const { label, confidence, imageProblem } = prediction;
     const suggestedCondition =
-      confidence < this.deps.settings.confidenceThreshold ? null : LISTING_CONDITION[label];
-    return { label, confidence, suggestedCondition, needsManualCheck: suggestedCondition === null };
+      imageProblem || confidence < this.deps.settings.confidenceThreshold ? null : LISTING_CONDITION[label];
+    return { label, confidence, suggestedCondition, needsManualCheck: suggestedCondition === null, imageProblem };
   }
 
   private unavailable(code: string): AppError {

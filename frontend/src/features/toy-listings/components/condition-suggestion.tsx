@@ -37,6 +37,8 @@ export function ConditionSuggestion({ photo, value, onApply }: ConditionSuggesti
           )}
         </>
       )
+    } else if (data.imageProblem) {
+      content = `Ảnh chính quá ${data.imageProblem === 'dark' ? 'tối' : 'mờ'} nên AI không gợi ý được. Vui lòng chọn ảnh rõ hơn hoặc tự chọn tình trạng.`
     } else if (data.label === 'hong') {
       content = 'AI thấy ảnh có thể có dấu hiệu hỏng hoặc thiếu bộ phận. Vui lòng kiểm tra lại đồ chơi và tự chọn tình trạng.'
     } else {

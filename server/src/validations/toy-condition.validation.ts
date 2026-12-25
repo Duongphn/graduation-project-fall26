@@ -13,4 +13,5 @@ export const toyConditionSuggestionSchema = z.object({
   confidence: z.number().openapi({ example: 0.82 }),
   suggestedCondition: z.string().nullable().openapi({ example: 'Tốt (70–89%)' }),
   needsManualCheck: z.boolean(),
+  imageProblem: z.enum(['dark', 'blurry']).nullable(),
 });

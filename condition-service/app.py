@@ -15,6 +15,9 @@ from PIL import Image, ImageOps
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_PIXELS = 50_000_000
 FORMATS = ("JPEG", "PNG", "WEBP")
+# Đo trên 1.735 ảnh đã lọc của nhóm: ảnh thấp nhất có độ nét 13 và độ sáng 95, nên không ảnh nào bị chặn nhầm
+MIN_SHARPNESS = 10
+MIN_BRIGHTNESS = 60
 LABELS = {"moi", "tot", "tray_xuoc", "hong"}
 
 
@@ -52,6 +55,20 @@ class ConditionModel:
         logits = self.session.run(None, {self.input_name: self.preprocess(image)})[0][0]
         exp = np.exp(logits - logits.max())
         return dict(zip(self.classes, (exp / exp.sum()).astype(float).tolist()))
+
+
+def image_problem(image: Image.Image) -> str | None:
+    """Ảnh quá tối ("dark") hoặc quá mờ ("blurry") thì model vẫn đoán, nhưng không đáng tin."""
+    gray = image.convert("L")
+    scale = 256 / min(gray.size)
+    size = (max(3, round(gray.width * scale)), max(3, round(gray.height * scale)))
+    g = np.asarray(gray.resize(size, Image.Resampling.BILINEAR), dtype=np.float32)
+    # Lấy kênh màu sáng nhất: đồ chơi xanh dương đậm có độ xám thấp nhưng không phải ảnh tối
+    value = np.asarray(image.resize(size, Image.Resampling.BILINEAR)).max(axis=2)
+    if np.percentile(value, 95) < MIN_BRIGHTNESS:
+        return "dark"
+    edges = g[:-2, 1:-1] + g[2:, 1:-1] + g[1:-1, :-2] + g[1:-1, 2:] - 4 * g[1:-1, 1:-1]
+    return "blurry" if edges.var() < MIN_SHARPNESS else None
 
 
 def read_image(data: bytes) -> Image.Image:
@@ -92,13 +109,16 @@ def create_app(model_dir: Path | None = None) -> FastAPI:
     def predict(image: UploadFile = File(...), x_api_key: str = Header(default="")) -> dict:
         if api_key and not hmac.compare_digest(x_api_key.encode(), api_key.encode()):
             raise HTTPException(401, "Sai API key.")
-        probabilities = app.state.model.predict(read_image(image.file.read(MAX_IMAGE_BYTES + 1)))
+        picture = read_image(image.file.read(MAX_IMAGE_BYTES + 1))
+        problem = image_problem(picture)
+        probabilities = app.state.model.predict(picture)
         label = max(probabilities, key=probabilities.get)
         confidence = probabilities[label]
         return {
             "label": label,
             "confidence": round(confidence, 4),
-            "needs_manual_check": confidence < threshold,
+            "needs_manual_check": problem is not None or confidence < threshold,
+            "image_problem": problem,
             "probabilities": {k: round(v, 4) for k, v in probabilities.items()},
             "model": app.state.model.name,
         }

@@ -11,6 +11,7 @@ import {
 const predictionSchema = z.object({
   label: z.enum(TOY_CONDITION_LABELS),
   confidence: z.number().min(0).max(1),
+  image_problem: z.enum(['dark', 'blurry']).nullish(),
 });
 
 interface ToyConditionClientOptions {
@@ -37,6 +38,7 @@ export class ToyConditionClient implements ToyConditionPredictor {
     });
     if (response.status === 400 || response.status === 413) throw new UnreadableToyImageError();
     if (!response.ok) throw new Error(`condition-service answered ${response.status}`);
-    return predictionSchema.parse(await response.json());
+    const { label, confidence, image_problem } = predictionSchema.parse(await response.json());
+    return { label, confidence, imageProblem: image_problem ?? null };
   }
 }

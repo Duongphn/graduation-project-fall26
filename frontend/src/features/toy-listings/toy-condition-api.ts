@@ -8,6 +8,8 @@ export interface ConditionSuggestionResult {
   /** Một giá trị của CONDITION_OPTIONS; null: AI chưa đủ chắc hoặc thấy dấu hiệu hỏng */
   suggestedCondition: string | null
   needsManualCheck: boolean
+  /** Ảnh quá tối hoặc quá mờ nên AI không gợi ý */
+  imageProblem: 'dark' | 'blurry' | null
 }
 
 /** Hỏi trước khi gửi ảnh: máy chủ tắt tính năng thì form không tải ảnh lên vô ích */

@@ -10,7 +10,7 @@ import onnx
 import pytest
 from fastapi.testclient import TestClient
 from onnx import TensorProto, helper, numpy_helper
-from PIL import Image
+from PIL import Image, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from app import ConditionModel, create_app  # noqa: E402
@@ -48,8 +48,14 @@ def client(model_dir):
 
 def picture(color=(255, 0, 0), size=(400, 300), fmt="JPEG", **kw):
     out = io.BytesIO()
-    Image.new("RGB", size, color).save(out, fmt, **kw)
+    textured(color, size).save(out, fmt, **kw)
     return out.getvalue()
+
+
+def textured(color, size=(400, 300)):
+    """Ảnh một màu có vân, vì ảnh trơn hoàn toàn bị coi là ảnh mờ."""
+    noise = np.random.default_rng(0).integers(-20, 21, (size[1], size[0], 1))
+    return Image.fromarray((np.array(color) + noise).clip(0, 255).astype(np.uint8), "RGB")
 
 
 def send(client, data, **kw):
@@ -93,6 +99,22 @@ def test_transparent_png(client):
 @pytest.mark.parametrize("data", [b"", b"khong phai anh", picture()[:200], picture(fmt="GIF")])
 def test_bad_files(client, data):
     assert send(client, data).status_code == 400
+
+
+@pytest.mark.parametrize(
+    "change,problem",
+    [
+        (lambda im: im, None),
+        (lambda im: im.filter(ImageFilter.GaussianBlur(12)), "blurry"),
+        (lambda im: im.point(lambda v: v // 12), "dark"),
+    ],
+)
+def test_image_problem(client, change, problem):
+    out = io.BytesIO()
+    change(textured((255, 0, 0))).save(out, "PNG")
+    body = send(client, out.getvalue()).json()
+    assert body["image_problem"] == problem
+    assert body["needs_manual_check"] is (problem is not None)
 
 
 def test_missing_file(client):
