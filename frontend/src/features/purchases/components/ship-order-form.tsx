@@ -125,7 +125,7 @@ export function ShipOrderForm({ order }: { order: PurchaseOrder }) {
         <Truck className="size-5 text-tf-primary" aria-hidden /> Xác nhận đã gửi hàng
       </h2>
       {order.timer?.dueAt && (
-        <p className="-mt-2 text-sm text-amber-800">Hạn gửi hàng: {formatDateTime(order.timer.dueAt)}</p>
+        <p className="-mt-2 text-sm text-amber-800 dark:text-amber-200">Hạn gửi hàng: {formatDateTime(order.timer.dueAt)}</p>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -150,7 +150,7 @@ export function ShipOrderForm({ order }: { order: PurchaseOrder }) {
               </option>
             ))}
           </select>
-          <p className="mt-1 text-xs text-red-600 empty:hidden">{errors.carrierName}</p>
+          <p className="mt-1 text-xs text-tf-error empty:hidden">{errors.carrierName}</p>
         </div>
 
         <div>
@@ -168,7 +168,7 @@ export function ShipOrderForm({ order }: { order: PurchaseOrder }) {
             placeholder="Ví dụ: GHN123456789"
             className={`${inputClass(Boolean(errors.trackingCode))} uppercase`}
           />
-          <p className="mt-1 text-xs text-red-600 empty:hidden">{errors.trackingCode}</p>
+          <p className="mt-1 text-xs text-tf-error empty:hidden">{errors.trackingCode}</p>
         </div>
       </div>
 
@@ -185,7 +185,7 @@ export function ShipOrderForm({ order }: { order: PurchaseOrder }) {
                 onClick={() => removePhoto(photo.key)}
                 disabled={ship.isPending}
                 aria-label={`Bỏ ảnh ${index + 1}`}
-                className="absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80"
+                className="absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-black/60 text-[#fff] hover:bg-black/80"
               >
                 <X className="size-3.5" aria-hidden />
               </button>
@@ -218,7 +218,7 @@ export function ShipOrderForm({ order }: { order: PurchaseOrder }) {
             event.target.value = ''
           }}
         />
-        <p className="mt-1 text-xs text-red-600 empty:hidden">{errors.photos}</p>
+        <p className="mt-1 text-xs text-tf-error empty:hidden">{errors.photos}</p>
       </div>
 
       <div>

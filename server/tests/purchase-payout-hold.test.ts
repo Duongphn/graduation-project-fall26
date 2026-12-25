@@ -6,10 +6,10 @@ import { AuditLog } from '../src/models/audit-log.model.js';
 import { Category, PurchaseOrder, Toy, Wallet } from '../src/models/index.js';
 import { WalletLedgerRepository } from '../src/repositories/wallet-ledger.repository.js';
 import { PurchaseOrderService } from '../src/services/purchase-order.service.js';
+import { deliverPurchase, purchasePhotos } from './helpers/purchase-fixtures.js';
 import { authHeader, createUser, fund } from './helpers/rental-fixtures.js';
 import { resetDatabase, startReplSet, stopReplSet } from './helpers/replset.js';
 
-const PHOTOS = [{ url: 'https://res.cloudinary.com/demo/pack.jpg', publicId: 'pack_1' }];
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const NOTE = 'Người mua báo hàng không đúng mô tả, Admin đang xem xét.';
@@ -67,7 +67,7 @@ describe('Admin payout hold of a reported purchase (UC28, UC29, JOB-08)', () => 
       await request(app)
         .post(`/api/v1/purchase-orders/${orderId}/ship`)
         .set(authHeader(seller.id))
-        .send({ carrierName: 'Giao trực tiếp', photos: PHOTOS })
+        .send({ carrierName: 'Giao trực tiếp', photos: purchasePhotos(seller.id) })
         .expect(200);
     }
     const reported = await request(app)
@@ -128,6 +128,7 @@ describe('Admin payout hold of a reported purchase (UC28, UC29, JOB-08)', () => 
     const { seller, buyer, orderId, reportId } = await buyAndShip();
     await hold(reportId, { orderId, hold: true, note: NOTE }).expect(200);
 
+    await deliverPurchase(app, orderId, buyer.id).expect(200);
     const received = await request(app)
       .post(`/api/v1/purchase-orders/${orderId}/receive`)
       .set(authHeader(buyer.id))

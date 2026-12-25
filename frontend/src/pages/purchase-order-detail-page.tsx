@@ -3,11 +3,13 @@ import { ChevronRight, Clock, Home, MapPin, Truck } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
+import { OpenChatButton } from '../features/chat/components/open-chat-button'
 import { PurchaseCancelAction } from '../features/purchases/components/purchase-cancel-action'
+import { PurchaseHistory } from '../features/purchases/components/purchase-history'
 import { PurchaseProgress } from '../features/purchases/components/purchase-progress'
 import { ReceiveOrderPanel } from '../features/purchases/components/receive-order-panel'
 import { ShipOrderForm } from '../features/purchases/components/ship-order-form'
-import type { PurchaseOrder, PurchaseRole } from '../features/purchases/purchase-api'
+import type { PurchaseOrder, PurchasePhoto, PurchaseRole } from '../features/purchases/purchase-api'
 import {
   DELIVERY_METHOD_LABELS,
   PURCHASE_STATUS_LABELS,
@@ -17,6 +19,7 @@ import {
 import { purchaseDetailQuery } from '../features/purchases/purchase-queries'
 import { formatDateTime, useNow } from '../features/rentals/rental-display'
 import { PurchaseReviewPanel } from '../features/reviews/components/purchase-review-panel'
+import { formatHours } from '../features/toy-catalog/rental-policy-format'
 import { formatVnd } from '../features/toy-listings/format-vnd'
 import { AccountLayout } from '../layouts/account/account-layout'
 import { PATHS, toyDetailPath } from '../routes/paths'
@@ -41,6 +44,22 @@ function Row({ label, value, strong = false }: { label: string; value: ReactNode
         {value}
       </dd>
     </div>
+  )
+}
+
+/** Ảnh gửi hàng hoặc nhận hàng, bấm để mở ảnh gốc */
+function PhotoList({ label, photos }: { label: string; photos: PurchasePhoto[] | undefined }) {
+  if (!photos || photos.length === 0) return null
+  return (
+    <ul aria-label={label} className="mt-3 flex flex-wrap gap-2">
+      {photos.map((photo, index) => (
+        <li key={photo.url}>
+          <a href={photo.url} target="_blank" rel="noreferrer" className="block size-20 overflow-hidden rounded-lg border border-tf-surface">
+            <img {...responsiveImage(photo.url, 240)} alt={`${label} ${index + 1}`} className="size-full object-cover" />
+          </a>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -129,8 +148,8 @@ function WaitingNote({ order, role }: { order: PurchaseOrder; role: PurchaseRole
   } else if (order.status === 'CANCELLED') {
     text =
       role === 'seller'
-        ? `Đơn đã tự huỷ vì quá ${policyOf(order).shipDeadlineHours} giờ chưa gửi hàng. Tiền đã hoàn cho người mua và tin được mở bán lại.`
-        : `Đơn đã tự huỷ vì người bán không gửi hàng trong ${policyOf(order).shipDeadlineHours} giờ. ToyFlow đã hoàn toàn bộ tiền vào ví của bạn.`
+        ? `Đơn đã tự huỷ vì quá ${formatHours(policyOf(order).shipDeadlineHours)} chưa gửi hàng. Tiền đã hoàn cho người mua và tin được mở bán lại.`
+        : `Đơn đã tự huỷ vì người bán không gửi hàng trong ${formatHours(policyOf(order).shipDeadlineHours)}. ToyFlow đã hoàn toàn bộ tiền vào ví của bạn.`
   }
   if (!text) return null
   const walletLink = (order.status === 'COMPLETED' && role === 'seller') || (order.status === 'CANCELLED' && role === 'buyer')
@@ -153,8 +172,8 @@ function WaitingNote({ order, role }: { order: PurchaseOrder; role: PurchaseRole
 }
 
 /**
- * Chi tiết một đơn mua bán (UC12–13). Người bán thấy form gửi hàng khi đơn PAID; người mua thấy nút
- * "Đã nhận & hài lòng" khi đơn SHIPPING. Khi đơn COMPLETED, người mua đánh giá người bán và món đồ (UC24),
+ * Chi tiết một đơn mua bán (UC12–13). Người bán thấy form gửi hàng khi đơn PAID; người mua thấy ô
+ * tải ảnh nhận hàng khi đơn SHIPPING và "Đã nhận & hài lòng" khi đơn DELIVERED. Khi đơn COMPLETED, người mua đánh giá người bán và món đồ (UC24),
  * người bán xem đánh giá nhận được. Server vẫn kiểm tra quyền và trạng thái ở mỗi thao tác.
  */
 export function PurchaseOrderDetailPage() {
@@ -274,17 +293,13 @@ export function PurchaseOrderDetailPage() {
                     {order.shippingInfo.shippedAt && <Row label="Gửi lúc" value={formatDateTime(order.shippingInfo.shippedAt)} />}
                   </dl>
                   {order.shippingInfo.note && <p className="mt-2 text-sm text-tf-ink">“{order.shippingInfo.note}”</p>}
-                  {order.shippingInfo.photos && order.shippingInfo.photos.length > 0 && (
-                    <ul aria-label="Ảnh đóng gói" className="mt-3 flex flex-wrap gap-2">
-                      {order.shippingInfo.photos.map((photo, index) => (
-                        <li key={photo.url}>
-                          <a href={photo.url} target="_blank" rel="noreferrer" className="block size-20 overflow-hidden rounded-lg border border-tf-surface">
-                            <img {...responsiveImage(photo.url, 240)} alt={`Ảnh đóng gói ${index + 1}`} className="size-full object-cover" />
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <PhotoList label="Ảnh đóng gói" photos={order.shippingInfo.photos} />
+                </Card>
+              )}
+
+              {order.receiptPhotos && order.receiptPhotos.length > 0 && (
+                <Card title="Người mua nhận hàng">
+                  <PhotoList label="Ảnh nhận hàng" photos={order.receiptPhotos} />
                 </Card>
               )}
             </div>
@@ -312,6 +327,18 @@ export function PurchaseOrderDetailPage() {
                   <p className="mt-2 text-sm text-tf-ink-muted">Ghi chú: {order.deliveryInfo.notes}</p>
                 )}
               </Card>
+              {order.history && order.history.length > 0 && (
+                <Card title="Lịch sử trạng thái">
+                  <PurchaseHistory order={order} />
+                </Card>
+              )}
+              {/* UC25: phòng chat riêng của đơn, chỉ hai bên */}
+              <OpenChatButton
+                kind="PURCHASE_ORDER"
+                id={order.id}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-tf-primary bg-white px-5 text-sm font-semibold text-tf-primary hover:bg-tf-primary/5 disabled:opacity-60 [&_svg]:size-4"
+                label={role === 'seller' ? 'Nhắn tin với người mua' : 'Nhắn tin với người bán'}
+              />
             </div>
           </div>
         </div>

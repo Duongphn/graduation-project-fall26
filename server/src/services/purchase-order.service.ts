@@ -1,4 +1,6 @@
 import { type ClientSession, type HydratedDocument, type Model, Types } from 'mongoose';
+import { env } from '../config/env.js';
+import { type ResaleOrderStatus } from '../constants/resale-order-status.js';
 import { type RequestActor } from '../types/request-actor.js';
 import { type WalletLedgerPort } from '../interfaces/wallet.ports.js';
 import {
@@ -15,6 +17,7 @@ import {
   DEFAULT_PURCHASE_SETTINGS,
   type PurchaseSettings,
 } from '../constants/system-settings.js';
+import { formatHours } from './rental-time.js';
 import { SystemSettingService } from './system-setting.service.js';
 import { type PurchaseCancelActor } from '../types/order-cancel.types.js';
 import { decidePurchaseCancel } from './purchase-cancel-policy.js';
@@ -23,6 +26,8 @@ import {
   type ConfirmDeliveredInput,
   type ConfirmShippingInput,
   type CreateBuyNowInput,
+  PURCHASE_PHOTO_PATTERN,
+  PURCHASE_PHOTO_URL_PATTERN,
   type QuotePurchasePricingInput,
 } from '../validations/purchase-order.validation.js';
 
@@ -41,11 +46,22 @@ export interface PurchasePricingQuote {
   sellerNet: number;
 }
 
+/** Một lần đổi trạng thái: lúc nào và ai làm (GB-19). SYSTEM là job hẹn giờ, không có userId. */
+export interface PurchaseHistoryEntryDto {
+  status: ResaleOrderStatus;
+  at: string;
+  by: PurchaseCancelSource;
+  userId?: string | undefined;
+}
+
 export interface PurchaseOrderDto {
   id: string;
   code: string;
   buyerId: string;
   sellerId: string;
+  /** Tên hai bên: chỉ có ở chi tiết đơn (GET /:orderId) */
+  buyerName?: string | undefined;
+  sellerName?: string | undefined;
   toyId: string;
   itemDetails: {
     title: string;
@@ -101,6 +117,8 @@ export interface PurchaseOrderDto {
   timer?: {
     dueAt?: string | undefined;
   } | undefined;
+  /** Các lần đổi trạng thái, cũ nhất trước */
+  history: PurchaseHistoryEntryDto[];
   createdAt: string;
 }
 
@@ -158,6 +176,44 @@ export function computePurchasePricing(
     totalPayable: itemPrice + shippingFee,
     sellerNet: itemPrice + shippingFee - platformFee,
   };
+}
+
+/** Ảnh phải do chính người gọi tải lên kho ảnh của ToyFlow (mẫu public_id đã kiểm tra ở validation) */
+function assertOwnPhotos(photos: ConfirmShippingInput['photos'], userId: string): void {
+  const owned = photos.every((photo) => {
+    const cloudName = PURCHASE_PHOTO_URL_PATTERN.exec(photo.url)?.[1];
+    return (
+      PURCHASE_PHOTO_PATTERN.exec(photo.publicId)?.[1] === userId &&
+      (!env.cloudinaryCloudName || cloudName === env.cloudinaryCloudName)
+    );
+  });
+  if (!owned) {
+    throw new AppError(422, 'PURCHASE_PHOTO_NOT_OWNED', 'Ảnh phải do chính bạn tải lên qua ToyFlow.');
+  }
+}
+
+/**
+ * Lịch sử trạng thái dựng từ mốc thời gian lưu trên đơn, nên đơn cũ cũng có. Mỗi bước chỉ một bên làm
+ * được: người mua trả tiền, báo đã giao và xác nhận nhận hàng; người bán gửi hàng; job tự hoàn tất hoặc tự huỷ.
+ */
+function historyOf(doc: IPurchaseOrder): PurchaseHistoryEntryDto[] {
+  const entry = (
+    status: ResaleOrderStatus,
+    at: Date | undefined | null,
+    by: PurchaseCancelSource,
+  ): PurchaseHistoryEntryDto[] => {
+    if (!at) return [];
+    const userId = by === 'BUYER' ? doc.buyerId : by === 'SELLER' ? doc.sellerId : undefined;
+    return [{ status, at: at.toISOString(), by, ...(userId ? { userId: userId.toString() } : {}) }];
+  };
+  return [
+    ...entry('PAID', doc.paidAt, 'BUYER'),
+    ...entry('SHIPPING', doc.shippedAt, 'SELLER'),
+    ...entry('DELIVERED', doc.deliveredAt, 'BUYER'),
+    ...entry('COMPLETED', doc.completedAt, doc.settlement?.autoSettled ? 'SYSTEM' : 'BUYER'),
+    // Đơn huỷ không có `cancellation` là đơn job tự huỷ trước khi có chức năng huỷ
+    ...entry('CANCELLED', doc.cancelledAt, doc.cancellation?.by ?? 'SYSTEM'),
+  ];
 }
 
 const CODE_CHARS = '0123456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -358,21 +414,13 @@ export class PurchaseOrderService {
 
     const { order, toy } = result;
 
-    // 7. Gửi thông báo Domain Event sau khi transaction đã commit thành công
+    // 7. Gửi thông báo Domain Event sau khi transaction đã commit thành công. Chỉ báo người bán (UC13):
+    // người mua là người vừa thao tác, thấy kết quả ngay trên màn hình (UC26 bước 2.1)
     notify({
       type: 'PURCHASE_ORDER',
       to: [toy.ownerId.toString()],
       title: 'Đơn mua mới đã thanh toán',
       body: `Người mua đã thanh toán đơn hàng ${order.code} vào Escrow sàn. Vui lòng chuẩn bị và giao hàng sớm.`,
-      link: `/purchases/${order._id.toString()}`,
-      actorId: actor.userId,
-    });
-
-    notify({
-      type: 'PURCHASE_ORDER',
-      to: [actor.userId],
-      title: 'Mua đồ chơi thành công',
-      body: `Đơn mua ${order.code} đã thanh toán thành công vào Escrow. ToyFlow đang giữ tiền an toàn cho bạn.`,
       link: `/purchases/${order._id.toString()}`,
       actorId: actor.userId,
     });
@@ -424,7 +472,17 @@ export class PurchaseOrderService {
       throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền truy cập đơn hàng này.');
     }
 
-    return this.toDto(order as unknown as IPurchaseOrder);
+    const parties = await User.find({ _id: { $in: [order.buyerId, order.sellerId] } })
+      .select('fullName')
+      .lean();
+    const nameOf = (id: Types.ObjectId) =>
+      parties.find((user) => user._id.toString() === id.toString())?.fullName;
+
+    return {
+      ...this.toDto(order as unknown as IPurchaseOrder),
+      buyerName: nameOf(order.buyerId),
+      sellerName: nameOf(order.sellerId),
+    };
   }
 
   /**
@@ -434,8 +492,12 @@ export class PurchaseOrderService {
     actor: RequestActor,
     page = 1,
     limit = 10,
+    status?: ResaleOrderStatus,
   ): Promise<{ items: PurchaseOrderDto[]; total: number; page: number; limit: number }> {
-    const filter = { buyerId: new Types.ObjectId(actor.userId) };
+    const filter = {
+      buyerId: new Types.ObjectId(actor.userId),
+      ...(status ? { status } : {}),
+    };
     const skip = (Math.max(1, page) - 1) * limit;
 
     const [items, total] = await Promise.all([
@@ -458,8 +520,12 @@ export class PurchaseOrderService {
     actor: RequestActor,
     page = 1,
     limit = 10,
+    status?: ResaleOrderStatus,
   ): Promise<{ items: PurchaseOrderDto[]; total: number; page: number; limit: number }> {
-    const filter = { sellerId: new Types.ObjectId(actor.userId) };
+    const filter = {
+      sellerId: new Types.ObjectId(actor.userId),
+      ...(status ? { status } : {}),
+    };
     const skip = (Math.max(1, page) - 1) * limit;
 
     const [items, total] = await Promise.all([
@@ -493,7 +559,7 @@ export class PurchaseOrderService {
       throw new AppError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
     }
 
-    if (order.sellerId.toString() !== actor.userId && actor.actorType !== 'ADMIN') {
+    if (order.sellerId.toString() !== actor.userId) {
       throw new AppError(403, 'FORBIDDEN', 'Chỉ người bán mới có quyền xác nhận gửi hàng.');
     }
 
@@ -510,7 +576,7 @@ export class PurchaseOrderService {
       throw new AppError(
         409,
         'SHIP_DEADLINE_PASSED',
-        `Đã quá hạn ${policyOf(order).shipDeadlineHours} giờ gửi hàng. Đơn sẽ tự huỷ và hoàn tiền cho người mua.`,
+        `Đã quá hạn ${formatHours(policyOf(order).shipDeadlineHours)} gửi hàng. Đơn sẽ tự huỷ và hoàn tiền cho người mua.`,
       );
     }
 
@@ -522,6 +588,7 @@ export class PurchaseOrderService {
         'Vui lòng tải lên ít nhất 1 ảnh đóng gói hoặc bàn giao.',
       );
     }
+    assertOwnPhotos(input.photos, actor.userId);
     const handedOver =
       order.deliveryMethod === 'LOCAL_PICKUP' || input.carrierName === HAND_DELIVERY_CARRIER;
     if (!handedOver && !input.trackingCode) {
@@ -590,7 +657,7 @@ export class PurchaseOrderService {
       throw new AppError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
     }
 
-    if (order.buyerId.toString() !== actor.userId && actor.actorType !== 'ADMIN') {
+    if (order.buyerId.toString() !== actor.userId) {
       throw new AppError(403, 'FORBIDDEN', 'Chỉ người mua mới có quyền xác nhận đã giao hàng.');
     }
 
@@ -602,6 +669,12 @@ export class PurchaseOrderService {
       );
     }
 
+    // GB-20: người mua cũng phải có ảnh lúc nhận hàng
+    if (input.photos.length === 0) {
+      throw new AppError(400, 'RECEIPT_PHOTO_REQUIRED', 'Vui lòng tải lên ít nhất 1 ảnh nhận hàng.');
+    }
+    assertOwnPhotos(input.photos, actor.userId);
+
     const now = new Date();
     const delivered = await this.purchaseOrderModel.findOneAndUpdate(
       { _id: order._id, status: 'SHIPPING' },
@@ -609,7 +682,7 @@ export class PurchaseOrderService {
         $set: {
           status: 'DELIVERED',
           deliveredAt: now,
-          receiptPhotos: input.photos ?? [],
+          receiptPhotos: input.photos,
           ...(input.note !== undefined ? { receiptNote: input.note } : {}),
         },
       },
@@ -636,7 +709,7 @@ export class PurchaseOrderService {
   }
 
   /**
-   * Buyer bấm "Đã nhận & Hài lòng" (SHIPPING | DELIVERED -> COMPLETED)
+   * Buyer bấm "Đã nhận & Hài lòng" (DELIVERED -> COMPLETED)
    * Chuyển tiền từ Escrow cho Seller (tiền hàng + phí giao, trừ 5% hoa hồng) + Đánh dấu tin Sold
    */
   public async confirmReceived(actor: RequestActor, orderId: string): Promise<PurchaseOrderDto> {
@@ -652,15 +725,24 @@ export class PurchaseOrderService {
         throw new AppError(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng.');
       }
 
-      if (order.buyerId.toString() !== actor.userId && actor.actorType !== 'ADMIN') {
+      if (order.buyerId.toString() !== actor.userId) {
         throw new AppError(403, 'FORBIDDEN', 'Chỉ người mua mới có quyền xác nhận đã nhận hàng.');
       }
 
-      if (order.status !== 'SHIPPING' && order.status !== 'DELIVERED') {
+      // UC14 bước 3, GB-20: ảnh nhận hàng (bước Đã giao) có trước, rồi mới xác nhận và trả tiền
+      if (order.status === 'SHIPPING') {
+        throw new AppError(
+          400,
+          'RECEIPT_PHOTO_REQUIRED',
+          'Vui lòng tải ảnh nhận hàng và xác nhận đã giao trước khi hoàn tất đơn.',
+        );
+      }
+
+      if (order.status !== 'DELIVERED') {
         throw new AppError(
           400,
           'INVALID_ORDER_STATUS',
-          `Chỉ có thể xác nhận nhận hàng khi đơn đang ở trạng thái SHIPPING hoặc DELIVERED (hiện tại: ${order.status}).`,
+          `Chỉ có thể xác nhận nhận hàng khi đơn đang ở trạng thái DELIVERED (hiện tại: ${order.status}).`,
         );
       }
 
@@ -680,13 +762,13 @@ export class PurchaseOrderService {
       actorId: actor.userId,
     });
 
+    // UC14 bước 5: báo cả hai bên. Không truyền actorId, vì notify() bỏ qua người gây ra sự kiện (DEF-IT-42)
     notify({
       type: 'PURCHASE_ORDER',
       to: [actor.userId],
       title: 'Đơn mua đã hoàn tất',
       body: `Cảm ơn bạn đã xác nhận nhận hàng đơn ${updatedOrder.code}. Giao dịch đã kết thúc thành công!`,
       link: `/purchases/${updatedOrder._id.toString()}`,
-      actorId: actor.userId,
     });
 
     return this.toDto(updatedOrder);
@@ -805,19 +887,19 @@ export class PurchaseOrderService {
 
     const link = `/purchases/${cancelled._id.toString()}`;
     const refund = (cancelled.pricing?.totalPayable ?? cancelled.price).toLocaleString('vi-VN');
-    const shipHours = policyOf(cancelled).shipDeadlineHours;
+    const shipHours = formatHours(policyOf(cancelled).shipDeadlineHours);
     notify({
       type: 'PURCHASE_ORDER',
       to: [cancelled.buyerId.toString()],
       title: 'Đơn mua đã huỷ - Đã hoàn tiền',
-      body: `Người bán không gửi đơn ${cancelled.code} trong ${shipHours} giờ. ToyFlow đã hoàn ${refund} đ vào ví của bạn.`,
+      body: `Người bán không gửi đơn ${cancelled.code} trong ${shipHours}. ToyFlow đã hoàn ${refund} đ vào ví của bạn.`,
       link,
     });
     notify({
       type: 'PURCHASE_ORDER',
       to: [cancelled.sellerId.toString()],
       title: 'Đơn bán đã bị huỷ',
-      body: `Đơn ${cancelled.code} đã tự huỷ vì quá ${shipHours} giờ chưa gửi hàng. Tiền đã hoàn cho người mua và tin được mở bán lại.`,
+      body: `Đơn ${cancelled.code} đã tự huỷ vì quá ${shipHours} chưa gửi hàng. Tiền đã hoàn cho người mua và tin được mở bán lại.`,
       link,
     });
     return true;
@@ -855,7 +937,7 @@ export class PurchaseOrderService {
       ]);
       const why =
         opts.by === 'SYSTEM'
-          ? `người bán không gửi hàng trong ${policyOf(order).shipDeadlineHours} giờ`
+          ? `người bán không gửi hàng trong ${formatHours(policyOf(order).shipDeadlineHours)}`
           : opts.by === 'BUYER'
             ? 'người mua hủy đơn'
             : 'người bán hủy đơn';
@@ -1063,6 +1145,7 @@ export class PurchaseOrderService {
           ? { heldAt: doc.payoutHold.heldAt.toISOString(), note: doc.payoutHold.note }
           : undefined,
       timer: doc.timer?.dueAt ? { dueAt: doc.timer.dueAt.toISOString() } : undefined,
+      history: historyOf(doc),
       createdAt: doc.createdAt?.toISOString?.() ?? new Date().toISOString(),
     };
   }

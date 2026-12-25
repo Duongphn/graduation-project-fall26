@@ -39,6 +39,9 @@ export interface VoucherDto {
   updatedAt: Date;
 }
 
+/** MSG29 (R03 V.2): mã không tồn tại, đã tắt hoặc hết hạn */
+const INVALID_VOUCHER_MESSAGE = 'Voucher không hợp lệ hoặc đã hết hạn.';
+
 const usedUpError = () =>
   new AppError(409, 'VOUCHER_USED_UP', 'Used Up - Voucher đã hết lượt sử dụng.');
 
@@ -65,7 +68,7 @@ export const toVoucherDto = (v: IVoucher): VoucherDto => ({
  */
 export function rentalVoucherDiscount(voucher: IVoucher, ctx: RentalVoucherContext): number {
   if (voucher.status === 'disabled') {
-    throw new AppError(409, 'VOUCHER_DISABLED', 'Voucher này đã bị tạm tắt.');
+    throw new AppError(409, 'VOUCHER_DISABLED', INVALID_VOUCHER_MESSAGE);
   }
   if (voucher.status === 'used_up' || voucher.usedCount >= voucher.quantity) {
     throw usedUpError();
@@ -74,7 +77,7 @@ export function rentalVoucherDiscount(voucher: IVoucher, ctx: RentalVoucherConte
     throw new AppError(409, 'VOUCHER_NOT_STARTED', 'Voucher chưa đến thời gian sử dụng.');
   }
   if (ctx.now > voucher.validTo) {
-    throw new AppError(409, 'VOUCHER_EXPIRED', 'Voucher đã hết hạn sử dụng.');
+    throw new AppError(409, 'VOUCHER_EXPIRED', INVALID_VOUCHER_MESSAGE);
   }
 
   const minOrderValue = voucher.minOrderValue ?? 0;
@@ -148,7 +151,7 @@ export async function findVoucherByCode(
     session ?? null,
   );
   if (!voucher) {
-    throw new AppError(404, 'VOUCHER_NOT_FOUND', 'Mã voucher không tồn tại.');
+    throw new AppError(404, 'VOUCHER_NOT_FOUND', INVALID_VOUCHER_MESSAGE);
   }
   return voucher;
 }

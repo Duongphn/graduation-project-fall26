@@ -118,7 +118,7 @@ function DateRange({ from, to, onChange }: DateRangeProps) {
         )}
       </div>
       {error && (
-        <p id={`${id}-error`} role="alert" className="text-sm text-red-600">
+        <p id={`${id}-error`} role="alert" className="text-sm text-tf-error">
           {error}
         </p>
       )}

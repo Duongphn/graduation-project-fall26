@@ -17,11 +17,11 @@ function outcomeOf(withdrawal: WithdrawalRequest): { text: string; tone: string 
     case 'pending':
       return { text: 'ToyFlow sẽ chuyển khoản sau khi duyệt; số tiền đang được tạm giữ.', tone: 'text-tf-ink-muted' }
     case 'completed':
-      return { text: `Đã chuyển về tài khoản của bạn${at}.`, tone: 'text-emerald-700' }
+      return { text: `Đã chuyển về tài khoản của bạn${at}.`, tone: 'text-emerald-700 dark:text-emerald-300' }
     case 'rejected':
       return {
         text: `Đã hoàn ${formatVnd(withdrawal.amount)} vào ví${at}.${withdrawal.notes ? ` Lý do: ${withdrawal.notes}` : ''}`,
-        tone: 'text-red-700',
+        tone: 'text-red-700 dark:text-red-300',
       }
     default:
       return undefined

@@ -44,7 +44,7 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
         {label}
       </label>
       {children}
-      <p id={`${id}-error`} className="mt-1 text-xs text-red-600 empty:hidden">
+      <p id={`${id}-error`} className="mt-1 text-xs text-tf-error empty:hidden">
         {error}
       </p>
     </div>

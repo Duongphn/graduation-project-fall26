@@ -314,6 +314,42 @@ describe('Purchase Order Buy Now API', () => {
     );
   });
 
+  describe('SĐT của đơn tự đến lấy (DEF-ST-54)', () => {
+    const buyPickup = async (recipientPhone?: string) => {
+      const seller = await createUser();
+      const buyer = await createUser();
+      const toy = await createSellToy(seller.id, 100_000);
+      await fund(buyer.id, 500_000);
+      return request(app)
+        .post('/api/v1/purchase-orders/buy-now')
+        .set(authHeader(buyer.id))
+        .send({ toyId: toy.id, deliveryMethod: 'LOCAL_PICKUP', recipientPhone });
+    };
+
+    it.each(['abc', '0212345678', '0112345678', '0412345678', '0612345678', '+84 212 345 678', '093300000', '09330000031'])(
+      'từ chối "%s": 400, không tạo đơn',
+      async (typed) => {
+        const res = await buyPickup(typed);
+        expect(res.status).toBe(400);
+        expect(await PurchaseOrder.countDocuments()).toBe(0);
+      },
+    );
+
+    it.each([
+      [undefined, ''],
+      ['', ''],
+      ['   ', ''],
+      ['0933000003', '0933000003'],
+      ['+84 933 000 003', '0933000003'],
+      ['84933000003', '0933000003'],
+      ['0933.000-003', '0933000003'],
+    ])('nhận "%s", lưu "%s"', async (typed, stored) => {
+      const res = await buyPickup(typed);
+      expect(res.status).toBe(201);
+      expect(res.body.data.deliveryInfo.recipientPhone).toBe(stored);
+    });
+  });
+
   describe('GET /api/v1/purchase-orders/mine and /:orderId', () => {
     it('cho phép xem danh sách đơn đã mua và chi tiết đơn hàng', async () => {
       const seller = await createUser();

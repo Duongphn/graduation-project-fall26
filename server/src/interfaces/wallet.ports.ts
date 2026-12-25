@@ -15,6 +15,8 @@ export interface WalletRecord {
 export interface LedgerEntry {
   walletId: string;
   amount: number;
+  /** Mô tả riêng của dòng này trong lịch sử ví; bỏ trống thì dùng mô tả chung của bút toán */
+  description?: string | undefined;
 }
 
 export interface LedgerReference {

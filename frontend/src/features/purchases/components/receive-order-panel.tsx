@@ -23,8 +23,8 @@ interface PickedPhoto {
 
 /**
  * UC14 người mua:
- * 1) Khi đơn ở trạng thái SHIPPING, người mua có thể tải ảnh nhận hàng và xác nhận Đã giao (POST /:id/deliver).
- * 2) Kiểm tra món đồ rồi bấm "Đã nhận & hài lòng" → POST /purchase-orders/:id/receive.
+ * 1) Đơn SHIPPING: người mua tải ít nhất 1 ảnh nhận hàng rồi xác nhận Đã giao (GB-20, POST /:id/deliver).
+ * 2) Đơn DELIVERED: kiểm tra món đồ rồi bấm "Đã nhận & hài lòng" → POST /purchase-orders/:id/receive.
  */
 export function ReceiveOrderPanel({ order }: { order: PurchaseOrder }) {
   const queryClient = useQueryClient()
@@ -109,7 +109,7 @@ export function ReceiveOrderPanel({ order }: { order: PurchaseOrder }) {
         tất. Nếu món đồ có vấn đề, <strong className="text-tf-ink">đừng xác nhận</strong> và liên hệ ToyFlow.
       </p>
       {order.timer?.dueAt && (
-        <p className="-mt-2 text-sm text-amber-800">
+        <p className="-mt-2 text-sm text-amber-800 dark:text-amber-200">
           Nếu bạn không xác nhận hay khiếu nại, đơn tự hoàn tất lúc {formatDateTime(order.timer.dueAt)}.
         </p>
       )}
@@ -118,7 +118,7 @@ export function ReceiveOrderPanel({ order }: { order: PurchaseOrder }) {
         <div className="flex flex-col gap-3 rounded-xl border border-tf-surface bg-tf-surface/30 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label htmlFor={photoInputId} className="text-sm font-semibold text-tf-ink">
-              Ảnh nhận hàng (tùy chọn, tối đa {MAX_PHOTOS} ảnh)
+              Ảnh nhận hàng (ít nhất 1, tối đa {MAX_PHOTOS} ảnh)
             </label>
             <button
               type="button"
@@ -150,7 +150,7 @@ export function ReceiveOrderPanel({ order }: { order: PurchaseOrder }) {
                     type="button"
                     aria-label="Xoá ảnh"
                     onClick={() => removePhoto(photo.key)}
-                    className="absolute right-0.5 top-0.5 grid size-5 place-items-center rounded-full bg-black/60 text-white"
+                    className="absolute right-0.5 top-0.5 grid size-5 place-items-center rounded-full bg-black/60 text-[#fff]"
                   >
                     <X className="size-3" aria-hidden />
                   </button>
@@ -158,21 +158,25 @@ export function ReceiveOrderPanel({ order }: { order: PurchaseOrder }) {
               ))}
             </ul>
           )}
-          {photoError && <p className="text-xs text-red-700">{photoError}</p>}
+          {photoError && <p role="alert" className="text-xs text-red-700 dark:text-red-300">{photoError}</p>}
           {deliver.isError && (
-            <p role="alert" className="text-xs text-red-700">
+            <p role="alert" className="text-xs text-red-700 dark:text-red-300">
               {getErrorMessage(deliver.error, 'Không xác nhận được đã giao. Vui lòng thử lại.')}
             </p>
           )}
           <button
             type="button"
-            onClick={() =>
+            onClick={() => {
+              if (photos.length === 0) {
+                setPhotoError('Thêm ít nhất 1 ảnh nhận hàng.')
+                return
+              }
               confirmAction({
                 title: 'Xác nhận đã giao hàng?',
                 content: `Đơn ${order.code} được ghi nhận đã giao tới bạn; không hoàn tác được.`,
                 onOk: () => deliver.mutate(),
               })
-            }
+            }}
             disabled={deliver.isPending}
             className="inline-flex h-9 items-center justify-center self-start rounded-full border border-tf-primary px-4 text-xs font-semibold text-tf-primary hover:bg-tf-primary/5 disabled:opacity-50"
           >
@@ -181,34 +185,38 @@ export function ReceiveOrderPanel({ order }: { order: PurchaseOrder }) {
         </div>
       )}
 
-      <label htmlFor={checkId} className="flex cursor-pointer items-start gap-3 rounded-xl border border-tf-surface p-3">
-        <input
-          id={checkId}
-          type="checkbox"
-          checked={checked}
-          onChange={(event) => setChecked(event.target.checked)}
-          className="mt-0.5 size-4 accent-[var(--color-tf-primary)]"
-        />
-        <span className="text-sm text-tf-ink">Tôi đã nhận và kiểm tra món đồ, đúng như mô tả.</span>
-      </label>
+      {order.status === 'DELIVERED' && (
+        <>
+          <label htmlFor={checkId} className="flex cursor-pointer items-start gap-3 rounded-xl border border-tf-surface p-3">
+            <input
+              id={checkId}
+              type="checkbox"
+              checked={checked}
+              onChange={(event) => setChecked(event.target.checked)}
+              className="mt-0.5 size-4 accent-[var(--color-tf-primary)]"
+            />
+            <span className="text-sm text-tf-ink">Tôi đã nhận và kiểm tra món đồ, đúng như mô tả.</span>
+          </label>
 
-      {receive.isError && (
-        <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
-          {getErrorMessage(receive.error, 'Không xác nhận được. Vui lòng thử lại.')}
-        </p>
+          {receive.isError && (
+            <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
+              {getErrorMessage(receive.error, 'Không xác nhận được. Vui lòng thử lại.')}
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              receive.reset()
+              setConfirming(true)
+            }}
+            disabled={!checked || receive.isPending}
+            className="inline-flex h-11 items-center justify-center self-start rounded-full bg-tf-primary px-6 text-sm font-bold text-white hover:bg-tf-primary-container disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Đã nhận &amp; hài lòng
+          </button>
+        </>
       )}
-
-      <button
-        type="button"
-        onClick={() => {
-          receive.reset()
-          setConfirming(true)
-        }}
-        disabled={!checked || receive.isPending}
-        className="inline-flex h-11 items-center justify-center self-start rounded-full bg-tf-primary px-6 text-sm font-bold text-white hover:bg-tf-primary-container disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        Đã nhận &amp; hài lòng
-      </button>
 
       {confirming && (
         <WalletDialog

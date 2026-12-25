@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ThemeProvider } from '../contexts/theme-provider'
+import { chatApi } from '../features/chat/chat-api'
 import { purchaseApi, type PurchaseOrder } from '../features/purchases/purchase-api'
 import { PurchaseOrderDetailPage } from './purchase-order-detail-page'
 
@@ -175,13 +176,75 @@ describe('PurchaseOrderDetailPage', () => {
     expect(screen.getByText('Đã thanh toán (ký quỹ)')).toBeInTheDocument()
   })
 
-  it('buyer of a shipped order: confirms receipt after ticking the check', async () => {
+  it('buyer of a shipped order: needs a receipt photo to mark it delivered, then can confirm (GB-20)', async () => {
+    uploadImage.mockResolvedValue({ url: 'https://res.cloudinary.com/x/receipt.jpg', publicId: 'toyflow/toys/buyer-1/receipt' })
+    const shipped = order({ status: 'SHIPPING', shippedAt: '2026-11-21T05:00:00.000Z' })
+    const delivered = order({
+      status: 'DELIVERED',
+      deliveredAt: '2026-11-22T02:00:00.000Z',
+      receiptPhotos: [{ url: 'https://res.cloudinary.com/x/receipt.jpg', publicId: 'toyflow/toys/buyer-1/receipt' }],
+    })
+    const deliver = vi.spyOn(purchaseApi, 'deliver').mockResolvedValue(delivered)
+    renderAs('buyer-1', shipped)
+
+    const button = await screen.findByRole('button', { name: 'Xác nhận đã giao hàng' })
+    expect(screen.queryByRole('button', { name: 'Đã nhận & hài lòng' })).not.toBeInTheDocument()
+    await userEvent.click(button)
+    expect(screen.getByText('Thêm ít nhất 1 ảnh nhận hàng.')).toBeInTheDocument()
+
+    await userEvent.upload(screen.getByLabelText(/Ảnh nhận hàng/), new File(['x'], 'r.jpg', { type: 'image/jpeg' }))
+    await userEvent.click(button)
+    vi.mocked(purchaseApi.detail).mockResolvedValue(delivered)
+    await userEvent.click(await screen.findByRole('button', { name: 'Xác nhận' }))
+
+    await waitFor(() =>
+      expect(deliver).toHaveBeenCalledWith('o1', {
+        photos: [{ url: 'https://res.cloudinary.com/x/receipt.jpg', publicId: 'toyflow/toys/buyer-1/receipt' }],
+      }),
+    )
+    expect(await screen.findByRole('button', { name: 'Đã nhận & hài lòng' })).toBeDisabled()
+    expect(screen.getByRole('img', { name: 'Ảnh nhận hàng 1' })).toBeInTheDocument()
+  })
+
+  it('DEF-ST-37: shows who made each status change', async () => {
+    renderAs(
+      'buyer-1',
+      order({
+        status: 'COMPLETED',
+        buyerName: 'Vương Giang Trường',
+        sellerName: 'Lê Vũ Cường',
+        history: [
+          { status: 'PAID', at: '2026-11-21T03:00:00.000Z', by: 'BUYER', userId: 'buyer-1' },
+          { status: 'SHIPPING', at: '2026-11-21T05:00:00.000Z', by: 'SELLER', userId: 'seller-1' },
+          { status: 'COMPLETED', at: '2026-11-28T05:00:00.000Z', by: 'SYSTEM' },
+        ],
+      }),
+    )
+    const rows = within(await screen.findByRole('list', { name: 'Lịch sử trạng thái' })).getAllByRole('listitem')
+    expect(rows).toHaveLength(3)
+    expect(rows[0]).toHaveTextContent(/Đã thanh toán.*Người mua · Vương Giang Trường/)
+    expect(rows[1]).toHaveTextContent(/Đang giao.*Người bán · Lê Vũ Cường/)
+    expect(rows[2]).toHaveTextContent(/Hoàn tất.*Hệ thống/)
+  })
+
+  it.each([
+    ['buyer-1', 'Nhắn tin với người bán'],
+    ['seller-1', 'Nhắn tin với người mua'],
+  ])('DEF-UT-15: %s opens the chat of the order', async (userId, label) => {
+    localStorage.setItem('toyflow-access-token', `h.${btoa(JSON.stringify({ userId, role: 'USER' }))}.s`)
+    const open = vi.spyOn(chatApi, 'open').mockReturnValue(new Promise(() => {}))
+    renderAs(userId, order())
+    await userEvent.click(await screen.findByRole('button', { name: label }))
+    await waitFor(() => expect(open).toHaveBeenCalledWith('PURCHASE_ORDER', 'o1'))
+  })
+
+  it('buyer of a delivered order: confirms receipt after ticking the check', async () => {
     const completed = order({ status: 'COMPLETED', completedAt: '2026-11-22T03:00:00.000Z' })
     const receive = vi.spyOn(purchaseApi, 'receive').mockResolvedValue(completed)
     renderAs(
       'buyer-1',
       order({
-        status: 'SHIPPING',
+        status: 'DELIVERED',
         shippedAt: '2026-11-21T05:00:00.000Z',
         shippingInfo: { carrierName: 'Viettel Post', trackingCode: 'VTP123', photos: [{ url: 'https://res.cloudinary.com/x/pack.jpg' }] },
       }),
@@ -214,7 +277,7 @@ describe('PurchaseOrderDetailPage', () => {
     renderAs(
       'buyer-1',
       order({
-        status: 'SHIPPING',
+        status: 'DELIVERED',
         deliveryMethod: 'LOCAL_PICKUP',
         pricing: { itemPrice: 300_000, shippingFee: 0, platformFee: 15_000, totalPayable: 300_000, sellerNet: 285_000 },
         shippedAt: '2026-11-21T05:00:00.000Z',

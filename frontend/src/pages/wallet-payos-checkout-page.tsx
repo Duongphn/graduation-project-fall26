@@ -170,7 +170,7 @@ export function WalletPayosCheckoutPage() {
                 >
                   <Download className="size-3.5" aria-hidden /> Lưu ảnh mã QR
                 </button>
-                {saveFailed && <p className="text-xs text-red-700">Không lưu được ảnh. Hãy chụp màn hình mã QR.</p>}
+                {saveFailed && <p className="text-xs text-red-700 dark:text-red-300">Không lưu được ảnh. Hãy chụp màn hình mã QR.</p>}
                 <ol className="w-full max-w-60 space-y-1.5 text-xs text-tf-ink-muted">
                   <li className="flex items-start gap-2">
                     <Smartphone className="mt-0.5 size-3.5 shrink-0 text-tf-primary" aria-hidden /> Mở app ngân hàng bất kỳ
@@ -218,7 +218,7 @@ export function WalletPayosCheckoutPage() {
                     Đang chờ tiền về… trang tự cập nhật.
                   </>
                 )}
-                {cancel.isError && <span className="text-red-700">Không huỷ được giao dịch. Vui lòng thử lại.</span>}
+                {cancel.isError && <span className="text-red-700 dark:text-red-300">Không huỷ được giao dịch. Vui lòng thử lại.</span>}
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <a

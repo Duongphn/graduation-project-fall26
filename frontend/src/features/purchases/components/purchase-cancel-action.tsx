@@ -37,7 +37,7 @@ export function PurchaseCancelAction({ order, role }: PurchaseCancelActionProps)
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex h-9 items-center gap-2 self-start rounded-full border border-tf-surface bg-white px-4 text-sm font-semibold text-red-700 hover:border-red-300"
+        className="inline-flex h-9 items-center gap-2 self-start rounded-full border border-tf-surface bg-white px-4 text-sm font-semibold text-red-700 dark:text-red-300 hover:border-red-300"
       >
         <Ban className="size-4" aria-hidden /> Huỷ đơn
       </button>

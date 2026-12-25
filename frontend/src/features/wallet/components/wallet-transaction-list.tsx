@@ -33,7 +33,7 @@ export function WalletTransactionList({ transactions }: WalletTransactionListPro
               </span>
             </span>
             <span
-              className={`shrink-0 text-sm font-bold tabular-nums ${isCredit ? 'text-emerald-700' : 'text-tf-ink'}`}
+              className={`shrink-0 text-sm font-bold tabular-nums ${isCredit ? 'text-emerald-700 dark:text-emerald-300' : 'text-tf-ink'}`}
               aria-label={`${isCredit ? 'Cộng' : 'Trừ'} ${formatVnd(transaction.amount)}`}
             >
               {isCredit ? '+' : '−'}

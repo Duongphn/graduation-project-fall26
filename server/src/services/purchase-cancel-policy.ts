@@ -30,7 +30,7 @@ export const decidePurchaseCancel = (
       return {
         allowed: false,
         code: 'PURCHASE_CANCEL_NOT_ALLOWED',
-        message: 'Đơn đã gửi hàng, không thể hủy. Vui lòng mở khiếu nại nếu có vấn đề.',
+        message: 'Đơn đã gửi hàng, không thể hủy. Nếu có vấn đề, vui lòng báo cáo cho ToyFlow.',
       };
 
     case 'PENDING':

@@ -8,10 +8,10 @@ import {
   HAND_DELIVERY_CARRIER,
   PurchaseOrderService,
 } from '../src/services/purchase-order.service.js';
+import { purchasePhotos } from './helpers/purchase-fixtures.js';
 import { authHeader, createUser, fund } from './helpers/rental-fixtures.js';
 import { resetDatabase, startReplSet, stopReplSet } from './helpers/replset.js';
 
-const PHOTOS = [{ url: 'https://res.cloudinary.com/demo/pack.jpg', publicId: 'pack_1' }];
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
@@ -78,25 +78,25 @@ describe('Purchase orders: shipping evidence and deadlines', () => {
 
     it('requires a tracking code when a carrier delivers', async () => {
       const { seller, orderId } = await buy();
-      const res = await ship(orderId, seller.id, { carrierName: 'Viettel Post', photos: PHOTOS });
+      const res = await ship(orderId, seller.id, { carrierName: 'Viettel Post', photos: purchasePhotos(seller.id) });
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('TRACKING_CODE_REQUIRED');
     });
 
     it('accepts no tracking code for hand delivery and for local pickup', async () => {
       const delivery = await buy('DELIVERY');
-      const handed = await ship(delivery.orderId, delivery.seller.id, { carrierName: HAND_DELIVERY_CARRIER, photos: PHOTOS });
+      const handed = await ship(delivery.orderId, delivery.seller.id, { carrierName: HAND_DELIVERY_CARRIER, photos: purchasePhotos(delivery.seller.id) });
       expect(handed.status).toBe(200);
       expect(handed.body.data.status).toBe('SHIPPING');
 
       const pickup = await buy('LOCAL_PICKUP');
-      const picked = await ship(pickup.orderId, pickup.seller.id, { carrierName: HAND_DELIVERY_CARRIER, photos: PHOTOS });
+      const picked = await ship(pickup.orderId, pickup.seller.id, { carrierName: HAND_DELIVERY_CARRIER, photos: purchasePhotos(pickup.seller.id) });
       expect(picked.status).toBe(200);
     });
 
     it('rejects more than 5 photos', async () => {
       const { seller, orderId } = await buy();
-      const photos = Array.from({ length: 6 }, (_, i) => ({ url: `https://res.cloudinary.com/demo/p${i}.jpg` }));
+      const photos = Array.from({ length: 6 }, (_, i) => purchasePhotos(seller.id, `p${i}`)[0]);
       const res = await ship(orderId, seller.id, { carrierName: 'Viettel Post', trackingCode: 'VT1', photos });
       expect(res.status).toBe(400);
     });
@@ -104,7 +104,7 @@ describe('Purchase orders: shipping evidence and deadlines', () => {
     it('refuses to ship after the 48-hour deadline', async () => {
       const { seller, orderId } = await buy();
       await PurchaseOrder.updateOne({ _id: orderId }, { $set: { 'timer.dueAt': new Date(Date.now() - 1000) } });
-      const res = await ship(orderId, seller.id, { carrierName: 'Viettel Post', trackingCode: 'VT1', photos: PHOTOS });
+      const res = await ship(orderId, seller.id, { carrierName: 'Viettel Post', trackingCode: 'VT1', photos: purchasePhotos(seller.id) });
       expect(res.status).toBe(409);
       expect(res.body.error.code).toBe('SHIP_DEADLINE_PASSED');
     });
@@ -147,7 +147,7 @@ describe('Purchase orders: shipping evidence and deadlines', () => {
 
     it('completes a shipped order the buyer did not confirm in 7 days and pays the seller', async () => {
       const { seller, toyId, orderId } = await buy('DELIVERY', 200_000);
-      await ship(orderId, seller.id, { carrierName: 'Viettel Post', trackingCode: 'VT1', photos: PHOTOS }).expect(200);
+      await ship(orderId, seller.id, { carrierName: 'Viettel Post', trackingCode: 'VT1', photos: purchasePhotos(seller.id) }).expect(200);
 
       expect((await service.runDueTimers(new Date(Date.now() + 6 * DAY))).autoCompleted).toBe(0);
       const result = await service.runDueTimers(new Date(Date.now() + 7 * DAY + HOUR));
@@ -167,7 +167,7 @@ describe('Purchase orders: shipping evidence and deadlines', () => {
 
     it('leaves a disputed order alone', async () => {
       const { seller, orderId } = await buy();
-      await ship(orderId, seller.id, { carrierName: 'Viettel Post', trackingCode: 'VT1', photos: PHOTOS }).expect(200);
+      await ship(orderId, seller.id, { carrierName: 'Viettel Post', trackingCode: 'VT1', photos: purchasePhotos(seller.id) }).expect(200);
       await PurchaseOrder.updateOne({ _id: orderId }, { $set: { status: 'DISPUTING' } });
 
       expect(await service.runDueTimers(new Date(Date.now() + 8 * DAY))).toEqual({ cancelled: 0, autoCompleted: 0, failed: 0 });

@@ -128,7 +128,7 @@ export function TopupDialog({ onClose, initialAmount, returnTo }: TopupDialogPro
             />
             <span className="text-sm text-tf-ink-muted">₫</span>
           </div>
-          <p id={errorId} className={`mt-1 text-xs ${showError ? 'text-red-600' : 'text-tf-ink-muted'}`}>
+          <p id={errorId} className={`mt-1 text-xs ${showError ? 'text-tf-error' : 'text-tf-ink-muted'}`}>
             {showError
               ? error
               : `Từ ${formatVnd(TOPUP_MIN_AMOUNT)} đến ${formatVnd(TOPUP_MAX_AMOUNT)} mỗi lần.`}
