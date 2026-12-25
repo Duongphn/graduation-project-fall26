@@ -1,0 +1,6 @@
+__pycache__/
+.venv/
+.pytest_cache/
+# Trọng số model do Dương bàn giao, chưa đưa vào git
+model/*
+!model/.gitkeep
