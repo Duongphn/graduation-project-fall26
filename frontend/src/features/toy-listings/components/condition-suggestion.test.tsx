@@ -19,6 +19,7 @@ const good: ConditionSuggestionResult = {
   confidence: 0.829,
   suggestedCondition: 'Tốt (70–89%)',
   needsManualCheck: false,
+  imageProblem: null,
 }
 
 const renderForm = () => {
@@ -78,6 +79,8 @@ describe('Gợi ý tình trạng trên form đăng tin', () => {
   it.each([
     ['tin cậy thấp', { ...good, confidence: 0.599, suggestedCondition: null, needsManualCheck: true }, /chưa đủ chắc chắn \(59%\)/],
     ['đồ hỏng', { ...good, label: 'hong' as const, suggestedCondition: null, needsManualCheck: true }, /dấu hiệu hỏng/],
+    ['ảnh mờ', { ...good, imageProblem: 'blurry' as const, suggestedCondition: null, needsManualCheck: true }, /quá mờ/],
+    ['ảnh tối', { ...good, label: 'hong' as const, imageProblem: 'dark' as const, suggestedCondition: null, needsManualCheck: true }, /quá tối/],
   ])('%s: yêu cầu tự chọn, không có nút dùng gợi ý', async (_name, result, text) => {
     post.mockResolvedValue(result)
     const { upload } = renderForm()

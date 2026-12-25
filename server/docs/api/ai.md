@@ -112,7 +112,7 @@ Suggests the condition of a toy from its cover photo on the listing form. The pr
 - **Request**: multipart, exactly one `image` (JPG, PNG, WebP, at most 5 MB)
 - **Response (`200 OK`)**:
   ```json
-  { "success": true, "data": { "label": "tot", "confidence": 0.82, "suggestedCondition": "Tốt (70–89%)", "needsManualCheck": false } }
+  { "success": true, "data": { "label": "tot", "confidence": 0.82, "suggestedCondition": "Tốt (70–89%)", "needsManualCheck": false, "imageProblem": null } }
   ```
 
 | Model label | `suggestedCondition` |
@@ -122,6 +122,7 @@ Suggests the condition of a toy from its cover photo on the listing form. The pr
 | `tray_xuoc` | `Cũ nhiều` |
 | `hong` | `null`, the form asks the seller to check the toy |
 | any label below the threshold (0.6) | `null` |
+| any label when `imageProblem` is `dark` or `blurry` | `null`, the form asks for a clearer photo |
 
 The model has no label for `Như mới (90–99%)`, so it never suggests that value.
 

@@ -20,10 +20,10 @@ const URL = '/api/v1/ai/toy-condition';
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
 const bearer = `Bearer ${jwt.sign({ userId: newId().toString(), role: 'USER' }, env.jwtAccessSecret)}`;
 
-const setup = (answer: ToyConditionPrediction | Error, enabled = true) => {
+const setup = (answer: Omit<ToyConditionPrediction, 'imageProblem'> & Partial<ToyConditionPrediction> | Error, enabled = true) => {
   const predict = vi.fn(async () => {
     if (answer instanceof Error) throw answer;
-    return answer;
+    return { imageProblem: null, ...answer };
   });
   const app = createApp({ toyConditionPredictor: { predict }, toyConditionSettings: { enabled } });
   return { app, predict };
@@ -46,12 +46,15 @@ describe('Gợi ý tình trạng đồ chơi từ ảnh', () => {
       confidence: 0.6,
       suggestedCondition: condition,
       needsManualCheck: false,
+      imageProblem: null,
     });
   });
 
   it.each([
     ['dưới ngưỡng 0,6', { label: 'tot', confidence: 0.599 }],
     ['đồ hỏng', { label: 'hong', confidence: 0.95 }],
+    ['ảnh mờ dù tin cậy cao', { label: 'tot', confidence: 0.95, imageProblem: 'blurry' }],
+    ['ảnh tối dù tin cậy cao', { label: 'moi', confidence: 0.95, imageProblem: 'dark' }],
   ] as const)('%s: không gợi ý, phải tự chọn', async (_name, answer) => {
     const res = await send(setup(answer).app);
     expect(res.body.data).toMatchObject({ suggestedCondition: null, needsManualCheck: true });
@@ -117,9 +120,14 @@ describe('ToyConditionClient', () => {
 
   it('gửi ảnh kèm khoá và đọc kết quả', async () => {
     const { client, seen } = await serve(200, '{"label":"tot","confidence":0.8,"needs_manual_check":false}');
-    expect(await client.predict(image)).toEqual({ label: 'tot', confidence: 0.8 });
+    expect(await client.predict(image)).toEqual({ label: 'tot', confidence: 0.8, imageProblem: null });
     expect(seen).toMatchObject({ url: '/predict', key: 'k1' });
     expect(seen.type).toContain('multipart/form-data');
+  });
+
+  it('đọc cảnh báo ảnh mờ', async () => {
+    const { client } = await serve(200, '{"label":"tot","confidence":0.8,"image_problem":"blurry"}');
+    expect((await client.predict(image)).imageProblem).toBe('blurry');
   });
 
   it('phân biệt ảnh hỏng với dịch vụ lỗi', async () => {
