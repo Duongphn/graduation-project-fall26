@@ -40,7 +40,28 @@ export interface ToyCardDto {
     coordinates: [number, number];
   } | null;
   rating: RatingSummary;
+  /** Món cho thuê đang có đơn hoạt động; không có thì đang rảnh */
+  rentalState?: ToyRentalState | undefined;
   createdAt: string;
+}
+
+/** pending: có yêu cầu thuê đang chờ chủ đồ duyệt; rented: chủ đồ đã nhận đơn và đơn chưa kết thúc */
+export type ToyRentalState = 'pending' | 'rented';
+
+/** Hồ sơ chủ đồ trên trang món đồ (R03 III.2.2.1 (4)), không có thông tin liên hệ */
+export interface ToyOwnerStats {
+  avatar?: string | undefined;
+  /** Điểm người thuê và người mua chấm cho chủ đồ */
+  rating: RatingSummary;
+  /** Null khi chủ đồ chưa trả lời tin nhắn nào gần đây */
+  responseMinutes: number | null;
+}
+
+export interface ToyAvailabilityDto {
+  available: boolean;
+  state?: ToyRentalState | undefined;
+  /** Đơn đang giữ món đồ là của chính người xem */
+  myOrderId?: string | undefined;
 }
 
 export interface ToyDetailDto {
@@ -68,7 +89,7 @@ export interface ToyDetailDto {
   owner: {
     id: string;
     displayName: string;
-  };
+  } & Partial<ToyOwnerStats>;
   rating: RatingSummary;
   createdAt: string;
   updatedAt: string;
@@ -103,4 +124,9 @@ export interface ToyCatalogReadPort {
   findActiveDetail(toyId: string): Promise<ToyDetailDto | null>;
   /** Món có đơn thuê chưa kết thúc (mỗi món chỉ có tối đa một đơn hoạt động). */
   hasActiveRental(toyId: string): Promise<boolean>;
+  /** Đơn thuê đang giữ món đồ, để nói rõ chờ duyệt hay đang thuê và có phải của người xem không */
+  findActiveRental?(
+    toyId: string,
+  ): Promise<{ id: string; renterId: string; state: ToyRentalState } | null>;
+  getOwnerStats?(ownerId: string): Promise<ToyOwnerStats | null>;
 }

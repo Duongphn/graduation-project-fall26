@@ -17,12 +17,12 @@ export function ListingStats({ counts }: { counts?: ListingCounts }) {
     <dl className="listing-stats">
       {STATS.map(({ key, label, hint, icon: Icon }) => (
         <div key={key} className={`listing-stat listing-stat--${key}`}>
-          <div className="listing-stat__head">
-            <dt className="listing-stat__label">{label}</dt>
+          <dt className="listing-stat__head">
+            <span className="listing-stat__label">{label}</span>
             <span className="listing-stat__icon">
               <Icon aria-hidden />
             </span>
-          </div>
+          </dt>
           <dd className="listing-stat__value-row">
             <span className="listing-stat__value">{counts ? pad(counts[key]) : '–'}</span>
             <span className="listing-stat__hint">{hint}</span>

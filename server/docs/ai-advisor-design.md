@@ -58,7 +58,7 @@ listing, rental, purchase and payment flows.
 | US-02 | As a parent, I ask a follow-up ("rẻ hơn được không") without repeating myself | The previous filters are kept; only what the parent just said changes |
 | US-03 | As a parent, I ask quick questions about fees, deposit, renting, verification | Answered from the FAQ, without Gemini |
 | US-04 | As a parent, I pick the filters with buttons instead of typing | The filter extraction call is skipped; Gemini is called once |
-| US-05 | As a parent, I still get results when the AI fails | Gemini error, timeout (when `GEMINI_TIMEOUT_MS` is set) or broken JSON: plain search results for the current filters, with a notice |
+| US-05 | As a parent, I still get results when the AI fails | Gemini error, timeout or broken JSON: plain search results for the current filters, with a notice |
 | US-06 | As a parent, I am guided when I ask off topic | A fixed reply inviting a toy question; no search |
 | US-07 | As the team, we know the real AI cost | Each question logs input, output and thinking tokens, number of calls, latency and status |
 | US-08 | As an Admin, I turn the advisor off without affecting other features | `AI_ADVISOR_ENABLED=false` → the endpoint returns `503` |
@@ -104,7 +104,10 @@ Measured on the free tier: about 850 input and 140 output tokens for a question 
 - Per-minute limit for the whole server (`GEMINI_RPM`, default 15): extra requests queue for up to
   30 s, longer waits fall back to plain search results.
 - SDK retries are disabled so a `429` or `503` from Google falls back at once.
-- `GEMINI_TIMEOUT_MS` is optional; empty means wait until Gemini answers or fails.
+- `GEMINI_TIMEOUT_MS` limits the AI calls of one question: 20 s when empty, `0` means no limit. The filter
+  call stops at 40% of it (second 8) and the advice call at 90% (second 18), so the fallback search still
+  answers inside the limit. A retry stays inside the limit of its own step.
+- An unreadable answer (empty, cut, broken JSON) is tried once more with minimal thinking, in both calls.
 
 ## 10. Tests
 

@@ -25,7 +25,7 @@
   }
 
   .favorites-empty__title {
-    @apply text-base font-semibold text-tf-ink dark:text-white;
+    @apply text-base font-semibold text-tf-ink;
   }
 
   .favorites-empty__text {

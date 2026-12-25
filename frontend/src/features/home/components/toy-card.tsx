@@ -2,6 +2,7 @@ import { MapPin } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toyDetailPath } from '../../../routes/paths'
 import { FavoriteButton } from '../../favorites/components/favorite-button'
+import { RENTAL_STATE_LABELS } from '../../toy-catalog/toy-catalog-api'
 import { formatVnd } from '../../toy-listings/format-vnd'
 import type { HomeCategory, PublicToy } from '../home-api'
 import { SKELETON } from '../home-styles'
@@ -32,7 +33,7 @@ export const TOY_CARD_BODY = 'flex flex-1 flex-col gap-1 px-1 py-[14px]'
 const BADGE_CLASSES: Record<PublicToy['listingType'], string> = {
   rent: 'bg-white/95 text-tf-primary dark:bg-night-900/90 dark:text-sky-300',
   sell: 'bg-white/95 text-site-sale dark:bg-night-900/90 dark:text-orange-300',
-  donate: 'bg-white/95 text-tf-secondary dark:bg-night-900/90',
+  donate: 'bg-white/95 text-tf-secondary dark:bg-night-900/90 dark:text-emerald-300',
 }
 
 const PRICE_CLASSES: Record<PublicToy['listingType'], string> = {
@@ -56,6 +57,11 @@ export function ToyCard({ toy, category }: ToyCardProps) {
         >
           {LISTING_TYPE_LABELS[toy.listingType]}
         </span>
+        {toy.rentalState && (
+          <span className="absolute bottom-2 left-2 rounded-md bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-site-ink shadow-sm dark:bg-night-900/90 dark:text-white">
+            {RENTAL_STATE_LABELS[toy.rentalState]}
+          </span>
+        )}
         {/* z-10: nằm trên link phủ thẻ nên bấm ♡ không mở trang chi tiết; ::before nới vùng bấm 32px → 44px */}
         <FavoriteButton toyId={toy.id} toyTitle={toy.title} className="absolute top-2 right-2 z-10 before:absolute before:-inset-1.5 before:content-['']"
         />

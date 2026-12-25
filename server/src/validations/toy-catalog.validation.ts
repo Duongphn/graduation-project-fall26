@@ -286,7 +286,7 @@ const invalid = (message: string) => new AppError(400, 'VALIDATION_ERROR', messa
 /** Tham số query chỉ được xuất hiện một lần, dạng chuỗi (?a=1&a=2 hoặc ?a[x]=1 bị từ chối) */
 function readString(value: unknown, name: string): string | undefined {
   if (value === undefined) return undefined;
-  if (typeof value !== 'string') throw invalid(`${name} must be a single value.`);
+  if (typeof value !== 'string') throw invalid(`Tham số ${name} chỉ được có một giá trị.`);
   const trimmed = value.trim();
   return trimmed === '' ? undefined : trimmed;
 }
@@ -295,7 +295,7 @@ function readEnum<T extends string>(value: unknown, name: string, allowed: reado
   const raw = readString(value, name);
   if (raw === undefined) return undefined;
   if (!(allowed as readonly string[]).includes(raw)) {
-    throw invalid(`${name} must be one of: ${allowed.join(', ')}.`);
+    throw invalid(`Tham số ${name} không hợp lệ. Giá trị cho phép: ${allowed.join(', ')}.`);
   }
   return raw as T;
 }
@@ -304,7 +304,7 @@ function readInteger(value: unknown, name: string, min: number): number | undefi
   const raw = readString(value, name);
   if (raw === undefined) return undefined;
   if (!/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)) || Number(raw) < min) {
-    throw invalid(`${name} must be an integer greater than or equal to ${min}.`);
+    throw invalid(`Tham số ${name} phải là số nguyên từ ${min} trở lên.`);
   }
   return Number(raw);
 }
@@ -315,13 +315,13 @@ export function parseToyCatalogQuery(query: Request['query']): ToyCatalogQuery {
 
   const categoryId = readString(query.categoryId, 'categoryId');
   if (categoryId !== undefined && !mongoose.Types.ObjectId.isValid(categoryId)) {
-    throw invalid('categoryId must be a valid id.');
+    throw invalid('Mã danh mục (categoryId) không hợp lệ.');
   }
 
   const minAge = readInteger(query.minAge, 'minAge', 0);
   const maxAge = readInteger(query.maxAge, 'maxAge', 0);
   if (minAge !== undefined && maxAge !== undefined && minAge > maxAge) {
-    throw invalid('minAge must not be greater than maxAge.');
+    throw invalid('Độ tuổi tối thiểu (minAge) không được lớn hơn độ tuổi tối đa (maxAge).');
   }
 
   const page = readInteger(query.page, 'page', 1) ?? 1;

@@ -42,11 +42,11 @@ describe('Danh mục đồ chơi (toy-catalog.validation)', () => {
     expect(() => parseToyCatalogQuery({ sort: 'cheap' })).toThrow(/sort/);
     expect(() => parseToyCatalogQuery({ page: '0' })).toThrow(/page/);
     expect(() => parseToyCatalogQuery({ minAge: '-1' })).toThrow(/minAge/);
-    expect(() => parseToyCatalogQuery({ minAge: '6', maxAge: '3' })).toThrow(/greater than maxAge/);
+    expect(() => parseToyCatalogQuery({ minAge: '6', maxAge: '3' })).toThrow(/không được lớn hơn/);
   });
 
   it('UT-TC-05 parseToyCatalogQuery: tham số lặp lại (?a=1&a=2) bị từ chối', () => {
-    expect(() => parseToyCatalogQuery({ page: ['1', '2'] })).toThrow(/single value/);
+    expect(() => parseToyCatalogQuery({ page: ['1', '2'] })).toThrow(/chỉ được có một giá trị/);
   });
 
   it('UT-TC-06 parseToyCatalogQuery: categoryId phải hợp lệ', () => {

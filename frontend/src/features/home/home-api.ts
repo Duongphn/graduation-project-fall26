@@ -1,4 +1,5 @@
 import { httpClient } from '../../services/http-client'
+import type { ToyRentalState } from '../toy-catalog/toy-catalog-api'
 import type { Category, ListingType, ToyListing } from '../toy-listings/toy-listing-api'
 
 /** Loại tin trên trang chủ: thêm 'donate' (tin quyên góp, priceOrRate 0) */
@@ -16,6 +17,8 @@ export type PublicToy = Pick<
 > & {
   listingType: PublicListingType
   images: { url: string }[]
+  /** Món cho thuê đang có đơn: chờ chủ đồ duyệt hay đã được thuê; không có là đang rảnh */
+  rentalState?: ToyRentalState
   /**
    * Khu vực gần đúng để hiển thị (vd. "Quận 3, TP.HCM") — KHÔNG phải địa chỉ/toạ độ chính xác.
    * Backend chưa có trường này (model toys mới có toạ độ): chưa có thì thẻ tự ẩn dòng khu vực.

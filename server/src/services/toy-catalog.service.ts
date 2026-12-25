@@ -1,6 +1,7 @@
 import { AppError } from '../utils/app-error.js';
 import type {
   SearchSuggestion,
+  ToyAvailabilityDto,
   ToyCatalogReadPort,
   ToyDetailDto,
   ToySearchQuery,
@@ -128,18 +129,25 @@ export class ToyCatalogService {
     if (!detail) {
       throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin đồ chơi hoặc tin không còn hoạt động.');
     }
-    return detail;
+    const stats = await this.readPort.getOwnerStats?.(detail.owner.id);
+    return stats ? { ...detail, owner: { ...detail.owner, ...stats } } : detail;
   }
 
-  public async getAvailability(toyId: string): Promise<{ available: boolean }> {
+  public async getAvailability(toyId: string, viewerId?: string): Promise<ToyAvailabilityDto> {
     // Tin phải còn hoạt động và chưa bán
     const detail = await this.readPort.findActiveDetail(toyId);
     if (!detail || detail.sold) {
       throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy tin đồ chơi hoặc tin không còn hoạt động.');
     }
 
-    const rented = await this.readPort.hasActiveRental(toyId);
-    return { available: !rented };
+    if (!(await this.readPort.hasActiveRental(toyId))) return { available: true };
+    const rental = await this.readPort.findActiveRental?.(toyId);
+    return {
+      available: false,
+      ...(rental ? { state: rental.state } : {}),
+      // Chỉ người thuê của đơn mới biết đơn nào đang giữ món đồ
+      ...(rental && rental.renterId === viewerId ? { myOrderId: rental.id } : {}),
+    };
   }
 
   public async list(query: ToyCatalogQuery): Promise<ToyCatalogPage> {
@@ -160,7 +168,7 @@ export class ToyCatalogService {
         : this.repository.findNewest(filter, skip, query.limit),
     ]);
 
-    return { items: records.map(toPublicDto), page: query.page, limit: query.limit, total };
+    return { items: await this.withRentalStates(records), page: query.page, limit: query.limit, total };
   }
 
   /**
@@ -172,9 +180,20 @@ export class ToyCatalogService {
     const soldToyIds = await this.ports.getSoldToyIds();
     const records = await this.repository.findByIds({ excludeIds: soldToyIds }, ids);
     const byId = new Map(records.map((record) => [record.id, record]));
-    return ids.flatMap((id) => {
+    const ordered = ids.flatMap((id) => {
       const record = byId.get(id);
-      return record ? [toPublicDto(record)] : [];
+      return record ? [record] : [];
+    });
+    return this.withRentalStates(ordered);
+  }
+
+  /** Thẻ đồ chơi nói rõ món cho thuê đang có người đặt hay đang được thuê (UC06) */
+  private async withRentalStates(records: CatalogToyRecord[]): Promise<PublicToyDto[]> {
+    const rentIds = records.filter((record) => record.listingType === 'rent').map((record) => record.id);
+    const states = rentIds.length > 0 ? await this.ports.getRentalStates?.(rentIds) : undefined;
+    return records.map((record) => {
+      const rentalState = states?.get(record.id);
+      return { ...toPublicDto(record), ...(rentalState ? { rentalState } : {}) };
     });
   }
 

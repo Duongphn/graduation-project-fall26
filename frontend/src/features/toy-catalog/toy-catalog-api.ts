@@ -33,6 +33,13 @@ interface CategoryRef {
   slug: string
 }
 
+export type ToyRentalState = 'pending' | 'rented'
+
+export const RENTAL_STATE_LABELS: Record<ToyRentalState, string> = {
+  pending: 'Đang có yêu cầu thuê',
+  rented: 'Đang được thuê',
+}
+
 export interface ToyCard {
   id: string
   title: string
@@ -48,6 +55,8 @@ export interface ToyCard {
   location?: { type: string; coordinates: [number, number] } | null
   /** Điểm trung bình người thuê chấm; server cũ có thể chưa gửi */
   rating?: RatingSummary
+  /** Món cho thuê đang có đơn: chờ chủ đồ duyệt hay đã được thuê; không có là đang rảnh */
+  rentalState?: ToyRentalState
   createdAt: string
 }
 
@@ -55,7 +64,15 @@ export interface ToyDetail extends Omit<ToyCard, 'primaryImage'> {
   /** 'donate': tin quyên góp (priceOrRate 0), người khác gửi yêu cầu nhận đồ */
   description: string
   images: ToyImage[]
-  owner: { id: string; displayName: string }
+  owner: {
+    id: string
+    displayName: string
+    avatar?: string
+    /** Điểm người thuê và người mua chấm cho chủ đồ */
+    rating?: RatingSummary
+    /** Thời gian trả lời tin nhắn trung bình (phút); null khi chưa trả lời ai gần đây */
+    responseMinutes?: number | null
+  }
   updatedAt: string
   /** Món bán lại đã có đơn mua hoàn tất (DEF-ST-87): trang vẫn mở, hiện "Đã bán", không có nút mua */
   sold?: boolean
@@ -88,8 +105,15 @@ export async function fetchToyDetail(toyId: string): Promise<ToyDetail> {
   return data
 }
 
+export interface ToyAvailability {
+  available: boolean
+  state?: ToyRentalState
+  /** Đơn đang giữ món đồ là của chính người xem */
+  myOrderId?: string
+}
+
 /** Món đồ có đang rảnh để gửi yêu cầu thuê không (mỗi món chỉ có một đơn hoạt động) */
-export async function fetchToyAvailability(toyId: string): Promise<{ available: boolean }> {
-  const { data } = await httpClient.get<{ available: boolean }>(`/toys/${toyId}/availability`)
+export async function fetchToyAvailability(toyId: string): Promise<ToyAvailability> {
+  const { data } = await httpClient.get<ToyAvailability>(`/toys/${toyId}/availability`)
   return data
 }

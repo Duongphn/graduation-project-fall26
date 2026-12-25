@@ -124,7 +124,7 @@
   /* DEF-ST-87: nhãn "Đã bán" cạnh loại tin, màu trung tính để không giống lời mời mua */
   .toy-detail__sold {
     background: var(--pl-ink, #12171f);
-    color: #fff;
+    color: var(--pl-paper, #fff);
     font-weight: 600;
   }
 
@@ -363,6 +363,7 @@
     width: 44px;
     height: 44px;
     border-radius: 50%;
+    object-fit: cover;
     background: var(--pl-navy-soft);
     font-size: 15px;
     font-weight: 700;

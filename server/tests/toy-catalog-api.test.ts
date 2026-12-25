@@ -135,6 +135,19 @@ describe('UC05 Toy Catalog API', () => {
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
     });
 
+    // DEF-ST-56 (R03 IV.2.1): mọi lời báo lỗi 400 của GET /toys bằng tiếng Việt.
+    it.each([
+      'type=gift', 'categoryId=abc', 'categoryIds=abc', 'ageMin=-1', 'ageMin=abc', 'ageMax=1.5', 'ageMin=10&ageMax=5',
+      'minPrice=-1', 'maxPrice=abc', 'minPrice=5&maxPrice=1', 'lat=91&lng=106&radiusKm=5', 'lat=10&lng=106&radiusKm=0',
+      'lat=10', 'sort=cheapest', 'sort=distance', 'page=0', 'page=abc', 'limit=0', 'limit=101',
+    ])('explains ?%s in Vietnamese', async (query) => {
+      const res = await request(app).get(`/api/v1/toys?${query}`);
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).not.toMatch(/\bmust\b|invalid/i);
+      expect(res.body.error.message).toMatch(/[à-ỹđ]/i);
+    });
+
     it('returns 400 when ageMin > ageMax', async () => {
       const res = await request(app).get('/api/v1/toys?ageMin=10&ageMax=5');
 
@@ -479,6 +492,9 @@ describe('GET /api/v1/toys/showcase (home showcase)', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    // DEF-ST-56 (R03 IV.2.1): lời báo lỗi bằng tiếng Việt.
+    expect(response.body.error.message).not.toMatch(/\bmust\b|invalid/i);
+    expect(response.body.error.message).toMatch(/[à-ỹđ]/i);
   });
 
   it('rejects repeated query parameters', async () => {

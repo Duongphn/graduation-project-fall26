@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { ToyCatalogController } from '../controllers/toy-catalog.controller.js';
+import { optionalAuth } from '../middlewares/optional-auth.js';
 import type { ToyCatalogService } from '../services/toy-catalog.service.js';
 
 /**
@@ -15,7 +16,8 @@ export function createToyCatalogRouter(
 
   router.get('/', controller.search);
   router.get('/showcase', controller.list);
-  router.get('/:toyId/availability', controller.getAvailability);
+  // Khách cũng xem được; người đã đăng nhập biết thêm đơn đang giữ món đồ có phải của mình không
+  router.get('/:toyId/availability', optionalAuth, controller.getAvailability);
   router.get('/:toyId', controller.getDetail);
 
   return router;

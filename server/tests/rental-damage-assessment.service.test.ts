@@ -92,6 +92,22 @@ describe('RentalDamageAssessmentService', () => {
     expect(response).toMatchObject({ status: 'COMPLETED', assessment: 'POSSIBLE_DAMAGE', confidence: 0.8 });
   });
 
+  // DEF-ST-98 (STC_AI_17, STC_AI_21): AI đã trả lời thì luôn kèm độ tin cậy và ngưỡng.
+  it.each([
+    ['POOR_IMAGE_QUALITY', { analysisPossible: false }],
+    ['POOR_IMAGE_QUALITY', { assessment: 'INSUFFICIENT_EVIDENCE' as const }],
+    ['NOT_SAME_TOY', { sameToy: false }],
+    ['NOT_COMPARABLE', { comparableViews: false }],
+  ])('trả độ tin cậy và ngưỡng khi AI trả lời %s', async (reason, change) => {
+    const { service } = setup({ ...result(0.35), ...change });
+    await expect(service.assess(actor, orderId.toString())).resolves.toMatchObject({
+      status: 'NEEDS_MANUAL_REVIEW',
+      reason,
+      confidence: 0.35,
+      threshold: 0.8,
+    });
+  });
+
   it('ẩn toàn bộ chi tiết AI và trả kiểm tra bằng mắt khi Gemini lỗi', async () => {
     const { service } = setup(new Error('Gemini unavailable'));
     await expect(service.assess(actor, orderId.toString())).resolves.toEqual({

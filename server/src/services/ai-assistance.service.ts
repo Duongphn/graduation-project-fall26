@@ -46,6 +46,14 @@ const MAX_PRICE = 1_000_000_000;
 const AREA_CHARS = 60;
 const INTRO_CHARS = 400;
 const LISTING_TYPES: readonly AdvisorListingType[] = ['any', 'rent', 'sell'];
+/**
+ * Mốc dừng của từng lần gọi Gemini, tính từ lúc nhận câu hỏi, theo phần của giới hạn cả lượt
+ * (GEMINI_TIMEOUT_MS, mặc định 20 giây): trích bộ lọc dừng ở giây thứ 8, tư vấn dừng ở giây thứ 18,
+ * phần còn lại để trả kết quả tìm kiếm thường trước giây thứ 20 (R03 UC32 bước 5.3).
+ */
+const STEP_DEADLINE_RATIO = Object.freeze({ extract: 0.4, advise: 0.9 });
+type AdvisorStep = keyof typeof STEP_DEADLINE_RATIO;
+const STEP_NAMES: Record<AdvisorStep, string> = { extract: 'trích bộ lọc', advise: 'tư vấn' };
 const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 const REPLIES = Object.freeze({
@@ -58,6 +66,9 @@ const REPLIES = Object.freeze({
   freeToyRedirect:
     'Robo chỉ gợi ý đồ chơi cho thuê hoặc đang bán lại, không tìm đồ chơi miễn phí (0 đồng). Bạn có thể vào mục Quyên góp / Đồ tặng trên ToyFlow để xem hoặc gửi yêu cầu nhận đồ chơi tặng nhé!',
   aiBusy: 'Trợ lý AI đang bận, mình gửi bạn các món phù hợp với bộ lọc hiện tại.',
+  // AI trả lời được nhưng không chọn món nào: không phải AI bận (DEF-ST-113).
+  noPick:
+    'Robo chưa chọn được món nào thật sự hợp với mong muốn của bạn. Đây là các món khớp bộ lọc từ kết quả tìm kiếm thường, không phải do AI chọn.',
   // MSG48 (R03 IV.1.3): AI lỗi khi chưa biết nhu cầu thì không đoán món, mời dùng Tìm kiếm.
   aiUnavailable: 'Trợ lý AI hiện chưa sẵn sàng. Bạn vui lòng dùng chức năng Tìm kiếm nhé.',
   defaultIntro: 'Đây là các món mình thấy phù hợp với bé.',
@@ -118,8 +129,16 @@ const asCategory = (value: unknown, slugs: ReadonlySet<string>): string =>
 const asListingType = (value: unknown): AdvisorListingType =>
   LISTING_TYPES.find((type) => type === value) ?? 'any';
 
-const asArea = (value: unknown): string =>
-  typeof value === 'string' ? truncate(maskPersonalInfo(value), AREA_CHARS) : '';
+/** Giá trị "không có khu vực" mà AI hay điền thay vì bỏ trống (DEF-ST-113). */
+const NO_AREA = new Set([
+  'any', 'all', 'none', 'null', 'undefined', 'unknown', 'n a', 'na', 'khong', 'khong co', 'khong ro', 'bat ky', 'tat ca',
+]);
+
+const asArea = (value: unknown): string => {
+  if (typeof value !== 'string') return '';
+  const key = normalizeVietnamese(value).replace(/[^a-z0-9]+/g, ' ').trim();
+  return !key || NO_AREA.has(key) ? '' : truncate(maskPersonalInfo(value), AREA_CHARS);
+};
 
 export const sanitizeFilters = (
   raw: AdvisorFiltersInput | undefined,
@@ -262,7 +281,6 @@ interface TurnContext {
   userId: string;
   prompt: string;
   startedAt: number;
-  deadlineMs: number | null;
   usage: AdvisorTokenUsage;
 }
 
@@ -302,8 +320,6 @@ export class AiAssistanceService {
       userId: input.userId,
       prompt: message || `[Bộ lọc] ${compactFilters(filters)}`,
       startedAt,
-      deadlineMs:
-        this.deps.settings.timeoutMs !== null ? startedAt + this.deps.settings.timeoutMs : null,
       usage: { input: 0, output: 0, thoughts: 0, calls: 0 },
     };
 
@@ -356,7 +372,7 @@ export class AiAssistanceService {
               responseJsonSchema: EXTRACT_JSON_SCHEMA,
               maxOutputTokens: ADVISOR_LIMITS.extractMaxOutputTokens,
             },
-            'trích bộ lọc',
+            'extract',
           );
           if (extracted.isToyRelated === false) {
             return await this.finish(turn, 'off_topic', REPLIES.offTopic, filters);
@@ -396,12 +412,20 @@ export class AiAssistanceService {
 
       // 5. Lần gọi 2: tư vấn trên tối đa 5 món đã tìm được.
       try {
-        const advice = await this.callJson(turn, {
-          systemInstruction: ADVISE_SYSTEM_PROMPT,
-          prompt: buildAdvisePrompt({ message, filters, toys, relaxation }),
-          responseJsonSchema: ADVISE_JSON_SCHEMA,
-          maxOutputTokens: ADVISOR_LIMITS.adviseMaxOutputTokens,
-        });
+        const advice = await this.callJsonWithRetry(
+          turn,
+          {
+            systemInstruction: ADVISE_SYSTEM_PROMPT,
+            prompt: buildAdvisePrompt({ message, filters, toys, relaxation }),
+            responseJsonSchema: ADVISE_JSON_SCHEMA,
+            maxOutputTokens: ADVISOR_LIMITS.adviseMaxOutputTokens,
+          },
+          'advise',
+        );
+        if (Array.isArray(advice.picks) && advice.picks.length === 0) {
+          this.logger.warn('[ai-advisor] Gemini không chọn món nào, trả kết quả tìm kiếm thường.');
+          return await this.fallback(turn, filters, toys, relaxation, REPLIES.noPick);
+        }
         const picked = pickListedToys(advice.picks, toys, filters.maxPrice);
         if (picked.length === 0) throw new Error('AI không chọn món nào trong danh sách.');
         const intro =
@@ -502,12 +526,13 @@ export class AiAssistanceService {
     filters: AdvisorFilters,
     records: readonly AdvisorToyRecord[],
     relaxation: AdvisorRelaxation,
+    intro: string = REPLIES.aiBusy,
   ): Promise<ToyAdviceDTO> {
     const toys = records.map((toy) => toAdvisorToy(toy, fallbackReason(toy), filters.maxPrice));
     return this.finish(
       turn,
       'fallback',
-      this.composeReply(REPLIES.aiBusy, filters, relaxation, toys),
+      this.composeReply(intro, filters, relaxation, toys),
       filters,
       toys,
     );
@@ -516,12 +541,15 @@ export class AiAssistanceService {
   private async callJson(
     turn: TurnContext,
     request: LlmJsonRequest,
+    step: AdvisorStep,
   ): Promise<Record<string, unknown>> {
     let remainingMs: number | undefined;
-    if (turn.deadlineMs !== null) {
-      remainingMs = turn.deadlineMs - Date.now();
+    const { timeoutMs } = this.deps.settings;
+    if (timeoutMs !== null) {
+      const limitMs = Math.round(timeoutMs * STEP_DEADLINE_RATIO[step]);
+      remainingMs = turn.startedAt + limitMs - Date.now();
       if (remainingMs <= 0) {
-        throw new Error(`Gemini không phản hồi trong giới hạn ${this.deps.settings.timeoutMs} ms.`);
+        throw new Error(`Gemini không phản hồi trong giới hạn ${limitMs} ms.`);
       }
     }
     turn.usage.calls += 1;
@@ -535,21 +563,21 @@ export class AiAssistanceService {
   }
 
   /**
-   * Bước trích bộ lọc: nếu Gemini trả rỗng, bị cắt hoặc JSON hỏng thì thử lại đúng 1 lần với
+   * Nếu Gemini trả rỗng, bị cắt hoặc JSON hỏng thì thử lại đúng 1 lần với
    * suy nghĩ MINIMAL (để phần suy nghĩ không ăn hết maxOutputTokens). Lỗi mạng, timeout, 503
-   * không thử lại: phải về fallback ngay.
+   * không thử lại: phải về fallback ngay. Lần thử lại vẫn nằm trong mốc dừng của bước đó.
    */
   private async callJsonWithRetry(
     turn: TurnContext,
     request: LlmJsonRequest,
-    step: string,
+    step: AdvisorStep,
   ): Promise<Record<string, unknown>> {
     try {
-      return await this.callJson(turn, request);
+      return await this.callJson(turn, request, step);
     } catch (error) {
       if (!(error instanceof LlmOutputError)) throw error;
-      this.logger.warn(`[ai-advisor] Gemini lỗi ở bước ${step}, thử lại 1 lần: ${error.message}`);
-      return this.callJson(turn, { ...request, thinking: 'minimal' });
+      this.logger.warn(`[ai-advisor] Gemini lỗi ở bước ${STEP_NAMES[step]}, thử lại 1 lần: ${error.message}`);
+      return this.callJson(turn, { ...request, thinking: 'minimal' }, step);
     }
   }
 

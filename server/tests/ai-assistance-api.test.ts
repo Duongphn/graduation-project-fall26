@@ -192,6 +192,34 @@ describe('POST /api/v1/ai/toy-advice', () => {
     expect(fresh.status).toBe(200);
   });
 
+  // GB-27, UC32 hậu điều kiện: mọi câu trả lời đều tính lượt, trừ FAQ.
+  it('counts fallback, off-topic and no-result answers toward the daily limit, but not FAQ (DEF-UT-10)', async () => {
+    const statuses = ['ai', 'fallback', 'off_topic', 'no_result'];
+    const log = (status: string) => ({
+      user_id: asker,
+      request_type: 'advisor',
+      status,
+      prompt: 'q',
+      response: 'a',
+      token_usage: { input: 0, output: 0, thoughts: 0, calls: 1 },
+      latency_ms: 1,
+      createdAt: new Date(),
+    });
+    const askOnce = () =>
+      request(appWith(new FakeAdvisorLlm([{ isToyRelated: false }])))
+        .post('/api/v1/ai/toy-advice')
+        .set(auth())
+        .send({ message: 'Hôm nay ăn gì?' });
+
+    await AiRequest.collection.insertMany([
+      ...Array.from({ length: 19 }, (_, index) => log(statuses[index % statuses.length]!)),
+      ...Array.from({ length: 5 }, () => log('faq')),
+    ]);
+    expect((await askOnce()).status).toBe(200);
+    // Câu ngoài chủ đề vừa rồi là lượt thứ 20.
+    expect((await askOnce()).status).toBe(429);
+  });
+
   it.each([
     ['an empty message', { message: '   ' }],
     ['a message over 500 characters', { message: 'a'.repeat(501) }],

@@ -136,12 +136,12 @@ export const listingSchema = z
     hasSmallParts: z.boolean({ error: SMALL_PARTS_REQUIRED_MESSAGE }),
   })
   .superRefine((values, ctx) => {
-    if (Object.values(values.safety).some((ticked) => !ticked)) {
+    if (Object.values(values.safety ?? EMPTY_LISTING_SAFETY).some((ticked) => !ticked)) {
       ctx.addIssue({ code: 'custom', path: ['safety'], message: SAFETY_REQUIRED_MESSAGE })
     }
     const ageError = smallPartsAgeError(values.hasSmallParts, values.minAge)
     if (ageError) ctx.addIssue({ code: 'custom', path: ['minAge'], message: ageError })
-    const range = PRICE_RULES[values.listingType]
+    const range = PRICE_RULES[values.listingType] ?? PRICE_RULES.rent
     if (values.priceOrRate < range.min || values.priceOrRate > range.max) {
       ctx.addIssue({
         code: 'custom',
@@ -159,7 +159,10 @@ export const listingSchema = z
         message: 'Tiền cọc tối thiểu bằng giá thuê một ngày',
       })
     }
-  })
+    // DEF-ST-76 (MSG02): mặc định zod bỏ qua bước này khi còn ô khác sai, nên lỗi tiền cọc và cam kết
+    // chỉ hiện ở lần gửi sau. Luôn chạy để mọi ô bắt buộc báo lỗi cùng lúc; ô còn trống thì các phép
+    // so sánh ở trên không sinh lỗi thứ hai.
+  }, { when: () => true })
 
 export type ListingFormValues = z.infer<typeof listingSchema>
 

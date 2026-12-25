@@ -27,6 +27,14 @@ const TRANSIENT_MANUAL_REASONS = new Set<DamageAssessmentManualReason>([
   'INVALID_RESPONSE',
 ]);
 
+/** Lý do mà AI đã trả lời kèm độ tin cậy: người xem thấy độ tin cậy và ngưỡng (DEF-ST-98). */
+const AI_ANSWERED_MANUAL_REASONS = new Set<DamageAssessmentManualReason>([
+  'LOW_CONFIDENCE',
+  'POOR_IMAGE_QUALITY',
+  'NOT_SAME_TOY',
+  'NOT_COMPARABLE',
+]);
+
 export interface DamageAssessmentSettings {
   enabled: boolean;
   confidenceThreshold: number;
@@ -131,7 +139,7 @@ export class RentalDamageAssessmentService {
           result.usage,
           replaceExisting,
           nextAttempts,
-          reason === 'LOW_CONFIDENCE' ? result.confidence : undefined,
+          AI_ANSWERED_MANUAL_REASONS.has(reason) ? result.confidence : undefined,
         );
       }
 
@@ -300,8 +308,12 @@ export class RentalDamageAssessmentService {
         status: 'NEEDS_MANUAL_REVIEW',
         message: MANUAL_MESSAGE,
         ...(document.manualReviewReason ? { reason: document.manualReviewReason } : {}),
-        ...(document.manualReviewReason === 'LOW_CONFIDENCE' && document.confidence != null
-          ? { confidence: document.confidence, threshold: document.threshold }
+        // Bản ghi cũ của ảnh mờ, khác món… chưa lưu độ tin cậy: vẫn trả ngưỡng.
+        ...(document.manualReviewReason && AI_ANSWERED_MANUAL_REASONS.has(document.manualReviewReason)
+          ? {
+              ...(document.confidence != null ? { confidence: document.confidence } : {}),
+              ...(document.threshold != null ? { threshold: document.threshold } : {}),
+            }
           : {}),
         attempts,
         maxAttempts,

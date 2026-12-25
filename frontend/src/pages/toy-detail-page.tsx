@@ -47,6 +47,13 @@ const initialsOf = (name: string) =>
     .join('')
     .toLocaleUpperCase('vi') || '?'
 
+/** "Thường trả lời trong 45 phút / 3 giờ / 2 ngày" */
+const responseText = (minutes: number) => {
+  if (minutes < 60) return `Thường trả lời trong ${minutes} phút`
+  const hours = Math.round(minutes / 60)
+  return `Thường trả lời trong ${hours < 24 ? `${hours} giờ` : `${Math.round(hours / 24)} ngày`}`
+}
+
 function Shell({ crumb, children }: { crumb?: ToyDetail; children: ReactNode }) {
   return (
     <SiteLayout>
@@ -172,12 +179,20 @@ export function OwnerCard({ toy }: { toy: ToyDetail }) {
   const isOwner = isSignedIn && profile.data?.id === toy.owner.id
   return (
     <section className="tf-card owner-card" aria-label="Chủ đồ chơi">
-      <span className="owner-card__avatar" aria-hidden>
-        {initialsOf(toy.owner.displayName)}
-      </span>
+      {toy.owner.avatar ? (
+        <img src={toy.owner.avatar} alt="" className="owner-card__avatar" />
+      ) : (
+        <span className="owner-card__avatar" aria-hidden>
+          {initialsOf(toy.owner.displayName)}
+        </span>
+      )}
       <div className="owner-card__text">
         <span className="tf-caption">Chủ đồ chơi</span>
         <strong className="owner-card__name">{toy.owner.displayName}</strong>
+        {toy.owner.rating && <RatingSummaryText rating={toy.owner.rating} />}
+        {typeof toy.owner.responseMinutes === 'number' && (
+          <span className="tf-caption">{responseText(toy.owner.responseMinutes)}</span>
+        )}
       </div>
       {!isOwner && (
         <>
