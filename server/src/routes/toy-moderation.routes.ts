@@ -7,6 +7,7 @@ import * as controller from '../controllers/toy-moderation.controller.js';
 import './toy-moderation.openapi.js';
 import {
   approveToyBodySchema,
+  bulkRejectToysBodySchema,
   rejectToyBodySchema,
   toyModerationCountsQuerySchema,
   toyModerationQueueQuerySchema,
@@ -33,6 +34,11 @@ adminToyModerationRouter.get(
   '/:id',
   validateRequest({ params: idParamsSchema }),
   controller.getDetail,
+);
+adminToyModerationRouter.post(
+  '/reject',
+  validateRequest({ body: bulkRejectToysBodySchema }),
+  controller.rejectMany,
 );
 adminToyModerationRouter.post(
   '/:id/approve',

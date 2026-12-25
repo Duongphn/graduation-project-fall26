@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import { useApiMutation } from '../../hooks/useApiMutation'
 import { toyModerationApi } from './api'
-import type { SafetyChecklist, ToyModerationFilters, ToyModerationQueueParams } from './types'
+import type { BulkRejectResult, SafetyChecklist, ToyModerationFilters, ToyModerationQueueParams } from './types'
 
 export const toyModerationKeys = {
   all: ['toy-moderation'] as const,
@@ -69,5 +69,20 @@ export const useRejectToy = ({ onSuccess }: DecisionCallbacks = {}) =>
     successMessage: 'Đã từ chối tin đăng.',
     invalidate: [toyModerationKeys.all],
     invalidateOnConflict: true,
+    onSuccess,
+  })
+
+// Several posts, one reason. The posts that changed meanwhile come back in `failed`, so the caller
+// shows the result itself.
+export const useRejectToys = ({ onSuccess }: { onSuccess: (result: BulkRejectResult) => void }) =>
+  useApiMutation({
+    mutationFn: ({
+      items,
+      reason,
+    }: {
+      items: Array<{ id: string; expectedUpdatedAt: string }>
+      reason: string
+    }) => toyModerationApi.rejectMany(items, reason),
+    invalidate: [toyModerationKeys.all],
     onSuccess,
   })

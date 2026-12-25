@@ -106,6 +106,25 @@ export const rejectToyBodySchema = z
   .openapi('RejectToyRequest');
 export type RejectToyBody = z.infer<typeof rejectToyBodySchema>;
 
+/** One page of the queue at most (paginationQuery allows 100 rows). */
+export const MAX_BULK_REJECT = 100;
+
+// Several posts, one shared reason (R03 II.7.2 step 3.2). There is no bulk approve (GB-48).
+export const bulkRejectToysBodySchema = z
+  .object({
+    items: z
+      .array(z.object({ id: objectIdSchema, expectedUpdatedAt: expectedUpdatedAtField }).strict())
+      .min(1, { error: 'Vui lòng chọn ít nhất một tin đăng.' })
+      .max(MAX_BULK_REJECT, { error: `Chỉ từ chối được tối đa ${MAX_BULK_REJECT} tin một lần.` })
+      .refine((items) => new Set(items.map((item) => item.id.toLowerCase())).size === items.length, {
+        error: 'Danh sách có tin đăng bị lặp.',
+      }),
+    reason: reasonSchema,
+  })
+  .strict()
+  .openapi('BulkRejectToysRequest');
+export type BulkRejectToysBody = z.infer<typeof bulkRejectToysBodySchema>;
+
 // ---- Responses ----
 
 const categorySummarySchema = z
@@ -213,3 +232,13 @@ export const toyModerationDecisionSchema = z
   })
   .openapi('ToyModerationDecision');
 export type ToyModerationDecision = z.infer<typeof toyModerationDecisionSchema>;
+
+export const bulkRejectToysResultSchema = z
+  .object({
+    rejected: z.array(z.string()).openapi({ description: 'Ids of the rejected posts.' }),
+    failed: z
+      .array(z.object({ id: z.string(), code: z.string(), message: z.string() }))
+      .openapi({ description: 'Posts left unchanged, e.g. edited or decided meanwhile.' }),
+  })
+  .openapi('BulkRejectToysResult');
+export type BulkRejectToysResult = z.infer<typeof bulkRejectToysResultSchema>;

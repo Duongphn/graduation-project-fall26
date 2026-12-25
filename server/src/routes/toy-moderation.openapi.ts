@@ -11,6 +11,8 @@ import {
 } from '../validations/common.validation.js';
 import {
   approveToyBodySchema,
+  bulkRejectToysBodySchema,
+  bulkRejectToysResultSchema,
   rejectToyBodySchema,
   toyModerationCountsQuerySchema,
   toyModerationDecisionSchema,
@@ -106,4 +108,24 @@ openApiRegistry.registerPath({
   security: bearerAuthSecurity,
   request: { params: idParamsSchema, body: { content: jsonContent(rejectToyBodySchema) } },
   responses: decisionResponses,
+});
+
+openApiRegistry.registerPath({
+  method: 'post',
+  path: `${BASE}/reject`,
+  tags,
+  summary: 'Reject several pending posts with one shared reason',
+  description:
+    'Each post is decided on its own: one that was edited (TOY_CHANGED), already decided ' +
+    '(TOY_ALREADY_DECIDED) or deleted (TOY_NOT_FOUND) is listed in `failed` and the others are ' +
+    'still rejected. There is no bulk approve (GB-48).',
+  security: bearerAuthSecurity,
+  request: { body: { content: jsonContent(bulkRejectToysBodySchema) } },
+  responses: {
+    200: {
+      description: 'Result for each post',
+      content: jsonContent(successResponseSchema(bulkRejectToysResultSchema)),
+    },
+    ...errorResponses(400, 401, 403),
+  },
 });

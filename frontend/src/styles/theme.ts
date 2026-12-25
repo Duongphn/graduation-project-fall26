@@ -35,8 +35,12 @@ export const antdTheme: ThemeConfig = {
     fontFamily: "'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
   },
   components: {
-    // Text of an empty table.
-    Table: { colorTextDisabled: palette.textMuted },
+    // Text of an empty table; a light tint for selected rows, so muted text on them stays readable.
+    Table: {
+      colorTextDisabled: palette.textMuted,
+      rowSelectedBg: '#f0faf3',
+      rowSelectedHoverBg: '#e3f4e9',
+    },
     Layout: {
       siderBg: palette.sidebar,
       headerBg: palette.surface,
