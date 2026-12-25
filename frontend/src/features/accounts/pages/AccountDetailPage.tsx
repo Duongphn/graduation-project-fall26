@@ -39,7 +39,7 @@ export function AccountDetailPage() {
                 column={{ xs: 1, md: 2 }}
                 items={[
                   { key: 'name', label: 'Họ tên', children: account.fullName },
-                  { key: 'phone', label: 'Số điện thoại', children: account.phone },
+                  { key: 'phone', label: 'Số điện thoại', children: account.phone || '—' },
                   { key: 'email', label: 'Email', children: account.email },
                   { key: 'joined', label: 'Ngày tham gia', children: formatDate(account.createdAt) },
                   {

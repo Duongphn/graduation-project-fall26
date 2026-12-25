@@ -5,7 +5,7 @@ import { findRatingsReceived } from '../repositories/user-rating.repository.js';
 import type { AdminContext } from '../utils/admin-context.js';
 import { toIsoString } from '../utils/dates.js';
 import { notFound } from '../utils/http-errors.js';
-import { maskPhone } from '../utils/phone.js';
+import { maskPhone, visiblePhone } from '../utils/phone.js';
 import { maskEmail } from '../utils/privacy.js';
 import { toMongoPaging } from '../utils/response.js';
 import {
@@ -152,7 +152,7 @@ export const getAccountDetail = async (id: string): Promise<AccountDetail> => {
   const lockedBy = user.lock?.lockedBy;
   return {
     ...toListItem({ ...user, ...counts }, now),
-    phone: user.phone,
+    phone: visiblePhone(user.phone),
     email: user.email,
     lastLoginAt: toIsoString(user.lastLoginAt),
     // Every rating received, as Renter, Owner or Seller (UC24).

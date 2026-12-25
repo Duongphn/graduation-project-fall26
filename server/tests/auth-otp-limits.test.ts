@@ -6,6 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { OtpRequest, User } from '../src/models/index.js';
+import { AuthService } from '../src/services/auth.service.js';
 import { useTestDatabase } from './support/test-database.js';
 
 // R05 TC-SEC-015/016: GB-02 (5-minute codes, 5 codes per hour) and 5 wrong codes cancel the code.
@@ -153,5 +154,41 @@ describe('Google sign-up code resend wait', () => {
     await skipResendWait(googleEmail, 'google_login_2fa');
     expect((await api.post('/api/v1/auth/google/resend-otp').send({ tempToken: tempToken() })).status).toBe(200);
     expect(sendOtpEmail).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Google sign-up (UC01 step 1.1, ITC_AUTH_20 to 22, DEF-IT-09)', () => {
+  const signUp = async (googleEmail: string) => {
+    const service = new AuthService({ sendOtpEmail, sendResetPasswordEmail });
+    vi.spyOn(service as unknown as { verifyGoogleIdToken: () => Promise<unknown> }, 'verifyGoogleIdToken').mockResolvedValue({
+      email: googleEmail, name: 'Người Mới', googleId: `g-${googleEmail}`,
+    });
+    const started = await service.handleGoogleRedirectLogin('token');
+    // The code goes to the Gmail address first; the account does not exist yet.
+    expect(started).toMatchObject({ step: '2FA_OTP_REQUIRED', email: googleEmail });
+    expect(await User.exists({ email: googleEmail })).toBeNull();
+    const otp = await OtpRequest.findOne({ identifier: googleEmail, purpose: 'google_login_2fa' }).lean();
+    return api
+      .post('/api/v1/auth/google/verify-otp')
+      .send({ tempToken: (started as { tempToken: string }).tempToken, otpCode: otp!.otp_code });
+  };
+
+  it('creates the account after the code, without a made-up phone number', async () => {
+    const done = await signUp('google.a@gmail.com');
+    expect(done.status).toBe(200);
+    expect(done.body.data.user.phone).toBe('');
+    const saved = await User.findOne({ email: 'google.a@gmail.com' }).lean();
+    expect(saved).toMatchObject({ googleId: 'g-google.a@gmail.com', status: 'ACTIVE', verificationStatus: 'unverified' });
+    // Not a number anybody can own, and no digits for the Admin's search by phone.
+    expect(saved!.phone).toMatch(/^no-phone:[a-p]{32}$/);
+
+    const profile = await api.get('/api/v1/users/profile').set('Authorization', `Bearer ${done.body.data.tokens.accessToken}`);
+    expect(profile.status).toBe(200);
+    expect(profile.body.data.phone).toBe('');
+    // users.phone is unique: a second Google account must work too.
+    expect((await signUp('google.b@gmail.com')).status).toBe(200);
+    // The internal value is not a sign-in name.
+    const login = await api.post('/api/v1/auth/login').send({ identifier: saved!.phone, password: 'Test@1234' });
+    expect(login.status).toBeGreaterThanOrEqual(400);
   });
 });

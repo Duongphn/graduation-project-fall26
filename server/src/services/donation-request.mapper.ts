@@ -1,6 +1,6 @@
 import { buildPrivateImageUrl } from '../utils/cloudinary-signing.js';
 import { toIsoString } from '../utils/dates.js';
-import { maskPhone } from '../utils/phone.js';
+import { maskPhone, visiblePhone } from '../utils/phone.js';
 import { maskEmail } from '../utils/privacy.js';
 import { counterpartOf, deciderOf, receiverTypeOf } from './donation-request.policy.js';
 import type { DonationRecord, Relations } from '../repositories/donation-request.repository.js';
@@ -108,7 +108,7 @@ const counterpartContact = (record: DonationRecord, relations: Relations, view: 
   }
   if (side === null) return null;
   const user = relations.users.get(String(side === 'DONOR' ? record.donorId : record.requestedBy));
-  return user ? { name: user.fullName, phone: user.phone ?? null } : null;
+  return user ? { name: user.fullName, phone: visiblePhone(user.phone) || null } : null;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;

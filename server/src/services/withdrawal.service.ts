@@ -19,6 +19,7 @@ import { normalizeSearchText } from '../utils/text.js';
 import type { AdminProcessWithdrawalBody, AdminWithdrawalListQuery } from '../validations/wallet.validation.js';
 import { assertWalletNotFrozen } from './account-lock.service.js';
 import { SystemSettingService } from './system-setting.service.js';
+import { visiblePhone } from '../utils/phone.js';
 
 export interface WithdrawalInput {
   amount: number;
@@ -484,7 +485,7 @@ export class WithdrawalService {
         id: uid,
         ...(owner?.fullName ? { fullName: owner.fullName } : {}),
         ...(owner?.email ? { email: owner.email } : {}),
-        ...(owner?.phone ? { phone: owner.phone } : {}),
+        ...(visiblePhone(owner?.phone) ? { phone: visiblePhone(owner?.phone) } : {}),
       },
       checks: {
         isVerified,

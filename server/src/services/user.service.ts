@@ -8,6 +8,7 @@ import type {
 } from '../interfaces/user.ports.js';
 import type { UploadedImageFile } from '../interfaces/identity-verification.ports.js';
 import { FULL_NAME_PATTERN } from '../validations/auth.validation.js';
+import { visiblePhone } from '../utils/phone.js';
 
 const GENDERS: readonly UserGender[] = ['female', 'male', 'other'];
 const BIO_MAX_LENGTH = 200;
@@ -36,7 +37,7 @@ export class UsersService {
       id: user._id.toString(),
       fullName: user.fullName,
       email: user.email,
-      phone: user.phone,
+      phone: visiblePhone(user.phone),
       dateOfBirth: user.dateOfBirth ? user.dateOfBirth.toISOString().slice(0, 10) : null,
       gender: user.gender ?? null,
       bio: user.bio ?? null,

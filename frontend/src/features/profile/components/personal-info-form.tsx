@@ -166,11 +166,13 @@ export function PersonalInfoForm({ profile, onSaved }: PersonalInfoFormProps) {
             Số điện thoại
           </label>
           <div className="tf-affix-input">
-            <input id="profile-phone" className="tf-input tf-input--locked tabular-nums" value={profile.phone} readOnly aria-describedby="profile-phone-hint" />
+            <input id="profile-phone" className="tf-input tf-input--locked tabular-nums" value={profile.phone} placeholder="Chưa có số điện thoại" readOnly aria-describedby="profile-phone-hint" />
             <Lock className="tf-affix-input__icon" aria-hidden />
           </div>
           <p id="profile-phone-hint" className="tf-caption">
-            Số dùng để đăng nhập, chưa đổi được tại đây.
+            {profile.phone
+              ? 'Số dùng để đăng nhập, chưa đổi được tại đây.'
+              : 'Tài khoản tạo bằng Google chưa có số điện thoại. Bạn đăng nhập bằng Google hoặc email.'}
           </p>
         </div>
 

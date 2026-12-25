@@ -1,4 +1,21 @@
+import crypto from 'node:crypto';
+
 // Vietnamese mobile numbers. Stored in E.164 form (+84 and 9 digits), masked in lists (GB-35).
+
+const NO_PHONE_PREFIX = 'no-phone:';
+
+/**
+ * users.phone is required and unique, but a Google sign-up has no number yet (R03 UC01 step 1.1).
+ * The stored value is unique and is not a phone number, so it can never be the number of a real
+ * person (DEF-IT-09). It has no digits, so a search by phone number does not find it either.
+ */
+export const createNoPhoneValue = (): string =>
+  NO_PHONE_PREFIX +
+  crypto.randomUUID().replace(/-/g, '').replace(/\d/g, (digit) => 'ghijklmnop'[Number(digit)]!);
+
+/** The phone number to show: empty when the account has none yet (see createNoPhoneValue). */
+export const visiblePhone = (phone: string | undefined): string =>
+  !phone || phone.startsWith(NO_PHONE_PREFIX) ? '' : phone;
 
 /**
  * A mobile number written the way the address book stores it: 0 + 9 digits, mobile prefix 3/5/7/8/9.
