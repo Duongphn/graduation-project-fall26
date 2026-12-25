@@ -51,9 +51,33 @@
     @apply h-6 w-auto sm:h-7 dark:brightness-[1.6] dark:saturate-[1.1];
   }
 
-  /* Điện thoại (< 440px): header chỉ giữ hình gấu để các nút bên phải (kính lúp, Đăng nhập…) không đè lên chữ */
+  /* Điện thoại (< 460px): header chỉ giữ hình gấu để các nút bên phải (kính lúp, Đăng nhập…) không đè lên chữ */
   .site-header .site-brand__wordmark {
-    @apply max-[439px]:hidden;
+    @apply max-[459px]:hidden lg:max-xl:hidden;
+  }
+
+  /*
+   * Đã đăng nhập: thêm Đơn của tôi, Tin nhắn, Thông báo nên cần nhiều chỗ hơn: chữ ToyFlow chỉ hiện từ md,
+   * nút đăng đồ ẩn ở điện thoại nhỏ (có trong menu tài khoản) và chỉ có chữ khi không chèn lên menu giữa.
+   */
+  .site-header--signed-in .site-brand__wordmark {
+    @apply max-md:hidden;
+  }
+
+  .site-header--signed-in .site-post-button {
+    @apply max-[419px]:hidden;
+  }
+
+  .site-header--signed-in .site-brand__mark {
+    @apply max-[419px]:h-9;
+  }
+
+  .site-header--signed-in .site-header__end {
+    @apply max-[419px]:gap-0;
+  }
+
+  .site-header--signed-in .site-post-button span {
+    @apply xl:max-[1439px]:hidden;
   }
 
   .site-brand--lg .site-brand__mark {
@@ -123,13 +147,17 @@
     @apply size-4;
   }
 
-  /* Màn hẹp: chỉ còn dấu + (link vẫn có aria-label) */
+  /* Màn hẹp và lg (có thêm menu giữa): chỉ còn dấu + (link vẫn có aria-label) */
   .site-post-button span {
-    @apply hidden sm:inline;
+    @apply hidden md:inline lg:max-xl:hidden;
   }
 
   .site-avatar {
     @apply ml-1 grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border border-transparent bg-site-primary text-white transition-[border-color,box-shadow] duration-200 hover:border-site-primary/40 hover:shadow-[0_0_0_3px_rgb(20_40_75/0.12)] focus-ring dark:border-night-700 dark:bg-night-800 dark:text-slate-300;
+  }
+
+  .site-avatar__image {
+    @apply size-full rounded-full object-cover;
   }
 
   .site-avatar svg {
@@ -176,11 +204,11 @@
   }
 
   .account-menu__link--danger {
-    @apply mt-1 border-t border-site-line pt-3 text-tf-error dark:border-night-700;
+    @apply mt-1 border-t border-site-line pt-3 text-tf-error dark:border-night-700 dark:text-rose-300;
   }
 
   .account-menu__link--danger svg {
-    @apply text-tf-error;
+    @apply text-tf-error dark:text-rose-300;
   }
 
   .notification-menu__heading {
@@ -295,7 +323,7 @@
   }
 
   .site-menu__retry {
-    @apply cursor-pointer font-semibold text-site-primary underline;
+    @apply cursor-pointer font-semibold text-site-primary underline dark:text-indigo-300;
   }
 
   /* ---------- Footer ---------- */

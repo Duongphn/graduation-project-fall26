@@ -79,14 +79,15 @@ These endpoints do not require authentication (`request.auth`).
     "updatedAt": "2026-10-14T..."
   }
   ```
-- **Privacy & Status Guard**: Returns `404` for listings that are not `active`, missing, or marked as sold. Owner information strictly exposes only `id` and `displayName` (`fullName`).
+- **Privacy & Status Guard**: Returns `404` for listings that are not `active`, missing, or marked as sold. Owner information exposes only `id`, `displayName` (`fullName`) and the public profile figures `avatar`, `rating { average, count }`, `responseMinutes` (average time to answer a chat message, `null` when unknown); never contact details.
 
 #### 3. Get Rental Availability
 - **Method / Path**: `GET /api/v1/toys/:toyId/availability` (no query parameters)
 - **Response Shape (`200 OK`)**:
   ```json
-  { "available": false }
+  { "available": false, "state": "pending", "myOrderId": "670d..." }
   ```
+  `state` (only when not available): `pending` while a request waits for the Owner, `rented` after acceptance. `myOrderId` only when the signed-in caller is the Renter of that order (the token is optional).
 - **Availability Rules**: `available` is `false` while the toy has a non-terminal rental order (each toy has at most one active order), otherwise `true`. Returns `404` for missing, inactive or sold listings.
 
 #### 4. Home Page Showcase
@@ -120,7 +121,7 @@ These endpoints do not require authentication (`request.auth`).
     "total": 1
   }
   ```
-  `depositPrice` is present only for rent listings. Invalid parameters return `400 VALIDATION_ERROR`.
+  `depositPrice` is present only for rent listings. `rentalState` (`pending` | `rented`) is present on toy cards, here and in search, while a rent listing has an active order. Invalid parameters return `400 VALIDATION_ERROR`.
 
 ---
 

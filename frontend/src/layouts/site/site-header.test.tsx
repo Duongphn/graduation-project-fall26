@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThemeProvider } from '../../contexts/theme-provider'
 import { PATHS } from '../../routes/paths'
 import { httpClient } from '../../services/http-client'
+import { saveSession, updateStoredUser } from '../../services/token-storage'
 import { renderWithProviders } from '../../test/render'
 import { SiteHeader } from './site-header'
 
@@ -53,6 +54,46 @@ describe('Mục đang chọn ở menu header', () => {
     expect(isCurrent(nav, 'Mua lại')).toBe(true)
     expect(isCurrent(nav, 'Thuê đồ chơi')).toBe(false)
     expect(isCurrent(nav, 'Quyên góp')).toBe(false)
+  })
+})
+
+describe('Nút trên header khi đã đăng nhập', () => {
+  const AVATAR = 'https://res.cloudinary.com/demo/image/upload/v1/avatar.jpg'
+  const signIn = (avatar?: string) =>
+    saveSession({ accessToken: 'h.eyJyb2xlIjoiVVNFUiJ9.s', user: { id: 'u1', fullName: 'An', avatar } }, true)
+  const accountImage = () => screen.getByRole('button', { name: 'Tài khoản của tôi' }).querySelector('img')
+
+  it('có link thẳng tới đơn (DEF-ST-18, R03 IV.2.1); khách không thấy', () => {
+    renderHeaderAt('/')
+    expect(screen.queryByRole('link', { name: 'Đơn của tôi' })).toBeNull()
+    act(() => signIn())
+    expect(screen.getByRole('link', { name: 'Đơn của tôi' })).toHaveAttribute('href', PATHS.myRentals)
+  })
+
+  it('nút tài khoản hiện ảnh đại diện, đổi ảnh thì cập nhật ngay (DEF-ST-75)', () => {
+    signIn(AVATAR)
+    renderHeaderAt('/')
+    expect(accountImage()?.getAttribute('src')).toContain('v1/avatar.jpg')
+
+    act(() => updateStoredUser({ avatar: 'https://example.com/moi.png' }))
+    expect(accountImage()).toHaveAttribute('src', 'https://example.com/moi.png')
+  })
+
+  it('chưa có ảnh hoặc ảnh lỗi thì hiện biểu tượng người', () => {
+    signIn()
+    renderHeaderAt('/')
+    expect(accountImage()).toBeNull()
+
+    act(() => updateStoredUser({ avatar: 'https://example.com/hong.png' }))
+    fireEvent.error(accountImage()!)
+    expect(accountImage()).toBeNull()
+  })
+
+  it('hồ sơ của tài khoản khác không ghi đè người đang đăng nhập', () => {
+    signIn(AVATAR)
+    renderHeaderAt('/')
+    act(() => updateStoredUser({ id: 'u2', fullName: 'Bình', avatar: 'https://example.com/binh.png' }))
+    expect(accountImage()?.getAttribute('src')).toContain('v1/avatar.jpg')
   })
 })
 

@@ -4,7 +4,7 @@ import type {
   IdentityStatus,
   ListingType,
   ReportStatus,
-  ToyStatus,
+  ToyModerationStatus,
   UserStatus,
   VisibilityStatus,
   WithdrawalStatus,
@@ -28,6 +28,8 @@ export const statusStyles = {
     pending: { label: 'Chờ duyệt', tone: 'warning' },
     active: { label: 'Đang hiển thị', tone: 'success' },
     hidden: { label: 'Đã ẩn', tone: 'default' },
+    // Not stored: a hidden post with a reject reason.
+    rejected: { label: 'Bị từ chối', tone: 'error' },
   },
   identity: {
     unverified: { label: 'Chưa xác minh', tone: 'default' },
@@ -74,7 +76,7 @@ export const statusStyles = {
     rejected: { label: 'Đã từ chối', tone: 'error' },
   },
 } as const satisfies {
-  toy: StatusMap<ToyStatus>
+  toy: StatusMap<ToyModerationStatus>
   identity: StatusMap<IdentityStatus>
   user: StatusMap<UserStatus>
   visibility: StatusMap<VisibilityStatus>

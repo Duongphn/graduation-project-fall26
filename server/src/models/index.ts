@@ -24,6 +24,7 @@ export {
   type ReviewDirection,
   type ReviewOrderType,
 } from './review.model.js';
+export { SignInAttempt, type ISignInAttempt } from './sign-in-attempt.model.js';
 export { SystemSetting, type ISystemSetting } from './system-setting.model.js';
 export { Toy, type IToy } from './toy.model.js';
 export { ToyBoxItem, type IToyBoxItem } from './toy-box-item.model.js';
