@@ -594,6 +594,7 @@
   .rental-detail__head {
     grid-area: head;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 16px;
     min-width: 0;
@@ -609,7 +610,138 @@
   }
 
   .rental-detail__heading {
+    flex: 1;
     min-width: 0;
+  }
+
+  /* Thanh bảy bước: cột đều nhau trên máy tính, danh sách dọc trên điện thoại */
+  .rental-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    font-size: 13px;
+    color: var(--rp-muted);
+  }
+
+  .rental-progress li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .rental-progress li > span:first-child {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--rp-rule-strong);
+    border-radius: 50%;
+    background: var(--rp-paper);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .rental-progress svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .rental-progress .is-done > span:first-child {
+    border-color: var(--rp-green);
+    background: var(--rp-green);
+    color: var(--rp-paper);
+  }
+
+  .rental-progress .is-current {
+    font-weight: 700;
+    color: var(--rp-ink);
+  }
+
+  .rental-progress .is-current:not(.is-done) > span:first-child {
+    border-color: var(--rp-navy);
+    background: var(--rp-navy);
+    color: var(--rp-paper);
+  }
+
+  @media (min-width: 768px) {
+    .rental-progress {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+
+    .rental-progress li {
+      flex-direction: column;
+      gap: 6px;
+      text-align: center;
+    }
+  }
+
+  .rental-progress__dispute {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: var(--rp-red-soft);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--rp-red);
+  }
+
+  .rental-progress__dispute svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+
+  /* Địa chỉ nhận đồ */
+  .rental-delivery {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 14px;
+    font-style: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .rental-delivery span {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .rental-delivery svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-top: 3px;
+    color: var(--rp-muted);
+  }
+
+  .rental-delivery__edit {
+    align-self: flex-start;
+    margin-top: 12px;
+  }
+
+  .rental-delivery__picker {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .rental-delivery__picker label {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .rental-delivery__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   .rental-detail__meta {

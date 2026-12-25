@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import {
   RENTER_COMPLAINT_HOURS,
   type DisputeStatus,
+  type HandoverMethod,
   type RentalGroup,
   type RentalOrder,
   type RentalRole,
@@ -130,6 +131,34 @@ export const estimateLateFee = (order: Pick<RentalOrder, 'period' | 'pricing'>, 
   const lateDays = now > dueAt ? Math.ceil((now - dueAt) / DAY_MS) : 0
   const lateFee = Math.min(lateDays * order.pricing.dailyRate, order.pricing.depositAmount)
   return { lateDays, lateFee }
+}
+
+/** Bảy bước của một đơn thuê (R03 III.4.1.2 (1)); trạng thái chỉ đi tới */
+export const RENTAL_STEPS = ['PENDING', 'ACCEPTED', 'PAID', 'SHIPPING', 'IN_USE', 'RETURNING', 'COMPLETED'] as const satisfies readonly RentalStatus[]
+
+/** Hệ thống tự chuyển trạng thái khi hết hạn (note "system:<timer>" ở server) */
+const SYSTEM_NOTES: Record<string, string> = {
+  OWNER_RESPONSE: 'Chủ đồ không phản hồi trong thời hạn.',
+  PAYMENT: 'Người thuê không thanh toán trong thời hạn.',
+  RECEIPT_CONFIRM: 'Người thuê không xác nhận trong thời hạn nên hệ thống tự xác nhận đã nhận đồ.',
+  SETTLEMENT: 'Chủ đồ không kiểm tra trong thời hạn nên đơn được quyết toán là còn tốt.',
+}
+
+/** Ghi chú lịch sử cho người đọc: đổi mã nội bộ của server ("cancel:RENTER: …", "system:PAYMENT") thành câu tiếng Việt */
+export const historyNoteText = (note: string | undefined): string | undefined => {
+  if (!note) return undefined
+  const cancel = /^cancel:(?:RENTER|OWNER):\s*([\s\S]*)$/.exec(note)
+  if (cancel) return cancel[1] ? `Lý do huỷ: ${cancel[1]}` : undefined
+  const system = /^system:(\w+)/.exec(note)
+  return system ? SYSTEM_NOTES[system[1]] : note
+}
+
+/** "Giao tận nơi, GHN, mã vận đơn GHN123" / "Người thuê đến lấy" */
+export const handoverMethodText = (how: { method?: HandoverMethod; carrierName?: string; trackingCode?: string }) => {
+  if (how.method === 'LOCAL_PICKUP') return 'Người thuê đến lấy'
+  const carrier = how.carrierName?.trim()
+  const tracking = how.trackingCode?.trim()
+  return ['Giao tận nơi', carrier, tracking && `mã vận đơn ${tracking}`].filter(Boolean).join(', ')
 }
 
 /** Tỷ lệ phí huỷ mặc định của server (cấu hình được): % tiền thuê khi người thuê huỷ đơn đã thanh toán */

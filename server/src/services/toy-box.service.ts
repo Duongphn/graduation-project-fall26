@@ -28,7 +28,7 @@ interface Acquisition {
 }
 
 const itemNotFound = () =>
-  new AppError(404, 'TOY_BOX_ITEM_NOT_FOUND', 'Không tìm thấy món đồ trong Toy box.');
+  new AppError(404, 'TOY_BOX_ITEM_NOT_FOUND', 'Không tìm thấy món đồ trong Tủ đồ chơi.');
 
 const DUPLICATE_KEY = 11000;
 /** Lỗi trùng khóa duy nhất (kể cả insertMany không thứ tự mà mọi lỗi con đều là trùng khóa). */
@@ -120,12 +120,13 @@ export class ToyBoxService {
 
   public async list(userId: string, filter: ToyBoxFilter = 'all'): Promise<ToyBoxItemDto[]> {
     await this.syncAcquisitions(userId);
-    const [items, children] = await Promise.all([
+    const [stored, children] = await Promise.all([
       ToyBoxItem.find({ userId, status: { $ne: 'removed' } })
         .sort({ acquiredAt: -1, _id: -1 })
         .lean(),
       this.loadChildren([userId]),
     ]);
+    const items = await this.releaseDeletedPosts(stored);
     const now = this.now();
     const userChildren = children.get(userId) ?? [];
     const categoryNames = await this.loadCategoryNames(items.map((i) => i.snapshot.categoryId));
@@ -206,7 +207,7 @@ export class ToyBoxService {
         throw new AppError(
           409,
           'RELIST_LISTING_ALREADY_LINKED',
-          'Tin đăng này đã được gắn với một món khác trong Toy box.',
+          'Tin đăng này đã được gắn với một món khác trong Tủ đồ chơi.',
         );
       }
       throw error;
@@ -276,7 +277,7 @@ export class ToyBoxService {
           outgrown.length === 1
             ? `Bé nhà bạn đã lớn hơn độ tuổi phù hợp của "${outgrown[0]!.snapshot.title}". ` +
               'Hãy đăng lại để cho thuê, bán hoặc quyên góp nhé!'
-            : `Bé nhà bạn đã lớn hơn độ tuổi phù hợp của ${outgrown.length} món trong Toy box. ` +
+            : `Bé nhà bạn đã lớn hơn độ tuổi phù hợp của ${outgrown.length} món trong Tủ đồ chơi. ` +
               'Hãy đăng lại để cho thuê, bán hoặc quyên góp nhé!',
         link: notificationLinks.toyBox(),
       });
@@ -345,7 +346,50 @@ export class ToyBoxService {
       status: { $ne: 'removed' },
     }).lean();
     if (!item) throw itemNotFound();
-    return item;
+    const [current] = await this.releaseDeletedPosts([item]);
+    return current!;
+  }
+
+  /**
+   * Tin đăng lại đã bị xóa: món đồ về lại Tủ đồ chơi (in_box) để đăng lại được. Nếu tin đó đã bán
+   * hoặc tặng xong rồi mới xóa thì người dùng không còn giữ đồ: vẫn là đã đăng lại, chỉ bỏ link tới
+   * tin không còn. Kiểm tra khi đọc nên áp dụng cả cho tin đã xóa từ trước.
+   */
+  private async releaseDeletedPosts(items: IToyBoxItem[]): Promise<IToyBoxItem[]> {
+    const relistedIds = items.flatMap((item) =>
+      item.status === 'relisted' && item.relistedToyId ? [item.relistedToyId] : [],
+    );
+    if (relistedIds.length === 0) return items;
+    const existing = new Set(
+      (await Toy.find({ _id: { $in: relistedIds } }, { _id: 1 }).lean()).map((toy) =>
+        toy._id.toString(),
+      ),
+    );
+    const goneIds = relistedIds.filter((id) => !existing.has(id.toString()));
+    if (goneIds.length === 0) return items;
+
+    const [sold, donated] = await Promise.all([
+      PurchaseOrder.find({ toyId: { $in: goneIds }, status: 'COMPLETED' }, { toyId: 1 }).lean(),
+      DonationRequest.find({ toyId: { $in: goneIds }, status: 'completed' }, { toyId: 1 }).lean(),
+    ]);
+    const gone = new Set(goneIds.map(String));
+    const handedOver = new Set([...sold, ...donated].map((order) => order.toyId.toString()));
+
+    return Promise.all(
+      items.map(async (item) => {
+        const toyId = item.status === 'relisted' ? item.relistedToyId?.toString() : undefined;
+        if (!toyId || !gone.has(toyId)) return item;
+        const { relistedToyId, ...withoutLink } = item;
+        if (handedOver.has(toyId)) return withoutLink;
+        const released = await ToyBoxItem.findOneAndUpdate(
+          { _id: item._id, status: 'relisted', relistedToyId },
+          { $set: { status: 'in_box' }, $unset: { relistedToyId: 1, relistedAs: 1, relistedAt: 1 } },
+          { new: true },
+        ).lean();
+        // Vừa được thao tác khác cập nhật: dùng bản mới nhất.
+        return released ?? (await ToyBoxItem.findById(item._id).lean()) ?? withoutLink;
+      }),
+    );
   }
 
   private assertInBox(item: IToyBoxItem): void {

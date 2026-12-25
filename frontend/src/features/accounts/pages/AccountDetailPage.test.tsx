@@ -107,6 +107,12 @@ describe('AccountDetailPage (R03 III.7.2.1 (5)-(7))', () => {
     expect(within(metrics).getByText('Số vi phạm')).toBeInTheDocument()
   })
 
+  it('shows the average rating with one decimal (DEF-ST-78)', async () => {
+    detail.mockResolvedValue({ ...account, averageRating: 5 })
+    renderPage()
+    expect(await screen.findByText('5,0 / 5')).toBeInTheDocument()
+  })
+
   it('lists every source of breach with its date and a link to its report or dispute', async () => {
     renderPage()
 

@@ -36,6 +36,28 @@ const GAPPED_PHONE_DIGITS = /^(?:0|84)(?:[35789]\d{8}|2\d{9})$/;
 const DATE_OR_TIME = /^(?:\d{1,2}[.-]\d{1,2}(?:[.-]\d{2,4})?|\d{4}-\d{1,2}-\d{1,2})$/;
 const MAX_PHONE_DIGITS = 12;
 
+// "84 912  345 678": 84 followed by a space, with groups of mixed gaps. Only spaces may join these
+// groups and no currency may follow, so a price range ("84 500 - 120 000đ") stays readable.
+const SPACED_84 = /^84[^\S\r\n]\d/;
+const SPACES = /^[^\S\r\n]+$/;
+const CURRENCY_NEXT = /^\s*(?:₫|(?:đ|đồng|vn[dđ]|k|nghìn|ngàn|tr|triệu)(?![\p{L}\p{N}]))/iu;
+
+// A bank account number in groups with wide gaps ("STK 1903  6688  9999") only counts next to a word
+// that announces an account, because three plain numbers may be sizes or years.
+const BANK_NAMES =
+  'vietcombank|vietinbank|techcombank|agribank|bidv|mbbank|mb bank|tpbank|vpbank|sacombank|acb';
+const ACCOUNT_BEFORE = new RegExp(
+  `(?<![a-z0-9])(?:stk|so tk|tk|so tai khoan|tai khoan|${BANK_NAMES})(?![a-z])[^0-9,.;!?]{0,20}$`,
+);
+const ACCOUNT_AFTER = new RegExp(`^[\\s,(:-]*(?:${BANK_NAMES})(?![a-z])`);
+const MIN_ACCOUNT_DIGITS = 9;
+const MAX_ACCOUNT_DIGITS = 19;
+
+// Codes of a rental, a purchase or a dispute ("RO261119123456", "PO261119-12345"): date + random
+// characters. A code that happens to hold only digits is not a phone or account number.
+const ORDER_CODE =
+  /(?<![\p{L}\p{N}])(?:RO|PO|DP)2\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?:-[0-9A-Z]{5}|[0-9A-Z]{6})(?![\p{L}\p{N}])/gu;
+
 const onlyDigits = (value: string): string => value.replace(/\D/g, '');
 
 interface DigitRun {
@@ -49,7 +71,8 @@ interface DigitRun {
 const phoneEnd = (text: string, groups: DigitRun[], first: number): number => {
   const head = groups[first]!;
   if (PHONE_DIGITS.test(onlyDigits(head.text))) return first;
-  const startsLikePhone = /^[0+]/.test(head.text) || head.text === '84';
+  const spaced84 = SPACED_84.test(head.text);
+  const startsLikePhone = /^[0+]/.test(head.text) || head.text === '84' || spaced84;
   if (!startsLikePhone || DATE_OR_TIME.test(head.text)) return -1;
 
   let digits = onlyDigits(head.text);
@@ -58,6 +81,7 @@ const phoneEnd = (text: string, groups: DigitRun[], first: number): number => {
     const group = groups[next]!;
     const gap = text.slice(groups[next - 1]!.end, group.start);
     if (!GAP.test(gap) || DATE_OR_TIME.test(group.text)) break;
+    if (spaced84 && (!SPACES.test(gap) || CURRENCY_NEXT.test(text.slice(group.end)))) break;
     digits += onlyDigits(group.text);
     if (digits.length > MAX_PHONE_DIGITS) break;
     if (GAPPED_PHONE_DIGITS.test(digits)) last = next;
@@ -65,8 +89,37 @@ const phoneEnd = (text: string, groups: DigitRun[], first: number): number => {
   return last;
 };
 
-/** Splits the text into digit runs; a phone number written in several groups is one run. */
-const scanDigitRuns = (text: string): DigitRun[] => {
+/**
+ * Index of the last group of the bank account number that starts at groups[first] and is written
+ * in groups with wide gaps, or -1. See ACCOUNT_BEFORE.
+ */
+const accountEnd = (text: string, groups: DigitRun[], first: number): number => {
+  let digits = '';
+  let last = -1;
+  for (let next = first; next < groups.length; next += 1) {
+    const group = groups[next]!;
+    if (next > first && !SPACES.test(text.slice(groups[next - 1]!.end, group.start))) break;
+    if (/[^\d\s]/.test(group.text) || CURRENCY_NEXT.test(text.slice(group.end))) break;
+    digits += onlyDigits(group.text);
+    if (digits.length > MAX_ACCOUNT_DIGITS) break;
+    if (next > first && digits.length >= MIN_ACCOUNT_DIGITS) last = next;
+  }
+  if (last < 0) return -1;
+  const before = text.slice(0, groups[first]!.start).split(/[\r\n]/).at(-1)!;
+  const after = text.slice(groups[last]!.end).split(/[\r\n]/)[0]!;
+  return ACCOUNT_BEFORE.test(normalizeSearchText(before)) ||
+    ACCOUNT_AFTER.test(normalizeSearchText(after))
+    ? last
+    : -1;
+};
+
+/**
+ * Splits the text into digit runs; a phone number or a bank account number written in several
+ * groups is one run.
+ */
+const scanDigitRuns = (source: string): DigitRun[] => {
+  // Same length, so the positions still fit the source text.
+  const text = source.replace(ORDER_CODE, (code) => 'x'.repeat(code.length));
   const groups = [...text.matchAll(DIGIT_GROUP)].map((match) => ({
     start: match.index,
     end: match.index + match[0].length,
@@ -75,14 +128,16 @@ const scanDigitRuns = (text: string): DigitRun[] => {
   }));
   const runs: DigitRun[] = [];
   for (let index = 0; index < groups.length; ) {
-    const last = phoneEnd(text, groups, index);
+    const phoneLast = phoneEnd(text, groups, index);
+    const phone = phoneLast >= 0;
+    const last = phone ? phoneLast : accountEnd(text, groups, index);
     if (last < 0) {
       runs.push(groups[index]!);
       index += 1;
     } else {
       const start = groups[index]!.start;
       const end = groups[last]!.end;
-      runs.push({ start, end, text: text.slice(start, end), phone: true });
+      runs.push({ start, end, text: text.slice(start, end), phone });
       index = last + 1;
     }
   }

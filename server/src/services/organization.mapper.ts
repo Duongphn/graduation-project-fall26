@@ -17,6 +17,7 @@ const sharedFields = (record: OrganizationRecord) => ({
   id: String(record._id),
   name: record.name,
   address: record.address,
+  description: record.description ?? null,
   supportCriteria: record.support_criteria ?? null,
   ...needsOf(record),
 });

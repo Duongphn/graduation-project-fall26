@@ -1,4 +1,5 @@
 import type { ListingType, ToyAgeRange } from '../interfaces/toy-listing.ports.js';
+import type { ToyRentalState } from '../interfaces/toy-catalog.ports.js';
 import type { RatingSummary } from '../services/review.mapper.js';
 
 /** Loại tin trong danh sách công khai: thêm 'donate' (tin quyên góp, priceOrRate 0) ngoài rent/sell */
@@ -20,6 +21,8 @@ export interface PublicToyDto {
   images: { url: string }[];
   createdAt: Date;
   rating: RatingSummary;
+  /** Món cho thuê đang có đơn hoạt động; không có thì đang rảnh */
+  rentalState?: ToyRentalState;
 }
 
 export type ToyCatalogSort = 'newest' | 'popular';
@@ -80,4 +83,6 @@ export interface ToyCatalogPorts {
   getSoldToyIds(): Promise<string[]>;
   /** Số đơn thuê theo toyId kể từ `since`, dùng để xếp hạng "phổ biến" */
   getRentalCountsSince(since: Date): Promise<Map<string, number>>;
+  /** Trạng thái thuê của những món đang có đơn hoạt động trong danh sách id */
+  getRentalStates?(toyIds: string[]): Promise<Map<string, ToyRentalState>>;
 }

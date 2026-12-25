@@ -40,6 +40,18 @@ describe('RentalSettlementRecord after a dispute ruling', () => {
   })
 })
 
+// DEF-ST-97: with a voucher the escrow holds what the renter paid, not rent + deposit
+it('shows the amount really held when a voucher lowered the payment', () => {
+  const order = {
+    ...resolvedOrder,
+    status: 'DISPUTING',
+    pricing: { ...resolvedOrder.pricing, discountAmount: 30_000, totalPayable: 320_000 },
+    settlement: { result: 'DAMAGED', evidencePhotos: [], settledAt: '2026-11-07T10:00:00Z' },
+  } as unknown as RentalOrderDetail
+  renderWithProviders(<RentalSettlementRecord order={order} isOwner />)
+  expect(screen.getByText(/được ToyFlow giữ cho đến khi/)).toHaveTextContent('320.000 ₫')
+})
+
 // A GOOD settlement as each side receives it: the server leaves platformFee/platformFeeRate out for the renter.
 const settledGood = (pricing: Partial<RentalOrderDetail['pricing']>) =>
   ({
@@ -71,5 +83,12 @@ describe('RentalSettlementRecord for a GOOD settlement', () => {
     // 150.000 − 15.000 + 20.000 phí trễ
     expect(screen.getByText('155.000 ₫')).toBeInTheDocument()
     expect(screen.getByText('Hoàn cọc cho người thuê')).toBeInTheDocument()
+  })
+
+  it('prints a decimal rate with a comma (DEF-ST-112)', () => {
+    renderWithProviders(
+      <RentalSettlementRecord order={settledGood({ platformFeeRate: 0.125, platformFee: 18_750 })} isOwner />,
+    )
+    expect(screen.getByText('Phí nền tảng 12,5%')).toBeInTheDocument()
   })
 })

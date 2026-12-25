@@ -165,7 +165,7 @@ export const findActiveCategoryIds = async (ids: Types.ObjectId[]): Promise<Set<
 
 /**
  * GB-54: the organizations matching `filter`, those whose receiving point is in the province
- * matched by `provincePattern` first, then by name.
+ * matched by `provincePattern` (provinceNamePattern) first, then by name.
  */
 export const findSuggestedOrganizations = (
   filter: FilterQuery<OrganizationRecord>,
@@ -179,7 +179,7 @@ export const findSuggestedOrganizations = (
           ? {
               $regexMatch: {
                 input: { $ifNull: ['$receivingPoint.province', ''] },
-                regex: `^${provincePattern}$`,
+                regex: provincePattern,
                 options: 'i',
               },
             }

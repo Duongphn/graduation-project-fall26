@@ -105,6 +105,22 @@ beforeEach(() => {
 })
 
 describe('ToyListingEditorPage', () => {
+  // DEF-ST-117: UC38 3.2, the server's reason instead of a general error.
+  it('says that a toy of the toy box was already posted again', async () => {
+    get.mockImplementation(async (url) => {
+      if (url === '/toy-box/i1/relist-draft') {
+        throw httpError(409, 'TOY_BOX_ITEM_ALREADY_RELISTED', 'Món đồ này đã được đăng lại rồi.')
+      }
+      if (url === '/categories') return { data: [WOOD, CARS] }
+      throw httpError(404, 'NOT_FOUND', 'Not found')
+    })
+    renderEditor(`${PATHS.newListing}?fromToyBox=i1&type=rent`)
+
+    expect(await screen.findByText('Món đồ này đã được đăng lại rồi.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Về Tủ đồ chơi' })).toHaveAttribute('href', PATHS.toyBox)
+    expect(screen.queryByText(/Đã có lỗi bất ngờ xảy ra/)).not.toBeInTheDocument()
+  })
+
   it('shows the success toast after a new listing is posted, and not again on reload', async () => {
     post.mockResolvedValue({ data: saved })
     const { router, user } = renderEditor(PATHS.newListing)

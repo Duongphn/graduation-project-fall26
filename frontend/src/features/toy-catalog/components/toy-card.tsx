@@ -7,7 +7,7 @@ import { FavoriteButton } from '../../favorites/components/favorite-button'
 import { toyDetailPath } from '../../../routes/paths'
 import { formatVnd } from '../../toy-listings/format-vnd'
 import { conditionLevel, formatAgeRange, formatPostedAgo } from '../catalog-search-params'
-import type { ToyCard as ToyCardData } from '../toy-catalog-api'
+import { RENTAL_STATE_LABELS, type ToyCard as ToyCardData } from '../toy-catalog-api'
 import { responsiveImage } from '../../../utils/cloudinary-image'
 
 /** Số tông nền pastel (--tint-0 … --tint-5 trong public-layout.css) */
@@ -105,6 +105,7 @@ export function ToyCard({ toy, index, distanceKm }: ToyCardProps) {
             <ToyBrick className="catalog-card__placeholder" aria-hidden="true" />
           )}
           <span className="catalog-card__badge">{LISTING_LABELS[toy.listingType]}</span>
+          {toy.rentalState && <span className="catalog-card__rented">{RENTAL_STATE_LABELS[toy.rentalState]}</span>}
           {distanceKm !== undefined && (
             <span className="catalog-card__distance">
               <MapPin aria-hidden="true" />

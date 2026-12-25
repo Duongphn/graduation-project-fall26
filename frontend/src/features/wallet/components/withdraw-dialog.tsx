@@ -43,7 +43,7 @@ function Field({
       </label>
       {children}
       {/* Luôn có phần tử để aria-describedby trỏ tới; rỗng thì ẩn */}
-      <p id={`${id}-help`} className={`mt-1 text-xs empty:hidden ${error ? 'text-red-600' : 'text-tf-ink-muted'}`}>
+      <p id={`${id}-help`} className={`mt-1 text-xs empty:hidden ${error ? 'text-tf-error' : 'text-tf-ink-muted'}`}>
         {error ?? hint}
       </p>
     </div>

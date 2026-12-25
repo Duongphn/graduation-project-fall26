@@ -26,7 +26,7 @@
   }
 
   .form-control__icon {
-    @apply text-slate-400;
+    @apply text-slate-500 dark:text-slate-400;
   }
 
   .brand-logo {

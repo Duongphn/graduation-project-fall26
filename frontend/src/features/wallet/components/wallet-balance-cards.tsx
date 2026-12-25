@@ -19,7 +19,7 @@ export function WalletBalanceCards({ wallet }: WalletBalanceCardsProps) {
           <Wallet className="size-4" aria-hidden /> Số dư khả dụng
         </h2>
         <p className="mt-2 text-3xl leading-tight font-bold tabular-nums">{amountOrDots(wallet?.availableBalance)}</p>
-        <p className="mt-1 text-xs text-white/70">Dùng ngay để thanh toán đơn thuê, mua đồ chơi.</p>
+        <p className="mt-1 text-xs text-white/80">Dùng ngay để thanh toán đơn thuê, mua đồ chơi.</p>
       </section>
 
       <section aria-labelledby="wallet-holding" className="rounded-2xl border border-tf-surface bg-white p-5">

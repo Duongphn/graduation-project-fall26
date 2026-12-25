@@ -23,6 +23,7 @@ import {
   FakeClock,
   fund,
 } from './helpers/rental-fixtures.js';
+import { deliverPurchase, purchasePhotos } from './helpers/purchase-fixtures.js';
 import { resetDatabase, startReplSet, stopReplSet } from './helpers/replset.js';
 
 // GB-38: a change of a System Setting (UC30) applies only to transactions created after it.
@@ -30,7 +31,6 @@ import { resetDatabase, startReplSet, stopReplSet } from './helpers/replset.js';
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
 const HOUR = 3_600_000;
-const PHOTOS = [{ url: 'https://res.cloudinary.com/demo/pack.jpg', publicId: 'pack_1' }];
 
 const setSettings = async (values: Record<string, string>) => {
   for (const [key, value] of Object.entries(values)) {
@@ -283,9 +283,10 @@ describe('Purchase orders keep the commission and deadlines they were created wi
     const shipped = await request(app)
       .post(`/api/v1/purchase-orders/${older.order.id}/ship`)
       .set(authHeader(older.seller.id))
-      .send({ carrierName: 'Viettel Post', trackingCode: 'VT1', photos: PHOTOS });
+      .send({ carrierName: 'Viettel Post', trackingCode: 'VT1', photos: purchasePhotos(older.seller.id) });
     const autoAt = Date.parse(shipped.body.data.timer.dueAt);
     expect(autoAt - Date.now()).toBeGreaterThan(7 * 24 * HOUR - 60_000);
+    await deliverPurchase(app, older.order.id, older.buyer.id).expect(200);
     const received = await request(app)
       .post(`/api/v1/purchase-orders/${older.order.id}/receive`)
       .set(authHeader(older.buyer.id));

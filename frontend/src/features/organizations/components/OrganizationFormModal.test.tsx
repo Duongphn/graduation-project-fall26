@@ -101,6 +101,27 @@ describe('OrganizationFormModal', () => {
     })
   }, 15_000)
 
+  // DEF-ST-30, DEF-IT-22: the phone field holds "+84 912 000 777"; the description is edited here.
+  it('sends the description and a phone typed with +84 and spaces', async () => {
+    get.mockResolvedValue({ ...organization, description: 'Mô tả cũ' })
+    update.mockResolvedValue({ data: organization })
+    const { user } = renderForm(organization.id)
+
+    const description = await screen.findByLabelText('Mô tả')
+    expect(description).toHaveValue('Mô tả cũ')
+    await user.clear(description)
+    const phone = screen.getByLabelText('Số điện thoại')
+    await user.clear(phone)
+    await user.type(phone, '+84 912 000 777')
+    expect(phone).toHaveValue('+84 912 000 777')
+    await user.click(screen.getByRole('button', { name: /Lưu/ }))
+
+    await waitFor(() => expect(update).toHaveBeenCalled())
+    const input = update.mock.calls[0]?.[1]
+    expect(input?.description).toBe('')
+    expect(input?.receivingPoint?.contactPhone).toBe('0912000777')
+  }, 15_000)
+
   it('needs at least one handover method (GB-51)', async () => {
     get.mockResolvedValue(organization)
     const { user } = renderForm(organization.id)

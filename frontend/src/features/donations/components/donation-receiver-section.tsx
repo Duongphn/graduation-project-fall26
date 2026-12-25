@@ -71,7 +71,7 @@ export function DonationReceiverSection({
           />
         )}
         {droppedOrganizationName && (
-          <p role="status" className="mb-2 text-sm text-amber-800">
+          <p role="status" className="mb-2 text-sm text-amber-800 dark:text-amber-200">
             {droppedOrganizationName} không nhận đồ chơi thuộc danh mục hoặc độ tuổi này. Hãy chọn tổ chức khác bên dưới.
           </p>
         )}

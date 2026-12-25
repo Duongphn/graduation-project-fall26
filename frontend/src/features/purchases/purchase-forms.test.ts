@@ -41,6 +41,14 @@ describe('checkout form', () => {
     },
   )
 
+  it('limits the recipient name to 50 and the street to 200 characters like the server', () => {
+    expect(validateCheckout({ ...delivery, recipientName: 'A'.repeat(50), street: 'x'.repeat(200) })).toEqual({})
+    expect(Object.keys(validateCheckout({ ...delivery, recipientName: 'A'.repeat(51), street: 'x'.repeat(201) })).sort()).toEqual([
+      'recipientName',
+      'street',
+    ])
+  })
+
   it('needs nothing but the method for local pickup', () => {
     expect(validateCheckout({ ...delivery, deliveryMethod: 'LOCAL_PICKUP', recipientName: '', street: '' })).toEqual({})
   })
@@ -84,10 +92,11 @@ describe('ship form', () => {
 
 describe('next action', () => {
   const order = { status: 'PAID' } as Parameters<typeof nextAction>[0]
-  it('asks the seller to ship a paid order and the buyer to confirm a shipped one', () => {
+  it('asks the seller to ship a paid order and the buyer to send receipt photos, then to confirm', () => {
     expect(nextAction(order, 'seller')).toBe('Cần gửi hàng')
     expect(nextAction(order, 'buyer')).toBeUndefined()
-    expect(nextAction({ ...order, status: 'SHIPPING' }, 'buyer')).toBe('Xác nhận đã nhận')
+    expect(nextAction({ ...order, status: 'SHIPPING' }, 'buyer')).toBe('Gửi ảnh nhận hàng')
+    expect(nextAction({ ...order, status: 'DELIVERED' }, 'buyer')).toBe('Xác nhận đã nhận')
   })
 })
 

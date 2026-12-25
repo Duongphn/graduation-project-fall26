@@ -123,7 +123,7 @@
 
   /* Cỡ chữ 16px trên mobile để iOS không tự zoom khi focus */
   .tf-input {
-    @apply w-full rounded-lg border border-tf-surface bg-tf-surface-low px-3.5 py-2.5 text-base leading-6 text-tf-ink transition-[border-color,background-color,box-shadow] duration-200 ease-out-quint placeholder:text-tf-ink-muted/55 hover:border-tf-surface-high focus:border-tf-primary focus:bg-white focus:shadow-[0_0_0_3px_rgb(20_40_75/0.08)] focus:outline-none disabled:cursor-not-allowed sm:text-[15px];
+    @apply w-full rounded-lg border border-tf-surface bg-tf-surface-low px-3.5 py-2.5 text-base leading-6 text-tf-ink transition-[border-color,background-color,box-shadow] duration-200 ease-out-quint placeholder:text-tf-ink-muted/90 hover:border-tf-surface-high focus:border-tf-primary focus:bg-white focus:shadow-[0_0_0_3px_rgb(20_40_75/0.08)] focus:outline-none disabled:cursor-not-allowed sm:text-[15px];
   }
 
   .tf-input.is-invalid {
@@ -445,7 +445,7 @@
   }
 
   .condition-card:has(:checked) .condition-card__hint {
-    @apply text-white/70;
+    @apply text-white/80;
   }
 
   /* ---------- Ảnh ---------- */
@@ -575,6 +575,18 @@
   }
 
   /* ---------- Giá & Cọc ---------- */
+  .sale-net {
+    @apply mt-2 grid gap-1 rounded-lg bg-tf-surface-low px-3 py-2.5;
+  }
+
+  .sale-net__row {
+    @apply flex flex-wrap items-baseline justify-between gap-x-3 text-sm text-tf-ink;
+  }
+
+  .sale-net__row strong {
+    @apply text-base font-bold text-tf-tertiary tabular-nums;
+  }
+
   .pricing-head {
     @apply flex flex-wrap items-center justify-between gap-2 border-b border-tf-surface pb-3;
   }

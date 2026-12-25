@@ -45,6 +45,10 @@ export function OrganizationProfile({
         </div>
       </header>
 
+      {organization.description && (
+        <p className="text-sm leading-6 text-tf-ink">{organization.description}</p>
+      )}
+
       {organization.contactInfo && (
         <ProfileSection icon={UserRound} title="Người phụ trách & liên hệ">
           <p className="text-sm leading-6 text-tf-ink">{organization.contactInfo}</p>

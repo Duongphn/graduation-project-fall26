@@ -27,6 +27,12 @@ const addressSchema = text(5, 300, 'Địa chỉ cần từ 5 đến 300 ký t�
 const contactInfoSchema = text(2, 300, 'Thông tin liên hệ cần từ 2 đến 300 ký tự.').openapi({
   example: 'Chị Lan, phụ trách tiếp nhận',
 });
+/** UC34, R03 III.7.5.1 (1): an optional short introduction. An empty text means none. */
+const descriptionSchema = z
+  .string()
+  .transform(normalizeText)
+  .pipe(z.string().max(500, 'Mô tả tổ chức tối đa 500 ký tự.'))
+  .openapi({ example: 'Mái ấm nuôi dưỡng 40 trẻ mồ côi từ 3 đến 15 tuổi.' });
 const supportCriteriaSchema = text(5, 1000, 'Tiêu chí hỗ trợ cần từ 5 đến 1000 ký tự.').openapi({
   example: 'Sách tranh, đồ chơi xếp hình, đồ chơi vận động còn dùng tốt.',
 });
@@ -129,6 +135,7 @@ export const createOrganizationBodySchema = z
   .object({
     name: nameSchema,
     address: addressSchema,
+    description: descriptionSchema.optional(),
     contactInfo: contactInfoSchema,
     supportCriteria: supportCriteriaSchema.optional(),
     // The Admin adds an organization only after checking it (UC34): required.
@@ -148,6 +155,8 @@ export const updateOrganizationBodySchema = z
   .object({
     name: nameSchema.optional(),
     address: addressSchema.optional(),
+    // An empty description removes the saved one.
+    description: descriptionSchema.optional(),
     contactInfo: contactInfoSchema.optional(),
     supportCriteria: supportCriteriaSchema.optional(),
     verificationNote: verificationNoteSchema.optional(),
@@ -198,7 +207,7 @@ export const publicOrganizationListQuerySchema = paginationQueryWithSort(
     sortOrder: z.enum(['asc', 'desc']).default('asc'),
     q: searchQuerySchema,
     province: provinceSchema.optional().openapi({
-      description: 'Province of the receiving point (accents and case ignored).',
+      description: 'Province of the receiving point (accents, case and a "Tỉnh"/"TP."/"Thành phố" prefix ignored).',
     }),
     minAge: ageQuery.openapi({ description: 'With maxAge: an accepted age group overlaps it.' }),
     maxAge: ageQuery,
@@ -246,6 +255,7 @@ const sharedResponseFields = {
   id: objectIdSchema,
   name: z.string(),
   address: z.string(),
+  description: z.string().nullable(),
   supportCriteria: z.string().nullable(),
   ageGroups: z.array(ageGroupResponseSchema),
   categoryIds: z.array(z.string()),

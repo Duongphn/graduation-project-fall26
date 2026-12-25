@@ -204,7 +204,8 @@ export const accountDetailSchema = accountListItemSchema
       description: 'Last successful sign-in; null when not recorded yet.',
     }),
     averageRating: z.number().nullable().openapi({
-      description: 'Average star rating received; null while ratings (UC24) are not built.',
+      description:
+        'Average of every star rating received (as Renter, Owner or Seller), 1 decimal; null without a rating.',
     }),
     completedBookingCount: z.number().int().openapi({
       description: 'Completed rentals, as Renter or Owner.',

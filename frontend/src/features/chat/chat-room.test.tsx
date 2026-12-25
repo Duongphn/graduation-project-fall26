@@ -171,6 +171,19 @@ describe('ChatRoom: loading messages', () => {
     )
   })
 
+  it('DEF-UT-15: links a purchase chat to its order', async () => {
+    const purchase = conversation({
+      subject: { kind: 'PURCHASE_ORDER', id: '64d000000000000000000002', code: 'PO261121-AB12C', status: 'PAID' },
+    })
+    api.get.mockResolvedValue(purchase)
+    fake.server.set('chat:join', () => ({ ok: true, data: purchase }))
+    renderRoom()
+    expect(await screen.findByRole('link', { name: /Đơn mua PO261121-AB12C/ })).toHaveAttribute(
+      'href',
+      '/purchases/64d000000000000000000002',
+    )
+  })
+
   it('shows MSG41 under a message whose contact details were hidden', async () => {
     api.messages.mockResolvedValue(pageOf([message({ text: 'Gọi mình số *** nhé', masked: true, maskedKinds: ['PHONE'] })]))
     renderRoom()
@@ -187,6 +200,41 @@ describe('ChatRoom: loading messages', () => {
 
     act(() => fake.push('chat:read', { conversationId: ROOM, readerId: THEM, readAt: '2026-11-25T09:00:00.000Z' }))
     expect(await screen.findByText(/Đã xem/)).toBeInTheDocument()
+  })
+})
+
+// DEF-ST-79, R03 Chat room (4)
+describe('ChatRoom: booking context bar', () => {
+  const rental = { startDate: '2026-11-18', endDate: '2026-11-20', days: 3, depositAmount: 200_000, depositHeld: true }
+
+  // Joining the room answers with the conversation too, and replaces the loaded one.
+  const mockConversation = (value: Conversation) => {
+    api.get.mockResolvedValue(value)
+    fake.server.set('chat:join', () => ({ ok: true, data: value }))
+  }
+
+  it('shows the toy, the booking code, the rental period and the deposit held, and links to the booking', async () => {
+    mockConversation(conversation({ rental }))
+    renderRoom()
+
+    const bar = await screen.findByRole('link', { name: /Đơn thuê RO-20261118-0001/ })
+    expect(bar).toHaveAttribute('href', '/rentals/mine/64d000000000000000000001')
+    expect(bar).toHaveTextContent('Bộ Lego Thành phố')
+    expect(bar).toHaveTextContent('Kỳ thuê: 18/11/2026 – 20/11/2026 (3 ngày)')
+    expect(bar).toHaveTextContent(/Cọc đang giữ: 200\.000\s₫/)
+  })
+
+  it('gives the number of days before the toy is received, and does not call an unpaid deposit held', async () => {
+    mockConversation(
+      conversation({ toy: null, rental: { ...rental, startDate: null, endDate: null, depositHeld: false } }),
+    )
+    renderRoom()
+
+    const bar = await screen.findByRole('link', { name: /Đơn thuê RO-20261118-0001/ })
+    expect(bar).toHaveTextContent('Kỳ thuê: 3 ngày, tính từ lúc nhận đồ')
+    expect(bar).toHaveTextContent(/Tiền cọc: 200\.000\s₫/)
+    expect(bar).not.toHaveTextContent('Cọc đang giữ')
+    expect(bar).toHaveTextContent('Đồ chơi không còn trên ToyFlow')
   })
 })
 

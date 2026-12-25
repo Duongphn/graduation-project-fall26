@@ -6,7 +6,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router-dom'
 
-import { QueryErrorAlert, useConfirmAction } from '../components/common'
+import { useConfirmAction } from '../components/common'
+import { RelistDraftError } from '../features/toy-box/components/relist-draft-error'
 import { RelistDraftNotice } from '../features/toy-box/components/relist-draft-notice'
 import { draftToDonationValues, TOY_BOX_PARAM } from '../features/toy-box/relist-prefill'
 import { markToyBoxItemRelisted, type ToyBoxRelistDraft } from '../features/toy-box/toy-box-api'
@@ -29,6 +30,7 @@ import {
 } from '../features/donations/donation-post-schema'
 import { handoverMethodValues } from '../features/donations/schemas'
 import { useCategoryNames } from '../features/organizations/hooks'
+import { distinctProvinces, provinceKey } from '../features/organizations/province'
 import { organizationDetailQuery, organizationSuggestionsQuery } from '../features/organizations/public-queries'
 import { profileQuery } from '../features/profile/profile-queries'
 import { ListingPhotoUploader } from '../features/toy-listings/components/listing-photo-uploader'
@@ -61,9 +63,9 @@ export function NewDonationPage() {
       <AccountLayout activeItem="donations">
         <div className="py-10">
           {draftQuery.isError ? (
-            <QueryErrorAlert error={draftQuery.error} onRetry={() => void draftQuery.refetch()} />
+            <RelistDraftError error={draftQuery.error} onRetry={() => void draftQuery.refetch()} />
           ) : (
-            <p className="text-sm text-tf-ink-muted">Đang tải thông tin món đồ từ Toy box...</p>
+            <p className="text-sm text-tf-ink-muted">Đang tải thông tin món đồ từ Tủ đồ chơi...</p>
           )}
         </div>
       </AccountLayout>
@@ -117,14 +119,16 @@ function NewDonationForm({ draft }: { draft?: ToyBoxRelistDraft }) {
   const [province, setProvince] = useState(ALL_PROVINCES)
   const provinces = useMemo(
     () =>
-      [...new Set((suggested ?? []).map((item) => item.receivingPoint?.province).filter(Boolean) as string[])].sort(
-        (a, b) => a.localeCompare(b, 'vi'),
-      ),
+      distinctProvinces((suggested ?? []).flatMap((item) => (item.receivingPoint ? [item.receivingPoint.province] : []))),
     [suggested],
   )
   const organizationOptions = useMemo(
     () =>
-      suggested?.filter((item) => province === ALL_PROVINCES || item.receivingPoint?.province === province),
+      suggested?.filter(
+        (item) =>
+          province === ALL_PROVINCES ||
+          (item.receivingPoint && provinceKey(item.receivingPoint.province) === provinceKey(province)),
+      ),
     [suggested, province],
   )
   // Tổ chức được chọn sẵn ("Quyên góp cho tổ chức này") chỉ giữ khi nó nhận đồ chơi này

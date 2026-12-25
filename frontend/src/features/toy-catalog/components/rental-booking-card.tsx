@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { InputNumber } from 'antd'
-import { CheckCircle2, CircleAlert, Hourglass, LogIn, ShieldCheck, TicketPercent } from 'lucide-react'
+import { CheckCircle2, CircleAlert, Hourglass, LogIn, MapPin, ShieldCheck, TicketPercent } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useConfirmAction } from '../../../components/common'
@@ -11,14 +11,27 @@ import { ApiError, getErrorMessage } from '../../../services/api-error'
 import { profileQuery } from '../../profile/profile-queries'
 import { usePublicSettings } from '../../system-settings/hooks'
 import { formatVnd } from '../../toy-listings/format-vnd'
-import type { ToyDetail } from '../toy-catalog-api'
+import type { ToyAvailability, ToyDetail } from '../toy-catalog-api'
 import { toyAvailabilityQuery } from '../toy-catalog-queries'
+import { formatPercent } from '../rental-policy-format'
 import { rentalQuoteQuery, useCreateRental, type CreatedRentalOrder } from '../rental-request-api'
 
 /** Số ngày thuê tối thiểu (khớp MIN_RENTAL_DAYS của server) */
 const MIN_DAYS = 2
 const DEFAULT_MAX_DAYS = 30
 const RENTED_MESSAGE = 'Đồ chơi đang được thuê, vui lòng quay lại sau.'
+const HELD_MESSAGE = 'Đồ chơi đang được giữ cho một yêu cầu thuê khác, vui lòng quay lại sau.'
+
+/** Vì sao chưa đặt được: phân biệt đơn của chính mình, yêu cầu đang chờ duyệt và món đang được thuê */
+const blockedMessage = ({ state, myOrderId }: Partial<ToyAvailability>) => {
+  if (myOrderId) {
+    return state === 'pending'
+      ? 'Bạn đã gửi yêu cầu thuê món này, đang chờ chủ đồ duyệt.'
+      : 'Bạn đang có đơn thuê món này.'
+  }
+  return state === 'pending' ? HELD_MESSAGE : RENTED_MESSAGE
+}
+
 const deadlineLabel = new Intl.DateTimeFormat('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh',
   hour: '2-digit',
@@ -62,6 +75,7 @@ export function RentalBookingCard({ toy }: { toy: ToyDetail }) {
   // 0 = chưa nhập số ngày hợp lệ
   const days =
     daysInput !== null && Number.isInteger(daysInput) && daysInput >= MIN_DAYS && daysInput <= maxDays ? daysInput : 0
+  const daysInvalid = daysInput !== null && days === 0
   const quote = useQuery({
     ...rentalQuoteQuery({ toyId: toy.id, days }),
     enabled: days > 0 && isSignedIn && !isOwner && !created,
@@ -145,10 +159,11 @@ export function RentalBookingCard({ toy }: { toy: ToyDetail }) {
               </label>
               <InputNumber
                 id="rental-days"
-                min={MIN_DAYS}
-                max={maxDays}
-                precision={0}
+                decimalSeparator=","
                 value={daysInput}
+                status={daysInvalid ? 'error' : undefined}
+                aria-invalid={daysInvalid || undefined}
+                aria-describedby={daysInvalid ? 'rental-days-error' : undefined}
                 disabled={create.isPending || Boolean(created)}
                 onChange={(value) => {
                   setFailure(null)
@@ -157,6 +172,15 @@ export function RentalBookingCard({ toy }: { toy: ToyDetail }) {
                 }}
               />
             </div>
+            {/* UC06: số ngày sai thì báo lỗi, không tự đổi con số người thuê đã nhập */}
+            {daysInvalid && (
+              <div id="rental-days-error" className="rent-ticket__alert" role="alert">
+                <CircleAlert aria-hidden />
+                <p>
+                  Số ngày thuê phải là số nguyên từ {MIN_DAYS} đến {maxDays}.
+                </p>
+              </div>
+            )}
             <p className="rent-ticket__hint">
               <Hourglass aria-hidden />
               <span>
@@ -210,7 +234,7 @@ export function RentalBookingCard({ toy }: { toy: ToyDetail }) {
             <p className="rent-ticket__note">
               <ShieldCheck aria-hidden />
               {created.timer
-                ? `Món đồ đã được giữ cho bạn. Chủ đồ phản hồi trước ${deadlineLabel.format(new Date(created.timer.dueAt))}, quá hạn yêu cầu sẽ tự huỷ.`
+                ? `Món đồ đã được giữ cho bạn. Chủ đồ phản hồi trước ${deadlineLabel.format(new Date(created.timer.dueAt))}, quá hạn yêu cầu sẽ hết hạn.`
                 : 'Món đồ đã được giữ cho bạn trong lúc chờ chủ đồ phản hồi.'}
             </p>
             <Link to={myRentalPath(created.id)} className="rent-ticket__submit">
@@ -236,7 +260,7 @@ export function RentalBookingCard({ toy }: { toy: ToyDetail }) {
                 {pricing && pricing.platformFee > 0 && (
                   <div className="rent-ticket__fee">
                     <dt>
-                      Phí nền tảng {Math.round(pricing.platformFeeRate * 1000) / 10}%
+                      Phí nền tảng {formatPercent(pricing.platformFeeRate)}
                       <small>Trừ vào tiền thuê chủ đồ nhận, bạn không trả thêm</small>
                     </dt>
                     <dd>{formatVnd(pricing.platformFee)}</dd>
@@ -272,7 +296,14 @@ export function RentalBookingCard({ toy }: { toy: ToyDetail }) {
             {rented && !failure && (
               <div className="rent-ticket__alert" role="alert">
                 <CircleAlert aria-hidden />
-                <p>{RENTED_MESSAGE}</p>
+                <div>
+                  <p>{blockedMessage(availability.data ?? {})}</p>
+                  {availability.data?.myOrderId && (
+                    <Link to={myRentalPath(availability.data.myOrderId)} className="rent-ticket__alert-link">
+                      Xem đơn thuê
+                    </Link>
+                  )}
+                </div>
               </div>
             )}
 
@@ -292,6 +323,13 @@ export function RentalBookingCard({ toy }: { toy: ToyDetail }) {
                 <LogIn aria-hidden />
                 Đăng nhập để đặt thuê
               </Link>
+            )}
+            {isSignedIn && (
+              <p className="rent-ticket__note">
+                <MapPin aria-hidden />
+                Địa chỉ mặc định trong hồ sơ được lưu vào đơn để giao nhận. Chủ đồ chỉ thấy sau khi chấp nhận; bạn đổi
+                được trong trang đơn thuê trước khi chủ đồ giao.
+              </p>
             )}
             <p className="rent-ticket__note">
               <ShieldCheck aria-hidden />

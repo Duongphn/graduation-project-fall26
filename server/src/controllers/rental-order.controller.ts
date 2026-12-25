@@ -6,6 +6,7 @@ import {
   validateRentalListQuery,
   validateRentalDaysInput,
   validateHandoverCheckInput,
+  validateRentalDeliveryInput,
   validateReturnRentalInput,
   validateSettleRentalInput,
 } from '../validations/rental-order.validation.js';
@@ -138,6 +139,17 @@ export class RentalOrderController {
     try {
       const orderId = req.params.id as string;
       const data = await this.service.get(req.auth!, orderId);
+      res.status(200).json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  /** Người thuê đổi địa chỉ nhận đồ trước khi chủ đồ giao */
+  public updateDelivery = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { addressId } = validateRentalDeliveryInput(req.body);
+      const data = await this.service.updateDelivery(req.auth!, req.params.id as string, addressId);
       res.status(200).json({ success: true, data });
     } catch (err) {
       next(err);

@@ -69,9 +69,9 @@
   --color-site-ink: #12171f;
   --color-site-muted: #565c68; /* chữ phụ: ≥ 4.5:1 trên nền trang và nền xám nhạt */
   --color-site-line: #eaedff;
-  /* Chữ nhấn trên nền sáng: ≥ 3:1 với chữ tiêu đề lớn (WCAG AA); bản sáng chỉ dùng trên nền tối / làm nền nút */
-  --color-site-highlight: #a8854f;
-  --color-site-highlight-bright: #a8854f;
+  /* Chữ nhấn trên nền sáng và (bản sáng) chữ nhấn trên nền navy / nền nút: đều ≥ 4.5:1 (contrast.test.ts) */
+  --color-site-highlight: #7d5f2a;
+  --color-site-highlight-bright: #dabc84;
   /* Giá đồ bán lại, nhãn "Bán lại": ≥ 4.5:1 trên nền trắng (chữ thường) */
   --color-site-sale: #7d5f2a;
   --color-site-night: #14284b;
@@ -210,6 +210,16 @@
   --color-surface: var(--tf-surface);
   --color-background: var(--tf-background);
   --color-sidebar: var(--tf-sidebar);
+}
+
+/* Chữ phụ của khung site trong dark mode: nơi nào quên biến thể `dark:` vẫn đọc được */
+.dark {
+  --color-site-muted: #a9aebb;
+}
+
+.dark .site-layout,
+.dark .site-menu {
+  --color-tf-ink-muted: #a9aebb;
 }
 
 @layer base {

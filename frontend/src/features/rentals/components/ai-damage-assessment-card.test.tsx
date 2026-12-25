@@ -68,6 +68,54 @@ describe('AiDamageAssessmentCard', () => {
     expect(screen.getByText(/Quản trị viên tự đối chiếu ảnh/)).toBeInTheDocument()
   })
 
+  const manual = (extra: object) => ({
+    ...mutationBase,
+    data: { status: 'NEEDS_MANUAL_REVIEW', message: 'cần kiểm tra bằng mắt', cached: false, ...extra },
+  })
+
+  // DEF-ST-98: dịch vụ AI lỗi không được gọi là "chưa đủ tin cậy".
+  it.each([
+    ['GEMINI_ERROR', /Dịch vụ AI đang gián đoạn/],
+    ['INVALID_RESPONSE', /Dịch vụ AI đang gián đoạn/],
+    ['IMAGE_DOWNLOAD_FAILED', /Dịch vụ AI đang gián đoạn/],
+    [undefined, /Dịch vụ AI đang gián đoạn/],
+    ['FEATURE_DISABLED', /đang tạm tắt/],
+    ['MISSING_PHOTOS', /Chưa đủ ảnh giao và ảnh trả/],
+  ])('nói riêng khi AI không trả lời được (%s)', (reason, text) => {
+    useRentalDamageAssessment.mockReturnValue(manual({ reason }))
+    render(<AiDamageAssessmentCard orderId="order-1" />)
+    expect(screen.getByText(text)).toBeInTheDocument()
+    expect(screen.queryByText(/chưa đủ tin cậy/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/80%/)).not.toBeInTheDocument()
+  })
+
+  it('request lỗi cũng báo dịch vụ AI gián đoạn', () => {
+    useRentalDamageAssessment.mockReturnValue({ ...mutationBase, isError: true, data: undefined })
+    render(<AiDamageAssessmentCard orderId="order-1" />)
+    expect(screen.getByText(/Dịch vụ AI đang gián đoạn/)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['POOR_IMAGE_QUALITY', 0.35, /Ảnh tối, mờ/, 'Độ tin cậy 35% (dưới ngưỡng 80%)'],
+    ['NOT_SAME_TOY', 0.9, /cùng một món/, 'Độ tin cậy 90% (ngưỡng 80%)'],
+    ['NOT_COMPARABLE', 0.8, /khác góc/, 'Độ tin cậy 80% (ngưỡng 80%)'],
+    ['POOR_IMAGE_QUALITY', undefined, /Ảnh tối, mờ/, 'AI chỉ đưa ra gợi ý khi độ tin cậy từ 80% trở lên.'],
+  ])('nêu lý do, độ tin cậy và ngưỡng khi AI trả lời %s (%s)', (reason, confidence, text, note) => {
+    useRentalDamageAssessment.mockReturnValue(manual({ reason, confidence, threshold: 0.8 }))
+    render(<AiDamageAssessmentCard orderId="order-1" />)
+    expect(screen.getByText(text)).toBeInTheDocument()
+    expect(screen.getByText(note)).toBeInTheDocument()
+    expect(screen.getByText(/để quản trị viên ToyFlow xem xét/)).toBeInTheDocument()
+  })
+
+  it('trang Admin đang xử lý khiếu nại không hiện lời dành cho chủ đồ', () => {
+    useRentalDamageAssessment.mockReturnValue(manual({ reason: 'LOW_CONFIDENCE', confidence: 0.6, threshold: 0.8 }))
+    render(<AiDamageAssessmentCard orderId="order-1" audience="admin" />)
+    expect(screen.getByText(/Quản trị viên tự đối chiếu ảnh/)).toBeInTheDocument()
+    expect(screen.getByText('Độ tin cậy 60% (dưới ngưỡng 80%)')).toBeInTheDocument()
+    expect(screen.queryByText(/kiểm tra đồ chơi trực tiếp|hỗ trợ bạn kiểm tra/)).not.toBeInTheDocument()
+  })
+
   it('khi hết lượt thử lại thì ẩn nút Thử lại và hiện thông báo hết lượt', () => {
     useRentalDamageAssessment.mockReturnValue({
       ...mutationBase,

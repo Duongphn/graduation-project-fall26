@@ -621,6 +621,7 @@
 
   /* Nhãn trên ảnh: nền đặc để đọc được trên mọi ảnh, cả dark mode */
   .catalog-card__badge,
+  .catalog-card__rented,
   .catalog-card__distance {
     position: absolute;
     display: inline-flex;
@@ -638,6 +639,12 @@
   .catalog-card__badge {
     top: 10px;
     left: 10px;
+  }
+
+  .catalog-card__rented {
+    top: 42px;
+    left: 10px;
+    color: var(--pl-ink);
   }
 
   .catalog-card--sell .catalog-card__badge,
@@ -953,10 +960,11 @@
     height: 20px;
   }
 
+  /* Lề 20px khớp với margin-inline âm của chân panel bên dưới: thiếu lề này drawer bị cuộn ngang */
   .filter-drawer .filter-panel {
     border: 0;
     border-radius: 0;
-    padding-bottom: 0;
+    padding: 8px 20px 0;
   }
 
   /* Chừa chỗ cho nút đóng ở góc phải */

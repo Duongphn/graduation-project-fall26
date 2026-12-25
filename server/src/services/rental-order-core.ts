@@ -8,6 +8,7 @@ import {
   systemClock,
 } from '../interfaces/rental-order.ports.js';
 import { type WalletLedgerPort } from '../interfaces/wallet.ports.js';
+import { Address, type IAddress } from '../models/address.model.js';
 import { Dispute, type IDispute } from '../models/dispute.model.js';
 import {
   type IOrderStatusHistory,
@@ -37,6 +38,7 @@ export interface RentalOrderServiceDeps {
   orderStatusHistoryModel?: Model<IOrderStatusHistory>;
   rentalOrderModel?: Model<IRentalOrder>;
   disputeModel?: Model<IDispute>;
+  addressModel?: Model<IAddress>;
 }
 
 export interface TransitionParams {
@@ -67,6 +69,7 @@ export class RentalOrderCore {
   protected readonly orderStatusHistoryModel: Model<IOrderStatusHistory>;
   protected readonly rentalOrderModel: Model<IRentalOrder>;
   protected readonly disputeModel: Model<IDispute>;
+  protected readonly addressModel: Model<IAddress>;
 
   public constructor(deps: RentalOrderServiceDeps) {
     this.ledger = deps.ledger;
@@ -80,6 +83,7 @@ export class RentalOrderCore {
     this.orderStatusHistoryModel = deps.orderStatusHistoryModel ?? OrderStatusHistory;
     this.rentalOrderModel = deps.rentalOrderModel ?? RentalOrder;
     this.disputeModel = deps.disputeModel ?? Dispute;
+    this.addressModel = deps.addressModel ?? Address;
   }
 
   /**

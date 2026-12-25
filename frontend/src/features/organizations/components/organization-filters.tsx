@@ -1,5 +1,6 @@
 import { AutoComplete, Checkbox, Select } from 'antd'
 import { useState } from 'react'
+import { matchesWithoutTones } from '../../../utils/text'
 import type { Category } from '../../toy-listings/toy-listing-api'
 import { organizationAgeGroups, VIETNAM_PROVINCES, type AgeGroupKey } from '../constants'
 import type { OrganizationFilters } from '../public-queries'
@@ -78,8 +79,7 @@ export function OrganizationFiltersBar({ filters, categories, categoriesLoading,
         value={filters.categoryId ?? ''}
         onChange={(categoryId) => onChange({ categoryId: categoryId || undefined })}
         loading={categoriesLoading}
-        showSearch
-        optionFilterProp="label"
+        showSearch={{ filterOption: (input, option) => matchesWithoutTones(input, option?.label) }}
         options={[
           { value: '', label: 'Tất cả danh mục' },
           ...categories.map((category) => ({ value: category.id, label: category.name })),

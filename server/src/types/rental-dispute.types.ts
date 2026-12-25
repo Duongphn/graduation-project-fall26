@@ -1,5 +1,6 @@
 import { type DisputeRuling } from '../constants/dispute-ruling.js';
 import { type ToyImage } from '../interfaces/toy-listing.ports.js';
+import { type RatingSummary } from '../services/review.mapper.js';
 import { type RentalHistoryEntryDto, type RentalOrderDto } from './rental-order.types.js';
 
 export type DisputeTab = 'open' | 'resolved';
@@ -9,6 +10,11 @@ export interface DisputePartyDto {
   fullName: string;
   avatar?: string | undefined;
   trustScore?: number | undefined;
+}
+
+/** Chủ đồ kèm điểm sao trung bình nhận được với vai chủ đồ hoặc người bán (R03 III.7.4.1 (1)) */
+export interface DisputeOwnerDto extends DisputePartyDto {
+  rating: RatingSummary;
 }
 
 export interface DisputeResolutionDto {
@@ -40,7 +46,7 @@ export interface DisputeListItemDto {
   frozenAmount: number;
   order: { id: string; code: string; status: string };
   toy: { id: string; title: string; image?: ToyImage | undefined } | null;
-  owner: DisputePartyDto | null;
+  owner: DisputeOwnerDto | null;
   renter: DisputePartyDto | null;
 }
 

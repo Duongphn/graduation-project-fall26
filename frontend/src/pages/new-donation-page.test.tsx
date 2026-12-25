@@ -360,7 +360,7 @@ describe('NewDonationPage', () => {
     expect(screen.queryByRole('button', { name: 'Xác nhận & tạo phiếu quyên góp' })).toBeNull()
   })
 
-  it('UC38: điền sẵn từ món trong Toy box, bắt tải ảnh mới và gắn tin quyên góp với món đó', async () => {
+  it('UC38: điền sẵn từ món trong Tủ đồ chơi, bắt tải ảnh mới và gắn tin quyên góp với món đó', async () => {
     get.mockImplementation(async (url) => {
       if (url === '/categories') return { data: [WOOD] }
       if (url === '/toy-box/i1/relist-draft') {
@@ -386,7 +386,7 @@ describe('NewDonationPage', () => {
     })
     const { user } = renderPage(`${PATHS.newDonation}?fromToyBox=i1`)
 
-    expect(await screen.findByText(/Đăng lại “Bộ đồ chơi gỗ xếp hình” từ Toy box/)).toBeInTheDocument()
+    expect(await screen.findByText(/Đăng lại “Bộ đồ chơi gỗ xếp hình” từ Tủ đồ chơi/)).toBeInTheDocument()
     expect(screen.getByPlaceholderText(/^VD: Bộ đồ chơi lắp ráp/)).toHaveValue('Bộ đồ chơi gỗ xếp hình')
     expect(within(categoryField()).getByText(WOOD.name)).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: '3 - 6 tuổi (Mẫu giáo)' })).toBeChecked()
@@ -411,6 +411,32 @@ describe('NewDonationPage', () => {
     )
     expect((post.mock.calls[0]?.[1] as FormData).get('title')).toBe('Bộ đồ chơi gỗ xếp hình')
   }, 30_000)
+
+  // DEF-ST-117: nói đúng lý do thay cho lỗi chung, không mời thử lại
+  it('UC38: món đã đăng lại rồi thì báo rõ và dẫn về Tủ đồ chơi', async () => {
+    get.mockImplementation(async (url) => {
+      if (url === '/categories') return { data: [WOOD] }
+      if (url === '/toy-box/i1/relist-draft') {
+        throw httpError(409, 'TOY_BOX_ITEM_ALREADY_RELISTED', 'Món đồ này đã được đăng lại rồi.')
+      }
+      throw httpError(404, 'NOT_FOUND', 'Not found')
+    })
+    renderPage(`${PATHS.newDonation}?fromToyBox=i1`)
+
+    expect(await screen.findByText('Món đồ này đã được đăng lại rồi.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Về Tủ đồ chơi' })).toHaveAttribute('href', PATHS.toyBox)
+    expect(screen.queryByRole('button', { name: 'Thử lại' })).not.toBeInTheDocument()
+  })
+
+  // DEF-ST-28: tìm danh mục không cần gõ dấu, hoa/thường, thừa dấu cách
+  it.each(['do choi', 'ĐỒ CHƠI', 'choi go', '  Do   Choi '])('tìm danh mục khi gõ "%s"', async (text) => {
+    const { user } = renderPage()
+    const search = within(categoryField()).getByRole('combobox')
+    await user.click(search)
+    await user.type(search, text)
+    expect(await screen.findByTitle(WOOD.name)).toBeInTheDocument()
+    expect(screen.queryByTitle(CARS.name)).not.toBeInTheDocument()
+  })
 
   it('shows the form to a verified user', async () => {
     get.mockImplementation(async (url) => {

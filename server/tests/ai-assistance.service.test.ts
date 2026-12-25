@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { AiAdvisorSettings } from '../src/config/ai.config.js';
 import type {
@@ -360,6 +360,107 @@ describe('AiAssistanceService', () => {
 
     expect(result.source).toBe('fallback');
     expect(llm.calls).toBe(1);
+  });
+
+  // DEF-UT-10: mốc dừng riêng của từng bước trong giới hạn chung (8 giây và 18 giây của 20 giây).
+  describe('per-step time limits (DEF-UT-10, UC32 5.3)', () => {
+    const ADVICE = { intro: 'Ok.', picks: [{ toyId: toy(1).id, reason: 'Hợp tuổi.' }] };
+
+    /** Gemini giả làm đồng hồ chạy thêm `tookMs[i]` ở lần gọi thứ i. */
+    const setupTimed = (replies: unknown[], tookMs: number[], timeoutMs: number | null = 20_000) => {
+      let now = 1_000_000;
+      const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+      const llm = new FakeAdvisorLlm(replies as never[]);
+      const answer = llm.generateJson.bind(llm);
+      vi.spyOn(llm, 'generateJson').mockImplementation(async (request) => {
+        now += tookMs[llm.calls] ?? 0;
+        return answer(request);
+      });
+      const service = new AiAssistanceService({
+        llm,
+        catalog: new FakeCatalog([toy(1)]),
+        usageLog: new FakeUsageLog(),
+        settings: { ...SETTINGS, timeoutMs },
+        logger: silentLogger,
+      });
+      return { llm, service, restore: () => clock.mockRestore() };
+    };
+
+    it('gives the filter call 8 s and the advice call until second 18', async () => {
+      const { llm, service, restore } = setupTimed([EXTRACTED, ADVICE], [3_000, 0]);
+      const result = await service.getToyAdvice(ask()).finally(restore);
+      expect(result.source).toBe('ai');
+      expect(llm.requests.map((request) => request.timeoutMs)).toEqual([8_000, 15_000]);
+    });
+
+    it('gives the only call of a quick filter 18 s', async () => {
+      const { llm, service, restore } = setupTimed([ADVICE], [0]);
+      await service
+        .getToyAdvice(ask({ message: '', filtersFromButtons: true, filters: { ageYears: 4 } }))
+        .finally(restore);
+      expect(llm.requests.map((request) => request.timeoutMs)).toEqual([18_000]);
+    });
+
+    it('keeps the retry of the filter call inside its 8 s', async () => {
+      const { llm, service, restore } = setupTimed(['{"cut', EXTRACTED, ADVICE], [5_000, 1_000, 0]);
+      await service.getToyAdvice(ask()).finally(restore);
+      expect(llm.requests.map((request) => request.timeoutMs)).toEqual([8_000, 3_000, 12_000]);
+    });
+
+    it('does not retry when the step has no time left', async () => {
+      const { llm, service, restore } = setupTimed(['{"cut'], [8_000]);
+      const result = await service.getToyAdvice(ask()).finally(restore);
+      expect(result.source).toBe('fallback');
+      expect(result.listings).toHaveLength(1);
+      expect(llm.calls).toBe(1);
+    });
+
+    it('sets no limit when GEMINI_TIMEOUT_MS is 0', async () => {
+      const { llm, service, restore } = setupTimed([EXTRACTED, ADVICE], [60_000, 0], null);
+      const result = await service.getToyAdvice(ask()).finally(restore);
+      expect(result.source).toBe('ai');
+      expect(llm.requests.map((request) => request.timeoutMs)).toEqual([undefined, undefined]);
+    });
+  });
+
+  // DEF-ST-113: AI điền "any" thay vì bỏ trống khu vực.
+  it.each(['any', 'ANY', ' Any ', '"any"', 'N/A', 'null', 'Không rõ', 'khong ro', 'Tất cả', '—'])(
+    'never shows the placeholder area %s in the reply',
+    async (area) => {
+      const llm = new FakeAdvisorLlm([{ ...EXTRACTED, area }, new Error('503 UNAVAILABLE')]);
+      const result = await setup(llm).service.getToyAdvice(ask());
+      expect(result.filters.area).toBe('');
+      expect(result.advice).not.toContain('khu vực');
+    },
+  );
+
+  it('still names a real area', async () => {
+    const llm = new FakeAdvisorLlm([{ ...EXTRACTED, area: 'Cầu Giấy' }, new Error('503 UNAVAILABLE')]);
+    const result = await setup(llm).service.getToyAdvice(ask());
+    expect(result.advice).toContain('khu vực (Cầu Giấy)');
+  });
+
+  it('says the AI picked nothing instead of "busy" when it answers with an empty list (DEF-ST-113)', async () => {
+    const llm = new FakeAdvisorLlm([EXTRACTED, { intro: 'Chưa hợp.', picks: [] }]);
+    const result = await setup(llm).service.getToyAdvice(ask());
+    expect(result.source).toBe('fallback');
+    expect(result.listings.length).toBeGreaterThan(0);
+    expect(result.advice).toContain('không phải do AI chọn');
+    expect(result.advice).not.toContain('đang bận');
+  });
+
+  it.each([
+    ['cut', new RawLlmReply('{"intro":"x', { finishReason: 'MAX_TOKENS', thoughts: 700 })],
+    ['empty', new RawLlmReply('', { finishReason: 'STOP' })],
+  ])('tries the advice call once more with minimal thinking when its answer is %s (DEF-ST-113)', async (_label, bad) => {
+    const llm = new FakeAdvisorLlm([
+      EXTRACTED,
+      bad,
+      { intro: 'Ok.', picks: [{ toyId: toy(1).id, reason: 'Hợp tuổi.' }] },
+    ]);
+    const result = await setup(llm).service.getToyAdvice(ask());
+    expect(result.source).toBe('ai');
+    expect(llm.requests[2]?.thinking).toBe('minimal');
   });
 
   // TC-EVAL-011/013: trích bộ lọc lỗi thì vẫn giữ tuổi, hình thức, ngân sách đọc được từ câu hỏi.

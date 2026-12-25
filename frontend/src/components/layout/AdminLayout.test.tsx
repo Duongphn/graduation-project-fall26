@@ -66,7 +66,7 @@ beforeEach(() => {
   identityCounts.mockReset()
   reportCounts.mockReset()
   reportCounts.mockResolvedValue({ pending: 0, resolved: 0, dismissed: 0 })
-  toyCounts.mockResolvedValue({ pending: 0, active: 0, hidden: 0 })
+  toyCounts.mockResolvedValue({ pending: 0, active: 0, hidden: 0, rejected: 0 })
   identityCounts.mockResolvedValue({ pending: 0, verified: 0, rejected: 0 })
   accountCounts.mockReset()
   accountCounts.mockResolvedValue({ all: 5, active: 5, locked: 0, reported: 0, trust_review: 0 })
@@ -74,7 +74,7 @@ beforeEach(() => {
 
 describe('AdminLayout pending counters (L7)', () => {
   it('shows the pending listings and identity requests next to their menu entries', async () => {
-    toyCounts.mockResolvedValue({ pending: 4, active: 20, hidden: 1 })
+    toyCounts.mockResolvedValue({ pending: 4, active: 20, hidden: 1, rejected: 0 })
     identityCounts.mockResolvedValue({ pending: 2, verified: 9, rejected: 1 })
     renderLayout()
 
@@ -109,7 +109,7 @@ describe('AdminLayout pending counters (L7)', () => {
   })
 
   it('shows no counter when nothing is pending', async () => {
-    toyCounts.mockResolvedValue({ pending: 0, active: 3, hidden: 0 })
+    toyCounts.mockResolvedValue({ pending: 0, active: 3, hidden: 0, rejected: 0 })
     identityCounts.mockResolvedValue({ pending: 0, verified: 1, rejected: 0 })
     renderLayout()
 

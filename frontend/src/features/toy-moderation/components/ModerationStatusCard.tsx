@@ -12,7 +12,7 @@ export function ModerationStatusCard({ toy }: { toy: ToyModerationDetail }) {
     {
       key: 'status',
       label: 'Trạng thái',
-      children: <StatusTag domain="toy" status={toy.status} />,
+      children: <StatusTag domain="toy" status={toy.status === 'hidden' && moderation.rejectReason ? 'rejected' : toy.status} />,
     },
     {
       key: 'submitted',

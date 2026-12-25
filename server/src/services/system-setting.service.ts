@@ -41,6 +41,8 @@ export type PublicRentalPolicy = Pick<RentalSettings, (typeof PUBLIC_RENTAL_POLI
 export interface PublicSettings {
   withdrawal: WithdrawalLimits;
   rental: PublicRentalPolicy;
+  /** Fraction of the asking price kept as commission when a sale completes (R03 III.3.1.2 field 13). */
+  purchase: Pick<PurchaseSettings, 'commissionRate'>;
   /** Days after an order is completed during which each party may review the other (UC24). */
   reviewWindowDays: number;
 }
@@ -188,13 +190,19 @@ export class SystemSettingService {
   }
 
   public async getPublicSettings(): Promise<PublicSettings> {
-    const [withdrawal, rentalSettings] = await Promise.all([
+    const [withdrawal, rentalSettings, purchaseSettings] = await Promise.all([
       this.getWithdrawalLimits(),
       this.getRentalSettings(),
+      this.getPurchaseSettings(),
     ]);
     const rental = Object.fromEntries(
       PUBLIC_RENTAL_POLICY_KEYS.map((key) => [key, rentalSettings[key]]),
     ) as PublicRentalPolicy;
-    return { withdrawal, rental, reviewWindowDays: rentalSettings.reviewWindowDays };
+    return {
+      withdrawal,
+      rental,
+      purchase: { commissionRate: purchaseSettings.commissionRate },
+      reviewWindowDays: rentalSettings.reviewWindowDays,
+    };
   }
 }

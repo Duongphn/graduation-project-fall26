@@ -136,6 +136,7 @@ export function AdminDonationRequestsPage() {
           onSearch={(value) => list.setFilter('q', value.trim() || undefined)}
         />
         <Select<DonationReceiverType>
+          aria-label="Loại người nhận"
           allowClear
           className="w-44"
           placeholder="Loại bên nhận"

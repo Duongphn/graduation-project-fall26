@@ -71,6 +71,19 @@ describe('ToyCard (danh sách /toys, Đồ chơi cùng danh mục)', () => {
     expect(document.querySelector('.condition__bars')).toBeNull()
   })
 
+  it.each([
+    ['pending', 'Đang có yêu cầu thuê'],
+    ['rented', 'Đang được thuê'],
+  ] as const)('labels a toy that is %s', (rentalState, label) => {
+    renderCard({ ...base, rentalState })
+    expect(screen.getByText(label)).toBeInTheDocument()
+  })
+
+  it('has no rental label while the toy is free', () => {
+    renderCard(base)
+    expect(screen.queryByText(/Đang (có yêu cầu|được) thuê/)).not.toBeInTheDocument()
+  })
+
   it('shows the distance on the photo when filtering near me', () => {
     renderCard(base, 2.44)
     expect(screen.getByText('Cách 2,4 km')).toBeInTheDocument()

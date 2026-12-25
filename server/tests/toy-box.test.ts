@@ -346,6 +346,76 @@ describe('Toy box /api/v1/toy-box (UC38)', () => {
     expect(reused.body.error.code).toBe('RELIST_LISTING_ALREADY_LINKED');
   });
 
+  // DEF-ST-118: tin đăng lại đã bị xóa.
+  describe('khi tin đăng lại đã bị xóa', () => {
+    const relistLego = async () => {
+      await seedAcquisitions();
+      const lego = (await listBox()).find((item) => item.title === 'Lego Duplo')!;
+      const post = async (title: string) => {
+        const toy = await createToy({ ownerId: buyerId, title, maxAge: 3, listingType: 'sell' });
+        const linked = await request(app)
+          .post(`/api/v1/toy-box/${lego.id}/relisted`)
+          .set(asUser(buyerId))
+          .send({ toyId: toy._id.toString() });
+        return { toyId: toy._id.toString(), status: linked.status };
+      };
+      const draft = () =>
+        request(app).get(`/api/v1/toy-box/${lego.id}/relist-draft`).set(asUser(buyerId));
+      const current = async () => (await listBox()).find((item) => item.id === lego.id)!;
+      return { lego, post, draft, current };
+    };
+
+    it('món đồ về lại Tủ đồ chơi và đăng lại được; còn tin (kể cả đang ẩn) thì vẫn chặn', async () => {
+      const { post, draft, current } = await relistLego();
+      const first = await post('Lego đăng lại');
+      expect(first.status).toBe(200);
+      await Toy.updateOne({ _id: first.toyId }, { $set: { status: 'hidden' } });
+      expect((await draft()).status).toBe(409);
+      expect((await post('Lego lần hai')).status).toBe(409);
+
+      await Toy.deleteOne({ _id: first.toyId });
+      const item = await current();
+      expect(item.status).toBe('in_box');
+      expect(item).not.toHaveProperty('relistedToyId');
+      expect(item).not.toHaveProperty('relistedAs');
+      expect((await draft()).status).toBe(200);
+
+      const second = await post('Lego lần ba');
+      expect(second.status).toBe(200);
+      expect(await current()).toMatchObject({ status: 'relisted', relistedToyId: second.toyId });
+      expect((await draft()).status).toBe(409);
+    });
+
+    it('mở thẳng form đăng lại cũng được, không cần xem danh sách trước', async () => {
+      const { post, draft } = await relistLego();
+      const first = await post('Lego đăng lại');
+      await Toy.deleteOne({ _id: first.toyId });
+      expect((await draft()).status).toBe(200);
+    });
+
+    it('tin đã bán xong rồi mới xóa: vẫn là đã đăng lại nhưng không còn link', async () => {
+      const { post, draft, current } = await relistLego();
+      const first = await post('Lego đăng lại');
+      counter += 1;
+      await PurchaseOrder.create({
+        code: `PO-TOYBOX-${counter}`,
+        buyerId: otherId,
+        sellerId: buyerId,
+        toyId: first.toyId,
+        itemDetails: 'Đồ chơi',
+        price: 100_000,
+        deliveryMethod: 'DELIVERY',
+        status: 'COMPLETED',
+        completedAt: FIXED_NOW,
+      });
+      await Toy.deleteOne({ _id: first.toyId });
+      const item = await current();
+      expect(item).toMatchObject({ status: 'relisted', relistedAs: 'sell' });
+      expect(item).not.toHaveProperty('relistedToyId');
+      expect((await draft()).status).toBe(409);
+    });
+  });
+
   it('bỏ món khỏi Toy box: không hiện lại kể cả khi sync chạy tiếp', async () => {
     await seedAcquisitions();
     const lego = (await listBox()).find((item) => item.title === 'Lego Duplo')!;

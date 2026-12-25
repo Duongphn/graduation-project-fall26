@@ -19,12 +19,14 @@ export const checkoutFormSchema = z
     if (values.deliveryMethod !== 'DELIVERY') return
     const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
     if (values.recipientName.length < 2) issue('recipientName', 'Vui lòng nhập họ tên người nhận.')
+    if (values.recipientName.length > 50) issue('recipientName', 'Họ tên người nhận tối đa 50 ký tự.')
     // Cùng luật với server (normalizeVietnamPhone): 0 / 84 / +84 và 9 số, số đầu khác 0
     if (!normalizeVietnamPhone(values.recipientPhone))
       issue('recipientPhone', 'Số điện thoại người nhận không hợp lệ.')
     if (!values.province) issue('province', 'Vui lòng nhập Tỉnh/Thành phố.')
     if (!values.ward) issue('ward', 'Vui lòng nhập Phường/Xã.')
     if (!values.street) issue('street', 'Vui lòng nhập số nhà, tên đường.')
+    if (values.street.length > 200) issue('street', 'Địa chỉ tối đa 200 ký tự.')
   })
 
 export type CheckoutFormValues = z.infer<typeof checkoutFormSchema>

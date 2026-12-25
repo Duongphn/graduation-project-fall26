@@ -245,6 +245,7 @@ describe('computeFinancialBreakdown', () => {
       expect(renterRes.settlementStatus).toBe('CANCELLED');
       expect(renterRes.isEstimated).toBe(false);
       expect(renterRes.items.totalActualCost).toBe(0);
+      expect(renterRes.summary.description).toMatch(/^Chủ đồ đã từ chối yêu cầu thuê/);
 
       const expiredOrder: IRentalOrder = {
         ...baseOrder,
@@ -253,6 +254,9 @@ describe('computeFinancialBreakdown', () => {
       const ownerRes = computeFinancialBreakdown(expiredOrder, 'owner');
       expect(ownerRes.payoutStatus).toBe('CANCELLED');
       expect(ownerRes.items.netEarnings).toBe(0);
+      const expiredRenter = computeFinancialBreakdown(expiredOrder, 'renter').summary.description;
+      expect(expiredRenter).toMatch(/hết hạn trước khi thanh toán/);
+      expect(expiredRenter).not.toMatch(/huỷ|hủy/);
     });
   });
 

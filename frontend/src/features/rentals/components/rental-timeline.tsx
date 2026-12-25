@@ -1,6 +1,6 @@
 import { Cpu } from 'lucide-react'
 import type { RentalTimelineEntry } from '../rental-orders-api'
-import { formatDateTime, RENTAL_STATUS_META } from '../rental-display'
+import { formatDateTime, historyNoteText, RENTAL_STATUS_META } from '../rental-display'
 
 const ACTOR_ROLE_LABEL: Record<string, string> = {
   renter: 'Người thuê',
@@ -24,6 +24,7 @@ export function RentalTimeline({ entries }: { entries: RentalTimelineEntry[] }) 
         const meta = RENTAL_STATUS_META[entry.newStatus]
         const current = index === lastIndex
         const { changedBy } = entry
+        const note = historyNoteText(entry.notes)
         const roleLabel = ACTOR_ROLE_LABEL[changedBy.role]
         return (
           <li
@@ -49,7 +50,7 @@ export function RentalTimeline({ entries }: { entries: RentalTimelineEntry[] }) 
                   </>
                 )}
               </p>
-              {entry.notes && <p className="rental-timeline__note">{entry.notes}</p>}
+              {note && <p className="rental-timeline__note">{note}</p>}
             </div>
           </li>
         )

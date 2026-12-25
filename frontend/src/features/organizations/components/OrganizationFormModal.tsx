@@ -4,10 +4,11 @@ import { Controller, useForm } from 'react-hook-form'
 
 import { FormField, FormModal, QueryErrorAlert } from '../../../components/common'
 import { useServerFieldErrors } from '../../../hooks/useServerFieldErrors'
+import { matchesWithoutTones } from '../../../utils/text'
 import { useAdminCategoryOptions } from '../../categories/hooks'
 import { organizationAgeGroups } from '../constants'
 import { useCreateOrganization, useOrganization, useUpdateOrganization } from '../hooks'
-import { emptyOrganizationForm, organizationFormSchema, toFormValues, toInput } from '../schemas'
+import { DESCRIPTION_MAX, emptyOrganizationForm, organizationFormSchema, toFormValues, toInput } from '../schemas'
 import type { OrganizationFormInput, OrganizationFormValues } from '../schemas'
 
 interface OrganizationFormModalProps {
@@ -92,7 +93,7 @@ function OrganizationForm({
   const saving = create.isPending || update.isPending
 
   const submit = handleSubmit((values) => {
-    const input = toInput(values)
+    const input = toInput(values, initialValues.description)
     if (organizationId) update.mutate({ id: organizationId, input }, { onSuccess: onClose })
     else create.mutate(input, { onSuccess: onClose })
   })
@@ -115,6 +116,14 @@ function OrganizationForm({
           {(field) => <Input {...field} maxLength={300} />}
         </FormField>
       </div>
+      <FormField
+        control={control}
+        name="description"
+        label="Mô tả"
+        extra="Không bắt buộc. Giới thiệu ngắn về tổ chức, người tặng nhìn thấy."
+      >
+        {(field) => <Input.TextArea {...field} rows={2} maxLength={DESCRIPTION_MAX} showCount />}
+      </FormField>
       <FormField
         control={control}
         name="contactInfo"
@@ -158,7 +167,7 @@ function OrganizationForm({
           {(field) => <Input {...field} maxLength={50} placeholder="Nguyễn Thị Lan" />}
         </FormField>
         <FormField control={control} name="receivingPoint.contactPhone" label="Số điện thoại" required>
-          {(field) => <Input {...field} maxLength={12} placeholder="0912345678" />}
+          {(field) => <Input {...field} maxLength={20} placeholder="0912345678" />}
         </FormField>
       </div>
       <FormField control={control} name="receivingPoint.acceptsDropOff" label="Cách bàn giao" required>
@@ -202,7 +211,7 @@ function OrganizationForm({
             onBlur={field.onBlur}
             options={categoryOptions}
             loading={categories.isLoading}
-            optionFilterProp="label"
+            showSearch={{ filterOption: (input, option) => matchesWithoutTones(input, option?.label) }}
             placeholder="Chọn danh mục"
           />
         )}

@@ -125,7 +125,7 @@ export function AdvisorFloatingChat() {
             </span>
             <div className="min-w-0 flex-1">
               <h2 className="text-base leading-5 font-bold">{AI_CHAT_CONTENT.assistantName}</h2>
-              <p className="mt-0.5 flex items-center gap-1.5 text-xs text-white/65 before:size-2 before:rounded-full before:bg-tf-secondary before:content-['']">
+              <p className="mt-0.5 flex items-center gap-1.5 text-xs text-white/75 before:size-2 before:rounded-full before:bg-tf-secondary before:content-['']">
                 {AI_CHAT_CONTENT.chatStatus}
               </p>
             </div>
@@ -187,7 +187,7 @@ export function AdvisorFloatingChat() {
           <form className="flex flex-col gap-2 px-4 pt-3 pb-3" onSubmit={handleSubmit}>
             {isSignedIn && !isAdmin && (childProfiles.data?.length ?? 0) > 0 && (
               <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                <span className="shrink-0 text-[11px] font-medium text-white/65">Hỏi cho bé:</span>
+                <span className="shrink-0 text-[11px] font-medium text-white/75">Hỏi cho bé:</span>
                 {childProfiles.data!.map((child) => (
                   <button
                     key={child.id}
@@ -238,7 +238,7 @@ export function AdvisorFloatingChat() {
                 maxLength={AI_CHAT_MAX_LENGTH}
                 onChange={(event) => setDraft(event.target.value)}
                 placeholder={AI_CHAT_CONTENT.inputPlaceholder}
-                className="h-9 min-w-0 flex-1 bg-transparent px-2 text-base text-white placeholder:text-white/50 focus:outline-none sm:text-sm"
+                className="h-9 min-w-0 flex-1 bg-transparent px-2 text-base text-white placeholder:text-white/75 focus:outline-none sm:text-sm"
                 autoComplete="off"
               />
               <button
@@ -261,7 +261,7 @@ export function AdvisorFloatingChat() {
                 </Link>
               </p>
             )}
-            <p className="text-center text-[10px] text-white/55">{AI_CHAT_CONTENT.disclaimer}</p>
+            <p className="text-center text-[10px] text-white/75">{AI_CHAT_CONTENT.disclaimer}</p>
           </form>
         </section>
       )}

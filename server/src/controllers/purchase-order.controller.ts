@@ -6,6 +6,7 @@ import {
   confirmReceivedSchema,
   confirmShippingSchema,
   createBuyNowSchema,
+  listPurchaseOrdersQuerySchema,
   quotePurchasePricingSchema,
 } from '../validations/purchase-order.validation.js';
 
@@ -116,9 +117,8 @@ export class PurchaseOrderController {
   public listMine = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const actor = req.auth!;
-      const page = req.query.page ? Number(req.query.page) : 1;
-      const limit = req.query.limit ? Number(req.query.limit) : 10;
-      const result = await this.service.listMyPurchases(actor, page, limit);
+      const { page, limit, status } = listPurchaseOrdersQuerySchema.parse(req.query);
+      const result = await this.service.listMyPurchases(actor, page, limit, status);
       res.status(200).json({ success: true, data: result });
     } catch (err) {
       next(err);
@@ -128,9 +128,8 @@ export class PurchaseOrderController {
   public listSold = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const actor = req.auth!;
-      const page = req.query.page ? Number(req.query.page) : 1;
-      const limit = req.query.limit ? Number(req.query.limit) : 10;
-      const result = await this.service.listMySales(actor, page, limit);
+      const { page, limit, status } = listPurchaseOrdersQuerySchema.parse(req.query);
+      const result = await this.service.listMySales(actor, page, limit, status);
       res.status(200).json({ success: true, data: result });
     } catch (err) {
       next(err);

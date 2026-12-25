@@ -42,7 +42,7 @@ const ACCOUNT_NAV_ITEMS: AccountNavItem[] = [
   { key: 'rentals', label: 'Đơn thuê', icon: ReceiptText, to: PATHS.myRentals },
   { key: 'purchases', label: 'Đơn mua bán', icon: ShoppingBag, to: PATHS.purchases },
   { key: 'listings', label: 'Đồ chơi của tôi', icon: Package, to: PATHS.myListings },
-  { key: 'toyBox', label: 'Toy box', icon: Archive, to: PATHS.toyBox },
+  { key: 'toyBox', label: 'Tủ đồ chơi', icon: Archive, to: PATHS.toyBox },
   { key: 'wallet', label: 'Ví', icon: Wallet, to: PATHS.wallet },
   { key: 'donations', label: 'Quyên góp', icon: HandHeart, to: PATHS.myDonations },
   { key: 'donationRequests', label: 'Xin nhận đồ', icon: Gift, to: PATHS.myDonationRequests },

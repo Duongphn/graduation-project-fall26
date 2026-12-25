@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { visibilityStatuses } from '../../constants/domain'
 import { enumParam, searchParam } from '../../schemas/list-params'
+import { normalizeVietnamPhone, toDomesticPhone } from '../../utils/phone'
 import { ageGroupKey, organizationAgeGroups } from './constants'
 import type { Organization, OrganizationInput } from './types'
 
@@ -9,11 +10,15 @@ import type { Organization, OrganizationInput } from './types'
 const text = (min: number, max: number, message: string) =>
   z.string().trim().min(min, message).max(max, message)
 
+export const DESCRIPTION_MAX = 500
+
 const ageGroupKeys = organizationAgeGroups.map((group) => group.key) as [string, ...string[]]
 
 export const organizationFormSchema = z.object({
   name: text(2, 150, 'Tên tổ chức cần từ 2 đến 150 ký tự.'),
   address: text(5, 300, 'Địa chỉ cần từ 5 đến 300 ký tự.'),
+  // R03 III.7.5.1 (1): optional short introduction shown to Donors.
+  description: z.string().trim().max(DESCRIPTION_MAX, `Mô tả tổ chức tối đa ${DESCRIPTION_MAX} ký tự.`),
   contactInfo: text(2, 300, 'Thông tin liên hệ cần từ 2 đến 300 ký tự.'),
   // UC34: what the Admin checked before adding the organization (required).
   verificationNote: text(5, 500, 'Ghi chú xác minh cần từ 5 đến 500 ký tự.'),
@@ -38,7 +43,11 @@ export const organizationFormSchema = z.object({
       contactPhone: z
         .string()
         .trim()
-        .regex(/^0\d{9}$|^\+84\d{9}$/, 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.'),
+        // Same forms as the server: spaces, dots, dashes and a leading 84 or +84 are fine.
+        .refine((value) => normalizeVietnamPhone(value) !== undefined, {
+          message: 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.',
+        })
+        .transform(toDomesticPhone),
       acceptsDropOff: z.boolean(),
       acceptsParcel: z.boolean(),
     })
@@ -65,6 +74,7 @@ export type OrganizationFormValues = z.output<typeof organizationFormSchema>
 export const emptyOrganizationForm: OrganizationFormInput = {
   name: '',
   address: '',
+  description: '',
   contactInfo: '',
   verificationNote: '',
   supportCriteria: '',
@@ -92,6 +102,7 @@ const localPhone = (phone: string) => phone.replace(/^\+84/, '0')
 export const toFormValues = (organization: Organization): OrganizationFormInput => ({
   name: organization.name,
   address: organization.address,
+  description: organization.description ?? '',
   contactInfo: organization.contactInfo,
   // null for an organization saved before 18/11/2026: the Admin records the check now.
   verificationNote: organization.verificationNote ?? '',
@@ -109,13 +120,13 @@ export const toFormValues = (organization: Organization): OrganizationFormInput 
   isAccepting: organization.isAccepting,
 })
 
-export const toInput = ({
-  supportCriteria,
-  areaProvince,
-  ageGroups,
-  ...values
-}: OrganizationFormValues): OrganizationInput => ({
+// `savedDescription`: what the organization has now, so that emptying the field removes it.
+export const toInput = (
+  { description, supportCriteria, areaProvince, ageGroups, ...values }: OrganizationFormValues,
+  savedDescription = '',
+): OrganizationInput => ({
   ...values,
+  ...(description || savedDescription ? { description } : {}),
   ...(supportCriteria ? { supportCriteria } : {}),
   ...(areaProvince ? { areaProvince } : {}),
   ageGroups: organizationAgeGroups

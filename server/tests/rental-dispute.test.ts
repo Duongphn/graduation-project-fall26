@@ -1,6 +1,7 @@
+import { Types } from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { AuditLog, Dispute, RentalOrder, Wallet, WalletTransaction } from '../src/models/index.js';
+import { AuditLog, Conversation, Dispute, Message, RentalOrder, Review, Wallet, WalletTransaction } from '../src/models/index.js';
 import { rulingSplit } from '../src/services/rental-pricing.js';
 import {
   authHeader,
@@ -187,6 +188,94 @@ describe('UC19: Admin resolves a rental dispute', () => {
     expect(detail.resolution).toBeUndefined();
 
     expect((await request(app).get('/api/v1/admin/disputes/000000000000000000000000').set(adminAuth)).status).toBe(404);
+  });
+
+  it('shows the star rating of the Owner, as Owner or Seller only (DEF-ST-33)', async () => {
+    const { disputeId } = await disputedOrder();
+    const detail = async () =>
+      unwrap(await request(app).get(`/api/v1/admin/disputes/${disputeId}`).set(adminAuth));
+    expect((await detail()).owner.rating).toEqual({ average: null, count: 0 });
+
+    const rate = (direction: string, userRating: number) =>
+      Review.create({
+        orderType: direction === 'BUYER_TO_SELLER' ? 'purchase_order' : 'rental_order',
+        orderId: new Types.ObjectId(),
+        direction,
+        reviewerId: renterId,
+        revieweeId: ownerId,
+        toyId: new Types.ObjectId(),
+        userRating,
+      });
+    await rate('RENTER_TO_OWNER', 5);
+    await rate('RENTER_TO_OWNER', 4);
+    await rate('BUYER_TO_SELLER', 4);
+    // Received as a Renter: part of the Trust Score, not of the Owner rating.
+    await rate('OWNER_TO_RENTER', 1);
+
+    expect((await detail()).owner).toMatchObject({ fullName: 'Chủ Đồ', rating: { average: 4.3, count: 3 } });
+    const list = await request(app).get('/api/v1/admin/disputes').set(adminAuth);
+    expect(list.body.data[0].owner.rating).toEqual({ average: 4.3, count: 3 });
+  });
+
+  it('gives the Admin the booking chat read-only and logs each reading (DEF-ST-33)', async () => {
+    const { orderId, disputeId } = await disputedOrder();
+    const url = `/api/v1/admin/disputes/${disputeId}/conversation`;
+    const logs = () => AuditLog.find({ action: 'dispute.view_conversation' }).lean();
+
+    // No chat about this order: nothing to read, nothing logged.
+    const none = await request(app).get(url).set(adminAuth);
+    expect(none.status).toBe(200);
+    expect(unwrap(none)).toBeNull();
+    expect(await logs()).toHaveLength(0);
+
+    const participants = [{ userId: ownerId }, { userId: renterId }];
+    const room = await Conversation.create({
+      participants,
+      context: { kind: 'RENTAL_ORDER', id: orderId },
+    });
+    const otherRoom = await Conversation.create({ participants, listingKey: `x:${renterId}` });
+    const say = (conversationId: unknown, senderId: string, content: string, createdAt: string) =>
+      Message.collection.insertOne({
+        conversationId,
+        senderId: new Types.ObjectId(senderId),
+        content,
+        images: [],
+        hasSensitiveInfo: content.includes('***'),
+        maskedKinds: [],
+        isRead: false,
+        createdAt: new Date(createdAt),
+        updatedAt: new Date(createdAt),
+      } as never);
+    await say(room._id, renterId, 'Gọi tôi số *** nhé', '2026-11-02T01:00:00Z');
+    await say(room._id, ownerId, 'Càng xe bị gãy rồi', '2026-11-04T01:00:00Z');
+    await say(otherRoom._id, ownerId, 'Chat của tin đăng', '2026-11-02T02:00:00Z');
+
+    expect((await request(app).get(url)).status).toBe(401);
+    expect((await request(app).get(url).set(ownerAuth)).status).toBe(403);
+    expect(await logs()).toHaveLength(0);
+
+    const res = await request(app).get(url).set(adminAuth);
+    expect(res.status).toBe(200);
+    expect(unwrap(res)).toMatchObject({
+      id: room._id.toString(),
+      hasEarlier: false,
+      hasLater: false,
+      messages: [
+        { senderId: renterId, senderName: 'Người Thuê', text: 'Gọi tôi số *** nhé', masked: true },
+        { senderId: ownerId, senderName: 'Chủ Đồ', text: 'Càng xe bị gãy rồi', masked: false },
+      ],
+    });
+    // Reading does not mark anything as read.
+    expect(await Message.countDocuments({ isRead: true })).toBe(0);
+    const [log, ...more] = await logs();
+    expect(more).toHaveLength(0);
+    expect(log).toMatchObject({ target_type: 'DISPUTE', details: { messageCount: 2 } });
+    expect(String(log?.actor_id)).toBe(adminId);
+    expect(String(log?.target_id)).toBe(disputeId);
+    // The log holds no message text.
+    expect(JSON.stringify(log)).not.toContain('gãy');
+
+    expect((await request(app).get('/api/v1/admin/disputes/000000000000000000000000/conversation').set(adminAuth)).status).toBe(404);
   });
 
   it('trừ voucher khỏi tiền đang giữ của khiếu nại (BUG-01 test prod 11/12)', async () => {

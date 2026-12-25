@@ -76,27 +76,28 @@ export function ToyBoxItemCard({ item, removing, onRemove }: ToyBoxItemCardProps
                 Bé nhà bạn đã lớn hơn độ tuổi của món này. Đăng lại để món đồ tiếp tục vui cùng bé khác nhé!
               </p>
             )}
-            <div className="grid grid-cols-3 gap-2">
+            {/* Nút không ngắt chữ; thẻ quá hẹp thì cả nút xuống dòng */}
+            <div className="flex flex-wrap gap-1.5">
               <Link
                 to={relistListingPath(item.id, 'rent')}
                 aria-label={`Cho thuê "${item.title}"`}
-                className="inline-flex h-9 items-center justify-center gap-1 rounded-full bg-tf-primary px-2 text-xs font-bold text-white"
+                className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-full whitespace-nowrap bg-tf-primary px-1.5 text-xs font-bold text-white"
               >
-                <Repeat className="size-3.5" aria-hidden /> Cho thuê
+                <Repeat className="size-3.5 shrink-0" aria-hidden /> Cho thuê
               </Link>
               <Link
                 to={relistListingPath(item.id, 'sell')}
                 aria-label={`Bán lại "${item.title}"`}
-                className="inline-flex h-9 items-center justify-center gap-1 rounded-full border border-tf-primary px-2 text-xs font-bold text-tf-primary"
+                className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-full whitespace-nowrap border border-tf-primary px-1.5 text-xs font-bold text-tf-primary"
               >
-                <ShoppingBag className="size-3.5" aria-hidden /> Bán lại
+                <ShoppingBag className="size-3.5 shrink-0" aria-hidden /> Bán lại
               </Link>
               <Link
                 to={relistDonationPath(item.id)}
                 aria-label={`Quyên góp "${item.title}"`}
-                className="inline-flex h-9 items-center justify-center gap-1 rounded-full border border-tf-secondary px-2 text-xs font-bold text-tf-secondary"
+                className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-full whitespace-nowrap border border-tf-secondary px-1.5 text-xs font-bold text-tf-secondary"
               >
-                <HandHeart className="size-3.5" aria-hidden /> Quyên góp
+                <HandHeart className="size-3.5 shrink-0" aria-hidden /> Quyên góp
               </Link>
             </div>
           </div>
@@ -106,7 +107,7 @@ export function ToyBoxItemCard({ item, removing, onRemove }: ToyBoxItemCardProps
           type="button"
           disabled={removing}
           onClick={() => onRemove(item)}
-          aria-label={`Bỏ "${item.title}" khỏi Toy box`}
+          aria-label={`Bỏ "${item.title}" khỏi Tủ đồ chơi`}
           className="inline-flex items-center justify-center gap-1 self-center text-xs text-tf-ink-muted hover:text-red-600 disabled:opacity-50"
         >
           <Trash2 className="size-3.5" aria-hidden /> Không còn giữ món này

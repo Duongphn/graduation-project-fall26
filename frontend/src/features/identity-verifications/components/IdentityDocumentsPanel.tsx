@@ -53,7 +53,7 @@ export function IdentityDocumentsPanel({
               type="warning"
               showIcon
               title="Chưa tạo được link xem ảnh riêng tư"
-              description="Máy chủ chưa cấu hình Cloudinary nên không ký được link xem ảnh có hạn 5 phút."
+              description="Máy chủ chưa cấu hình Cloudinary nên không ký được link xem ảnh có hạn 10 phút."
             />
           )}
           <Image.PreviewGroup>

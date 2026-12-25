@@ -1,4 +1,9 @@
 import mongoose, { type FilterQuery, type Model } from 'mongoose';
+import {
+  TERMINAL_RENTAL_STATUSES,
+  type RentalOrderStatus,
+} from '../constants/rental-order-status.js';
+import type { ToyRentalState } from '../interfaces/toy-catalog.ports.js';
 import PurchaseOrder from '../models/purchase-order.model.js';
 import RentalOrder from '../models/rental-order.model.js';
 import { Toy, type IToy } from '../models/toy.model.js';
@@ -109,6 +114,22 @@ export class MongoToyCatalogRepository implements ToyCatalogRepository {
 const COMPLETED_STATUS_REGEX = /^completed$/i;
 const NOT_COUNTED_RENTAL_STATUS_REGEX = /^(rejected|cancell?ed|expired)$/i;
 
+/** Món nào trong danh sách đang có đơn thuê chưa kết thúc (GB-14: tối đa một đơn mỗi món) */
+export async function findRentalStates(toyIds: string[]): Promise<Map<string, ToyRentalState>> {
+  const objectIds = toObjectIds(toyIds);
+  if (objectIds.length === 0) return new Map();
+  const orders = await RentalOrder.find({
+    toyId: { $in: objectIds },
+    status: { $nin: TERMINAL_RENTAL_STATUSES },
+  })
+    .select('toyId status')
+    .lean();
+  return new Map(orders.map((order) => [order.toyId.toString(), rentalStateOf(order.status)]));
+}
+
+export const rentalStateOf = (status: RentalOrderStatus): ToyRentalState =>
+  status === 'PENDING' ? 'pending' : 'rented';
+
 /** Truy vấn đơn hàng cần cho danh sách trang chủ: tin đã bán và số đơn thuê gần đây */
 export function createToyCatalogPorts(): ToyCatalogPorts {
   return {
@@ -118,6 +139,8 @@ export function createToyCatalogPorts(): ToyCatalogPorts {
       });
       return toyIds.map((toyId) => toyId.toString());
     },
+
+    getRentalStates: findRentalStates,
 
     async getRentalCountsSince(since: Date): Promise<Map<string, number>> {
       const rows = await RentalOrder.aggregate<{ _id: unknown; count: number }>([

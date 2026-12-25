@@ -3,7 +3,8 @@ import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../src/app.js';
-import { User } from '../src/models/index.js';
+import { SignInAttempt, User } from '../src/models/index.js';
+import { AuthService } from '../src/services/auth.service.js';
 import { useTestDatabase } from './support/test-database.js';
 
 // R05 TC-SEC-006/007: GB-03 lockout after 5 failed sign-ins, GB-04 same message, GB-05 timed lock.
@@ -19,7 +20,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await User.deleteMany({});
+  await Promise.all([User.deleteMany({}), SignInAttempt.deleteMany({})]);
   await User.create({ email: 'an@example.com', phone: '0912345678', passwordHash, fullName: 'Nguyen Van An', role: 'USER', status: 'ACTIVE' });
 });
 
@@ -66,6 +67,97 @@ describe('sign-in lockout (TC-SEC-006)', () => {
     const wrong = await signIn('an@example.com', 'Wrong#123');
     expect(unknown.status).toBe(wrong.status);
     expect(unknown.body.error).toEqual(wrong.body.error);
+  });
+});
+
+describe('failed sign-ins of an unknown identifier (DEF-UT-11)', () => {
+  it('answers the same five failures and the same lock as a real account', async () => {
+    for (let i = 1; i <= 5; i++) {
+      const unknown = await signIn('nobody@example.com', 'Wrong#123');
+      const real = await signIn('an@example.com', 'Wrong#123');
+      expect(unknown.status, `attempt ${i}`).toBe(real.status);
+      expect(unknown.body.error, `attempt ${i}`).toEqual(real.body.error);
+    }
+    const unknown = await signIn('nobody@example.com', PASSWORD);
+    const real = await signIn('an@example.com', PASSWORD);
+    expect(unknown.status).toBe(403);
+    expect(unknown.body.error).toEqual(real.body.error);
+  });
+
+  it('keeps the count and the lock when the server restarts', async () => {
+    const login = (password: string) =>
+      // A new service each time: nothing is kept in memory.
+      new AuthService(mailer).login({ identifier: 'nobody@example.com', password });
+    vi.resetModules();
+    const restarted = await import('../src/services/auth.service.js');
+    for (let i = 1; i <= 3; i++) await expect(login('Wrong#123')).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+    const after = new restarted.AuthService(mailer);
+    const again = () => after.login({ identifier: 'nobody@example.com', password: 'Wrong#123' });
+    await expect(again()).rejects.toMatchObject({ details: { attemptsLeft: 1 } });
+    await expect(again()).rejects.toMatchObject({ code: 'USER_LOCKED' });
+    await expect(login('Wrong#123')).rejects.toMatchObject({ code: 'USER_LOCKED' });
+  });
+
+  it('counts every written form of the identifier together', async () => {
+    const left = async (identifier: string) => (await signIn(identifier, 'Wrong#123')).body.error.details?.attemptsLeft;
+    expect(await left('0987654321')).toBe(4);
+    expect(await left('0987 654 321')).toBe(3);
+    expect(await left('+84987654321')).toBe(2);
+    expect(await left('84 987 654 321')).toBe(1);
+    expect(await left('Nobody@Example.com')).toBe(4);
+    expect(await left('  nobody@example.com  ')).toBe(3);
+  });
+
+  it('counts failures sent at the same time', async () => {
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => signIn('nobody@example.com', 'Wrong#123')),
+    );
+    expect(results.map((res) => res.status).sort()).toEqual([401, 401, 401, 401, 403]);
+    expect(await SignInAttempt.countDocuments({})).toBe(1);
+  });
+
+  it('starts again after the 15 minutes', async () => {
+    for (let i = 0; i < 5; i++) await signIn('nobody@example.com', 'Wrong#123');
+    await SignInAttempt.updateMany({}, { $set: { lockedUntil: new Date(Date.now() - 1000) } });
+    expect((await signIn('nobody@example.com', 'Wrong#123')).body.error.message).toContain('còn 4 lần thử');
+  });
+
+  it('stores no identifier in clear, has a TTL index and nothing for a real account', async () => {
+    await signIn('an@example.com', 'Wrong#123');
+    expect(await SignInAttempt.countDocuments({})).toBe(0);
+    await signIn('nobody@example.com', 'Wrong#123');
+    const [record] = await SignInAttempt.find({}).lean();
+    expect(JSON.stringify(record)).not.toContain('nobody');
+    expect(record!.expiresAt.getTime()).toBeGreaterThan(Date.now() + 23 * 60 * 60_000);
+    const indexes = await SignInAttempt.collection.indexes();
+    expect(indexes).toContainEqual(expect.objectContaining({ key: { expiresAt: 1 }, expireAfterSeconds: 0 }));
+  });
+});
+
+describe('Google sign-in checks the lock before it links the account (DEF-UT-11)', () => {
+  const google = async () => {
+    const service = new AuthService(mailer);
+    vi.spyOn(
+      service as unknown as { verifyGoogleIdToken: () => Promise<unknown> },
+      'verifyGoogleIdToken',
+    ).mockResolvedValue({ email: 'an@example.com', name: 'An', picture: 'https://example.com/g.jpg', googleId: 'g-1' });
+    return service.loginWithGoogle('token');
+  };
+  const stored = () => User.findOne({ email: 'an@example.com' }).lean();
+
+  it.each([
+    ['the 15-minute lock', { 'lock.until': new Date(Date.now() + 15 * 60_000) }, 'USER_LOCKED'],
+    ['an Admin lock', { status: 'LOCKED', 'lock.reason': 'Vi phạm' }, 'USER_INACTIVE'],
+  ])('changes nothing under %s', async (_name, lock, code) => {
+    await User.updateOne({ email: 'an@example.com' }, { $set: lock });
+    await expect(google()).rejects.toMatchObject({ statusCode: 403, code });
+    expect((await stored())?.googleId).toBeUndefined();
+    expect((await stored())?.avatar).toBeUndefined();
+  });
+
+  it('links and signs in an account that is not locked', async () => {
+    expect(await google()).toMatchObject({ step: 'AUTHENTICATED' });
+    expect(await stored()).toMatchObject({ googleId: 'g-1', avatar: 'https://example.com/g.jpg' });
   });
 });
 

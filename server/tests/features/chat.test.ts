@@ -231,6 +231,47 @@ describe('POST /conversations (open or create)', () => {
     );
   });
 
+  // DEF-ST-79, R03 Chat room (4): the booking context bar.
+  it('gives the rental period and the deposit of a booking chat', async () => {
+    const [renter, owner] = [await createUser(), await createUser()];
+    const open = async (id: string) => {
+      const response = await request(app)
+        .post('/api/v1/conversations')
+        .set({ 'x-test-user': renter, 'x-test-role': 'USER' })
+        .send({ kind: 'RENTAL_ORDER', id });
+      return response.body.data.conversation.rental as unknown;
+    };
+    const pricing = { days: 3, depositAmount: 200_000 };
+
+    const waiting = await createRental(renter, owner, 'PENDING');
+    await RentalOrder.collection.updateOne({ _id: new Types.ObjectId(waiting) }, { $set: { pricing } });
+    expect(await open(waiting)).toEqual({
+      startDate: null,
+      endDate: null,
+      days: 3,
+      depositAmount: 200_000,
+      depositHeld: false,
+    });
+
+    const running = await createRental(renter, owner, 'IN_USE');
+    await RentalOrder.collection.updateOne(
+      { _id: new Types.ObjectId(running) },
+      {
+        $set: {
+          pricing,
+          period: { startDate: new Date('2026-11-18'), endDate: new Date('2026-11-20') },
+        },
+      },
+    );
+    expect(await open(running)).toEqual({
+      startDate: '2026-11-18',
+      endDate: '2026-11-20',
+      days: 3,
+      depositAmount: 200_000,
+      depositHeld: true,
+    });
+  });
+
   it('opens the chat of a purchase order for the buyer and the seller', async () => {
     const buyer = await createUser();
     const seller = await createUser();

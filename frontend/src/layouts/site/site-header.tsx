@@ -1,4 +1,4 @@
-import { Heart, Menu, Plus, Search, Sparkles } from 'lucide-react'
+import { Heart, Menu, PackageCheck, Plus, Search, Sparkles } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, type Location } from 'react-router-dom'
 import { ThemeToggle } from '../../components/ui/theme-toggle'
@@ -43,7 +43,7 @@ export function SiteHeader({ revealSearchAfterId }: SiteHeaderProps) {
   const location = useLocation()
 
   return (
-    <header className="site-header">
+    <header className={`site-header ${isSignedIn ? 'site-header--signed-in' : ''}`}>
       <div className="site-header__inner">
         <div className="site-header__start">
           <button
@@ -97,11 +97,22 @@ export function SiteHeader({ revealSearchAfterId }: SiteHeaderProps) {
               </span>
             )}
           </Link>
+          {/* R03 IV.2.1: xem trạng thái đơn trong 2 lần bấm từ trang chủ (đơn mua, quyên góp: thanh mục ở trang đó) */}
+          {isSignedIn && (
+            <Link to={PATHS.myRentals} className="site-icon-button" aria-label="Đơn của tôi" title="Đơn của tôi">
+              <PackageCheck aria-hidden />
+            </Link>
+          )}
           {/* Tin nhắn và thông báo chỉ có nghĩa khi đã đăng nhập (khách đã có nút Đăng nhập) */}
           {isSignedIn && <ChatMenu />}
           {isSignedIn && <NotificationMenu />}
-          {/* aria-label: màn hẹp chỉ còn dấu + */}
-          <Link to={PATHS.newListing} className="site-post-button" aria-label="Đăng đồ chơi">
+          {/* aria-label: màn hẹp chỉ còn dấu +; điện thoại nhỏ đã đăng nhập: ẩn, có sẵn trong menu tài khoản */}
+          <Link
+            to={PATHS.newListing}
+            className="site-post-button"
+            aria-label="Đăng đồ chơi"
+            title="Đăng đồ chơi"
+          >
             <Plus aria-hidden />
             <span aria-hidden>Đăng đồ chơi</span>
           </Link>

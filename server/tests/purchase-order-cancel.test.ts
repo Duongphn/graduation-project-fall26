@@ -6,10 +6,10 @@ import { Category, PurchaseOrder, Toy, Wallet, WalletTransaction } from '../src/
 import { WalletLedgerRepository } from '../src/repositories/wallet-ledger.repository.js';
 import { PurchaseOrderService } from '../src/services/purchase-order.service.js';
 import { domainEvents, type NotifyEvent } from '../src/utils/domain-events.js';
+import { purchasePhotos } from './helpers/purchase-fixtures.js';
 import { authHeader, createUser, fund } from './helpers/rental-fixtures.js';
 import { resetDatabase, startReplSet, stopReplSet } from './helpers/replset.js';
 
-const PHOTOS = [{ url: 'https://res.cloudinary.com/demo/pack.jpg', publicId: 'pack_1' }];
 const HOUR = 60 * 60 * 1000;
 const REASON = 'Gia đình đổi kế hoạch, không cần nữa.';
 
@@ -65,7 +65,7 @@ describe('Đơn mua: hủy trước khi gửi hàng (POST /purchase-orders/:orde
     request(app)
       .post(`/api/v1/purchase-orders/${orderId}/ship`)
       .set(authHeader(sellerId))
-      .send({ carrierName: 'Viettel Post', trackingCode: 'VT1', photos: PHOTOS });
+      .send({ carrierName: 'Viettel Post', trackingCode: 'VT1', photos: purchasePhotos(sellerId) });
 
   const refundEntries = (orderId: string) => WalletTransaction.countDocuments({ postingKey: `purchase_order_refund_${orderId}` });
 

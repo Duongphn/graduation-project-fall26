@@ -58,6 +58,14 @@ describe('Đơn mua – Mua ngay (UC12/UC13 – purchase orders)', () => {
     expect(paths).toEqual(['province', 'recipientName', 'recipientPhone', 'street', 'ward']);
   });
 
+  it('UT-PO-06b createBuyNowSchema: họ tên tối đa 50, địa chỉ tối đa 200 ký tự (R03 5.1.1)', () => {
+    const parse = (extra: Record<string, string>) =>
+      createBuyNowSchema.safeParse({ toyId: TOY, deliveryMethod: 'DELIVERY', ...address, ...extra }).success;
+    expect(parse({ recipientName: 'A'.repeat(50), street: 'x'.repeat(200) })).toBe(true);
+    expect(parse({ recipientName: 'A'.repeat(51) })).toBe(false);
+    expect(parse({ street: 'x'.repeat(201) })).toBe(false);
+  });
+
   it('UT-PO-07 createBuyNowSchema DELIVERY với SĐT sai định dạng bị từ chối', () => {
     const r = createBuyNowSchema.safeParse({ toyId: TOY, deliveryMethod: 'DELIVERY', ...address, recipientPhone: '12345' });
     expect(r.success).toBe(false);

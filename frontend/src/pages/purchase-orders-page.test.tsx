@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -20,12 +21,12 @@ const order: PurchaseOrder = {
   createdAt: '2026-11-21T03:00:00.000Z',
 }
 
-const renderAs = (role: 'buyer' | 'seller') =>
+const renderAs = (role: 'buyer' | 'seller', url = '/purchases') =>
   render(
     // AccountLayout có nút đổi giao diện (cần ThemeProvider như ở main.tsx)
     <ThemeProvider>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[url]}>
           <PurchaseOrdersPage role={role} />
         </MemoryRouter>
       </QueryClientProvider>
@@ -45,7 +46,7 @@ describe('PurchaseOrdersPage', () => {
     renderAs('seller')
 
     expect(await screen.findByText('LEGO Duplo xe lửa số học')).toBeInTheDocument()
-    expect(list).toHaveBeenCalledWith('seller', 1, 10)
+    expect(list).toHaveBeenCalledWith('seller', 1, 10, undefined)
     expect(screen.getByText('→ Cần gửi hàng')).toBeInTheDocument()
     expect(screen.getByText(/362\.500/)).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Đơn bán' })).toHaveAttribute('aria-selected', 'true')
@@ -57,6 +58,28 @@ describe('PurchaseOrdersPage', () => {
     renderAs('buyer')
     expect(await screen.findByText(/380\.000/)).toBeInTheDocument()
     expect(screen.queryByText('→ Cần gửi hàng')).not.toBeInTheDocument()
+  })
+
+  it.each(['buyer', 'seller'] as const)('DEF-ST-37: %s filters by status and goes back to page 1', async (role) => {
+    const list = vi.spyOn(purchaseApi, 'list').mockResolvedValue(page([]))
+    renderAs(role, '/purchases?status=paid&page=2')
+    expect(await screen.findByText('Không có đơn nào ở trạng thái “Đã thanh toán”.')).toBeInTheDocument()
+    expect(list).toHaveBeenLastCalledWith(role, 2, 10, 'PAID')
+    expect(screen.getByRole('button', { name: 'Đã thanh toán' })).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Đã huỷ' }))
+    expect(await screen.findByText('Không có đơn nào ở trạng thái “Đã huỷ”.')).toBeInTheDocument()
+    expect(list).toHaveBeenLastCalledWith(role, 1, 10, 'CANCELLED')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Xem tất cả đơn' }))
+    expect(list).toHaveBeenLastCalledWith(role, 1, 10, undefined)
+  })
+
+  it('ignores an unknown status in the URL', async () => {
+    const list = vi.spyOn(purchaseApi, 'list').mockResolvedValue(page([order]))
+    renderAs('buyer', '/purchases?status=abc')
+    expect(await screen.findByText('LEGO Duplo xe lửa số học')).toBeInTheDocument()
+    expect(list).toHaveBeenCalledWith('buyer', 1, 10, undefined)
   })
 
   it('invites a buyer with no order to browse toys for sale', async () => {

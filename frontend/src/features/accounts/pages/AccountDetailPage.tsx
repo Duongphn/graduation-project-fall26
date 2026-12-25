@@ -63,9 +63,8 @@ export function AccountDetailPage() {
                   {
                     key: 'rating',
                     label: 'Đánh giá trung bình',
-                    // Ratings (UC24) are not built yet.
                     children:
-                      account.averageRating === null ? 'Chưa có' : `${account.averageRating.toFixed(1)} / 5`,
+                      account.averageRating === null ? 'Chưa có' : `${account.averageRating.toFixed(1).replace('.', ',')} / 5`,
                   },
                   { key: 'bookings', label: 'Đơn thuê hoàn tất', children: account.completedBookingCount },
                   { key: 'violations', label: 'Số vi phạm', children: account.violationCount },

@@ -321,6 +321,86 @@ describe('ToyListingForm and the Admin review (GB-08, GB-09)', () => {
   })
 })
 
+describe('ToyListingForm required fields (DEF-ST-76, MSG02)', () => {
+  const REQUIRED = ['Vui lòng chọn danh mục', 'Vui lòng chọn độ tuổi', 'Vui lòng nhập giá', 'Vui lòng chọn Có hoặc Không.']
+
+  it('marks every empty field of a new rental at once, the deposit and the commitments too', async () => {
+    const { user } = renderForm({ listing: undefined })
+    await user.click(screen.getByRole('button', { name: /^Đăng tin/ }))
+
+    expect(await screen.findByText('Vui lòng nhập tiền cọc')).toBeInTheDocument()
+    expect(within(safetyGroup()).getByText('Vui lòng xác nhận đủ các cam kết an toàn.')).toBeInTheDocument()
+    for (const message of REQUIRED) expect(screen.getByText(message)).toBeInTheDocument()
+    expect(screen.getByText('Vui lòng tải lên ít nhất 3 ảnh.')).toBeInTheDocument()
+    expect(httpClient.post).not.toHaveBeenCalled()
+  })
+
+  it('asks for no deposit on a new sale', async () => {
+    const { user } = renderForm({ listing: undefined, initialValues: { listingType: 'sell' } })
+    await user.click(screen.getByRole('button', { name: /^Đăng tin/ }))
+
+    expect(await screen.findByText('Vui lòng nhập giá')).toBeInTheDocument()
+    expect(within(safetyGroup()).getByText('Vui lòng xác nhận đủ các cam kết an toàn.')).toBeInTheDocument()
+    expect(screen.queryByText('Vui lòng nhập tiền cọc')).not.toBeInTheDocument()
+  })
+
+  it('checks a typed price and deposit while other fields are still empty', async () => {
+    const { user } = renderForm({ listing: undefined, initialValues: { priceOrRate: 50_000, depositPrice: 40_000 } })
+    await user.click(screen.getByRole('button', { name: /^Đăng tin/ }))
+
+    expect(await screen.findByText('Tiền cọc tối thiểu bằng giá thuê một ngày')).toBeInTheDocument()
+    expect(screen.getByText('Vui lòng chọn danh mục')).toBeInTheDocument()
+  })
+})
+
+describe('ToyListingForm net amount of a sale (DEF-ST-08, R03 III.3.1.2 (13))', () => {
+  const get = vi.mocked(httpClient.get)
+  const setCommission = (purchase?: { commissionRate: number }) =>
+    get.mockImplementation((url) =>
+      url === '/settings/public'
+        ? Promise.resolve({ data: { success: true, data: { withdrawal: {}, rental: {}, purchase } } })
+        : Promise.reject(new Error(`unexpected GET ${url}`)),
+    )
+  const renderSale = () => renderForm({ listing: undefined, initialValues: { listingType: 'sell' } })
+  const setPrice = (value: string) =>
+    fireEvent.change(screen.getByRole('textbox', { name: /^Giá bán mong muốn/ }), { target: { value } })
+
+  it.each([
+    [0.05, '300.000', '285.000 ₫', /hoa hồng 5% \(15\.000 ₫\)/],
+    [0.075, '10000', '9.250 ₫', /hoa hồng 7,5% \(750 ₫\)/],
+    [0.05, '10.009', '9.509 ₫', /hoa hồng 5% \(500 ₫\)/],
+    [0, '50000000', '50.000.000 ₫', /hoa hồng 0%/],
+  ])('takes the rate %s of the settings off the price %s', async (commissionRate, price, net, note) => {
+    setCommission({ commissionRate })
+    renderSale()
+    setPrice(price)
+    expect(await screen.findByText(net)).toBeInTheDocument()
+    expect(screen.getByText(note)).toBeInTheDocument()
+  })
+
+  it.each(['', '9999', '50000001'])('shows no net amount for the price "%s"', async (price) => {
+    setCommission({ commissionRate: 0.05 })
+    renderSale()
+    setPrice(price)
+    expect(await screen.findByText(/Nhập giá để xem số tiền thực nhận/)).toBeInTheDocument()
+    expect(screen.getByText('—')).toBeInTheDocument()
+  })
+
+  it('guesses no rate when the server does not send it', async () => {
+    setCommission(undefined)
+    renderSale()
+    setPrice('300000')
+    expect(await screen.findByText(/Chưa tải được mức hoa hồng/)).toBeInTheDocument()
+    expect(screen.queryByText('285.000 ₫')).not.toBeInTheDocument()
+  })
+
+  it('shows no net amount on a rental', () => {
+    setCommission({ commissionRate: 0.05 })
+    renderForm({ listing: undefined })
+    expect(screen.queryByText('Bạn thực nhận')).not.toBeInTheDocument()
+  })
+})
+
 describe('ToyListingForm safety commitments (UC05)', () => {
   it('does not save until every safety commitment is ticked', async () => {
     patch.mockResolvedValue({ data: listing })

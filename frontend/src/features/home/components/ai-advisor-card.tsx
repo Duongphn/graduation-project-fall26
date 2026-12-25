@@ -131,7 +131,7 @@ export function AiAdvisorCard() {
               {AI_CHAT_CONTENT.assistantName}
             </h2>
             {/* Chấm xanh "đang hoạt động" vẽ bằng ::before */}
-            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-white/65 before:size-2 before:rounded-full before:bg-tf-secondary before:content-['']">
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-white/75 before:size-2 before:rounded-full before:bg-tf-secondary before:content-['']">
               {AI_CHAT_CONTENT.chatStatus}
             </p>
           </div>
@@ -167,7 +167,7 @@ export function AiAdvisorCard() {
           <p className="text-sm leading-6 text-white/75">{AI_ADVISOR_CONTENT.description}</p>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-white/60">{AI_ADVISOR_CONTENT.examplePromptsLabel}</span>
+            <span className="text-xs text-white/75">{AI_ADVISOR_CONTENT.examplePromptsLabel}</span>
             {AI_ADVISOR_CONTENT.examplePrompts.map((prompt) => (
               <button
                 key={prompt}
@@ -250,7 +250,7 @@ export function AiAdvisorCard() {
             maxLength={AI_CHAT_MAX_LENGTH}
             onChange={(event) => setDraft(event.target.value)}
             placeholder={isChatting ? AI_CHAT_CONTENT.inputPlaceholder : AI_ADVISOR_CONTENT.inputPlaceholder}
-            className={`min-w-0 flex-1 bg-transparent text-white placeholder:text-white/50 focus:outline-none ${mode.input}`}
+            className={`min-w-0 flex-1 bg-transparent text-white placeholder:text-white/75 focus:outline-none ${mode.input}`}
             autoComplete="off"
           />
           <button
@@ -273,7 +273,7 @@ export function AiAdvisorCard() {
             </Link>
           </p>
         )}
-        <p className={`text-center text-white/55 ${mode.disclaimer}`}>{AI_CHAT_CONTENT.disclaimer}</p>
+        <p className={`text-center text-white/75 ${mode.disclaimer}`}>{AI_CHAT_CONTENT.disclaimer}</p>
       </form>
     </aside>
   )

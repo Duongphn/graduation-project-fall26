@@ -56,7 +56,7 @@ export interface ReportedUserSummary {
 }
 
 // A chat message shown as evidence: text as stored (contact details already "***", GB-11).
-export interface ReportConversationMessage {
+export interface ConversationEvidenceMessage {
   id: string
   senderId: string
   senderName: string | null
@@ -65,19 +65,22 @@ export interface ReportConversationMessage {
   images: Array<{ url: string | null }>
   masked: boolean
   // true for the reported message (message reports).
-  isReported: boolean
+  isReported?: boolean
   createdAt: string
 }
 
-// The chat room of a report made from the chat (or of the reported message): read-only evidence.
-export interface ReportConversation {
+// A chat room the Admin reads as evidence of a report (UC29) or of a rental dispute (UC19).
+export interface ConversationEvidence {
   id: string
   participants: ReportPerson[]
-  // Oldest first, around the reported message or the time of the report.
-  messages: ReportConversationMessage[]
+  // Oldest first, around the reported message, or the time of the report or dispute.
+  messages: ConversationEvidenceMessage[]
   hasEarlier: boolean
   hasLater: boolean
 }
+
+// The chat room of a report made from the chat (or of the reported message): read-only evidence.
+export type ReportConversation = ConversationEvidence
 
 export interface ReportDetail extends Omit<ReportListItem, 'reporter' | 'reportedUser'> {
   reporter: (ReportPerson & { maskedPhone: string }) | null

@@ -1,6 +1,6 @@
 import type { Model } from 'mongoose';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { createContainer } from '../src/container.js';
 import type {
@@ -10,6 +10,8 @@ import type {
   PayOSWebhookData,
 } from '../src/interfaces/payment.ports.js';
 import { Payment as PaymentModel, WalletTransaction } from '../src/models/index.js';
+import { Notification } from '../src/models/notification.model.js';
+import { subscribeNotifications } from '../src/services/notification.subscriptions.js';
 import type { PaymentRecord } from '../src/repositories/payment.repository.js';
 import { authHeader, createUser } from './helpers/rental-fixtures.js';
 import { resetDatabase, startReplSet, stopReplSet } from './helpers/replset.js';
@@ -218,6 +220,47 @@ describe('PayOS top-up API', () => {
 
     expect(await Payment.findOne({ code: paymentCode }).lean()).toMatchObject({ status: 'pending' });
     expect(await balanceOf()).toBe(0);
+  });
+
+  it('DEF-IT-37: one "top-up successful" notice per credited top-up, however it is settled', async () => {
+    const stop = subscribeNotifications({ mailer: { send: async () => ({ delivered: false }) } });
+    const notices = (code: string) =>
+      Notification.countDocuments({ userId, type: 'WALLET', title: 'Nạp tiền vào ví thành công', body: new RegExp(code) });
+    try {
+      const byWebhook = await startTopup(110_000);
+      await webhook(byWebhook.paymentCode, 110_000);
+      await webhook(byWebhook.paymentCode, 110_000);
+      await confirm(byWebhook.paymentCode);
+
+      const byReturn = await startTopup(120_000);
+      markPaid(byReturn.paymentCode, 120_000);
+      await confirm(byReturn.paymentCode);
+      await confirm(byReturn.paymentCode);
+      await webhook(byReturn.paymentCode, 120_000);
+
+      const together = await startTopup(130_000);
+      markPaid(together.paymentCode, 130_000);
+      await Promise.all([webhook(together.paymentCode, 130_000), confirm(together.paymentCode), confirm(together.paymentCode)]);
+
+      const byJob = await startTopup(140_000);
+      markPaid(byJob.paymentCode, 140_000);
+      await Payment.updateOne({ code: byJob.paymentCode }, { $set: { expiresAt: new Date(Date.now() - 40 * 60_000) } });
+      await container.payosTopupService.reconcileExpired();
+      await container.payosTopupService.reconcileExpired();
+
+      const paid = [byWebhook, byReturn, together, byJob];
+      await vi.waitFor(async () => {
+        for (const { paymentCode } of paid) expect(await notices(paymentCode)).toBeGreaterThan(0);
+      });
+
+      const cancelled = await startTopup(150_000);
+      await request(app).post(`/api/v1/payments/payos/${cancelled.paymentCode}/cancel`).set(authHeader(userId));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      for (const { paymentCode } of paid) expect(await notices(paymentCode)).toBe(1);
+      expect(await notices(cancelled.paymentCode)).toBe(0);
+    } finally {
+      stop();
+    }
   });
 
   it('expiry job: credits a paid PayOS top-up nobody came back for, fails the unpaid ones', async () => {

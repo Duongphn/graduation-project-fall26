@@ -17,19 +17,35 @@ import {
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ADMIN_ROOT, PATHS } from '../../routes/paths'
+import { useCurrentAvatar } from '../../hooks/use-current-avatar'
 import { getCurrentRole } from '../../services/current-role'
 import { logout } from '../../features/auth/auth-api'
+import { cloudinaryImageUrl } from '../../utils/cloudinary-image'
 import { HeaderPopover } from './header-popover'
 
 /** Ảnh đại diện góc phải header (chỉ hiện khi đã đăng nhập): menu tài khoản */
 export function AccountMenu() {
   const navigate = useNavigate()
+  const avatar = useCurrentAvatar()
 
   return (
     <HeaderPopover
       triggerLabel="Tài khoản của tôi"
       triggerClassName="site-avatar"
-      trigger={<UserRound aria-hidden />}
+      trigger={
+        avatar.url ? (
+          // alt rỗng: nút đã có nhãn. referrerPolicy: ảnh Google từ chối khi có referrer
+          <img
+            src={cloudinaryImageUrl(avatar.url, 80)}
+            alt=""
+            className="site-avatar__image"
+            referrerPolicy="no-referrer"
+            onError={avatar.onError}
+          />
+        ) : (
+          <UserRound aria-hidden />
+        )
+      }
       panelClassName="account-menu"
     >
       {(close) => (

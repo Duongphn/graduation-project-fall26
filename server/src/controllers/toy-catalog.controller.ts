@@ -46,7 +46,7 @@ export class ToyCatalogController {
   ): Promise<void> => {
     try {
       const toyId = validateToyId(req.params.toyId);
-      const result = await this.service.getAvailability(toyId);
+      const result = await this.service.getAvailability(toyId, req.auth?.userId);
       res.status(200).json(result);
     } catch (err: unknown) {
       next(err);

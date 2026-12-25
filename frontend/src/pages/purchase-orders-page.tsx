@@ -3,9 +3,9 @@ import { ChevronLeft, ChevronRight, Home, ShoppingBag } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, NavLink, useSearchParams } from 'react-router-dom'
 
-import type { PurchaseRole } from '../features/purchases/purchase-api'
-import { PURCHASE_STATUS_LABELS, PURCHASE_STATUS_TONES, nextAction } from '../features/purchases/purchase-display'
-import { parsePurchasePage, purchaseListQuery } from '../features/purchases/purchase-queries'
+import type { PurchaseRole, PurchaseStatus } from '../features/purchases/purchase-api'
+import { PURCHASE_FILTER_STATUSES, PURCHASE_STATUS_LABELS, PURCHASE_STATUS_TONES, nextAction } from '../features/purchases/purchase-display'
+import { parsePurchasePage, parsePurchaseStatus, purchaseListQuery } from '../features/purchases/purchase-queries'
 import { formatDateTime } from '../features/rentals/rental-display'
 import { formatVnd } from '../features/toy-listings/format-vnd'
 import { AccountLayout } from '../layouts/account/account-layout'
@@ -18,11 +18,12 @@ const TABS: Array<{ role: PurchaseRole; label: string; to: string }> = [
   { role: 'seller', label: 'Đơn bán', to: PATHS.sales },
 ]
 
-/** Danh sách đơn mua (người mua) hoặc đơn bán (người bán), mới nhất trước, phân trang ?page= */
+/** Danh sách đơn mua (người mua) hoặc đơn bán (người bán), mới nhất trước, lọc ?status=, phân trang ?page= */
 export function PurchaseOrdersPage({ role }: { role: PurchaseRole }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const page = parsePurchasePage(searchParams)
-  const list = useQuery(purchaseListQuery(role, page))
+  const status = parsePurchaseStatus(searchParams)
+  const list = useQuery(purchaseListQuery(role, page, status))
   const items = list.data?.items ?? []
   const pagination = list.data?.pagination
 
@@ -30,7 +31,10 @@ export function PurchaseOrdersPage({ role }: { role: PurchaseRole }) {
     document.title = `${role === 'seller' ? 'Đơn bán' : 'Đơn mua'} | ToyFlow`
   }, [role])
 
-  const goTo = (next: number) => setSearchParams(next > 1 ? { page: String(next) } : {})
+  const goTo = (next: number) =>
+    setSearchParams({ ...(status ? { status } : {}), ...(next > 1 ? { page: String(next) } : {}) })
+  // Đổi trạng thái thì về trang 1
+  const filterBy = (next: PurchaseStatus | undefined) => setSearchParams(next ? { status: next } : {})
 
   return (
     <AccountLayout activeItem="purchases">
@@ -65,6 +69,24 @@ export function PurchaseOrdersPage({ role }: { role: PurchaseRole }) {
         ))}
       </div>
 
+      <div role="group" aria-label="Lọc theo trạng thái" className="mt-3 flex flex-wrap gap-2">
+        {[undefined, ...PURCHASE_FILTER_STATUSES].map((option) => (
+          <button
+            key={option ?? 'all'}
+            type="button"
+            aria-pressed={option === status}
+            onClick={() => filterBy(option)}
+            className={`inline-flex h-9 items-center rounded-full border px-3 text-xs font-semibold transition-colors ${
+              option === status
+                ? 'border-tf-primary bg-tf-primary/10 text-tf-primary'
+                : 'border-tf-surface bg-white text-tf-ink-muted hover:border-tf-primary hover:text-tf-primary'
+            }`}
+          >
+            {option ? PURCHASE_STATUS_LABELS[option] : 'Tất cả'}
+          </button>
+        ))}
+      </div>
+
       <section aria-label={role === 'seller' ? 'Danh sách đơn bán' : 'Danh sách đơn mua'} className="mt-4 flex flex-col gap-3">
         {list.isPending &&
           Array.from({ length: 3 }, (_, index) => (
@@ -80,7 +102,21 @@ export function PurchaseOrdersPage({ role }: { role: PurchaseRole }) {
           </div>
         )}
 
-        {list.isSuccess && items.length === 0 && (
+        {list.isSuccess && items.length === 0 && status && (
+          <div className="rounded-xl border border-dashed border-tf-outline bg-white px-6 py-10 text-center">
+            <ShoppingBag className="mx-auto size-8 text-tf-ink-muted" aria-hidden />
+            <p className="mt-2 font-semibold text-tf-ink">Không có đơn nào ở trạng thái “{PURCHASE_STATUS_LABELS[status]}”.</p>
+            <button
+              type="button"
+              onClick={() => filterBy(undefined)}
+              className="mt-3 text-sm font-semibold text-tf-primary hover:underline"
+            >
+              Xem tất cả đơn
+            </button>
+          </div>
+        )}
+
+        {list.isSuccess && items.length === 0 && !status && (
           <div className="rounded-xl border border-dashed border-tf-outline bg-white px-6 py-10 text-center">
             <ShoppingBag className="mx-auto size-8 text-tf-ink-muted" aria-hidden />
             <p className="mt-2 font-semibold text-tf-ink">
@@ -113,7 +149,7 @@ export function PurchaseOrdersPage({ role }: { role: PurchaseRole }) {
                       <span className="block text-xs text-tf-ink-muted">
                         {order.code} · {formatDateTime(order.createdAt)}
                       </span>
-                      {action && <span className="mt-1 inline-block text-xs font-semibold text-amber-700">→ {action}</span>}
+                      {action && <span className="mt-1 inline-block text-xs font-semibold text-amber-700 dark:text-amber-300">→ {action}</span>}
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-1.5">
                       <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${PURCHASE_STATUS_TONES[order.status]}`}>

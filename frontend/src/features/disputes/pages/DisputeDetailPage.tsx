@@ -5,6 +5,7 @@ import { PageHeader, QueryErrorAlert, StatusTag } from '../../../components/comm
 import { adminHomeCrumb, adminPaths } from '../../../routes/paths'
 import { AiDamageAssessmentCard } from '../../rentals/components/ai-damage-assessment-card'
 import { DisputeCaseCard, DisputeEvidence, DisputeHistory } from '../components/DisputeCasePanels'
+import { DisputeConversationCard } from '../components/DisputeConversationCard'
 import { DisputeDecisionPanel } from '../components/DisputeDecisionPanel'
 import { useDispute } from '../hooks'
 
@@ -37,8 +38,10 @@ export function DisputeDetailPage() {
           <DisputeHistory dispute={dispute} />
         </div>
         <DisputeEvidence dispute={dispute} />
+        <DisputeConversationCard key={`chat-${dispute.id}`} dispute={dispute} />
         <AiDamageAssessmentCard
           orderId={dispute.order.id}
+          audience="admin"
           readOnly={dispute.status === 'resolved' || dispute.status === 'closed'}
         />
         <DisputeDecisionPanel key={dispute.id} dispute={dispute} />

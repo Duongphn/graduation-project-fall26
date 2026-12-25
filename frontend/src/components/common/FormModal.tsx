@@ -13,6 +13,8 @@ interface FormModalProps {
   // Disables the confirm button, e.g. an edit form with no changes.
   okDisabled?: boolean
   width?: number
+  // Class of the dialog, e.g. "tf-theme" when the content uses the tf-* colours of the site.
+  className?: string
   onCancel: () => void
   // Usually react-hook-form's handleSubmit(onValid). Also runs when Enter is pressed in a field.
   onSubmit: () => void
@@ -30,6 +32,7 @@ export function FormModal({
   loading,
   okDisabled,
   width,
+  className,
   onCancel,
   onSubmit,
   children,
@@ -55,6 +58,7 @@ export function FormModal({
       closable={!loading}
       cancelButtonProps={{ disabled: loading }}
       width={width}
+      className={className}
       onOk={guardedSubmit}
       onCancel={onCancel}
       destroyOnHidden

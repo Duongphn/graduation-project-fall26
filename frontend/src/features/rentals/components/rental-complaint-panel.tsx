@@ -21,13 +21,22 @@ const NO_PHOTOS: ToyImage[] = []
 
 /**
  * UC17: người thuê thấy đồ chơi có vấn đề khi nhận thì khiếu nại trong 24 giờ đầu. Thu gọn mặc định để
- * không lấn nút trả đồ; hết hạn thì ẩn hẳn.
+ * không lấn nút trả đồ; hết hạn thì chỉ còn dòng cho biết hạn đã kết thúc lúc nào.
  */
 export function RentalComplaintPanel({ order, now }: { order: RentalOrderDetail; now: number }) {
   const [expanded, setExpanded] = useState(order.handover?.renterCheck?.complete === false)
-  const dueAt = renterComplaintDueAt(order.rentalStartedAt)
+  const dueAt = order.complaintDueAt ?? renterComplaintDueAt(order.rentalStartedAt)
   const remaining = dueAt ? formatRemaining(dueAt, now) : null
-  if (!dueAt || !remaining) return null
+  if (!dueAt) return null
+  // UC17 bước 1.1: hết hạn thì bỏ nút, nói rõ hạn đã kết thúc lúc nào
+  if (!remaining) {
+    return (
+      <p className="rental-cancel rental-cancel--locked">
+        <Clock aria-hidden />
+        Hạn khiếu nại tình trạng lúc nhận đã kết thúc lúc {formatDateTime(dueAt)}.
+      </p>
+    )
+  }
 
   return (
     <section className="rental-handover rental-complaint" aria-labelledby="complaint-title">

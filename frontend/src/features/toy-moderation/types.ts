@@ -1,6 +1,7 @@
 import type {
   IdentityStatus,
   ListingType,
+  ToyModerationStatus,
   ToyStatus,
   UserStatus,
   VisibilityStatus,
@@ -83,7 +84,7 @@ export interface ToyModerationDetail extends Omit<ToyModerationListItem, 'owner'
 
 export type SafetyChecklist = Record<SafetyChecklistKey, boolean>
 
-export type ToyStatusCounts = Record<ToyStatus, number>
+export type ToyStatusCounts = Record<ToyModerationStatus, number>
 
 export interface ToyModerationDecision {
   id: string
@@ -100,5 +101,5 @@ export interface ToyModerationFilters {
 }
 
 export interface ToyModerationQueueParams extends PaginationParams, ToyModerationFilters {
-  status: ToyStatus
+  status: ToyModerationStatus
 }

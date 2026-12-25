@@ -93,6 +93,46 @@ describe('Đăng ký xong được đăng nhập và mở trang chủ (R03 UC01 
   })
 })
 
+describe('Đăng ký: email hoặc số điện thoại đã dùng báo ngay dưới ô (DEF-ST-74, MSG06, MSG07)', () => {
+  const failWith = (status: number, code: string, message: string) =>
+    post.mockRejectedValue(
+      Object.assign(new Error('x'), { isAxiosError: true, response: { status, data: { success: false, error: { code, message } } } }),
+    )
+
+  it.each([
+    ['EMAIL_EXISTS', 'Email', 'Email này đã được sử dụng. Vui lòng chọn email khác.'],
+    ['PHONE_EXISTS', 'Số điện thoại', 'Số điện thoại này đã được sử dụng.'],
+  ])('%s: lỗi ở ô %s, không có banner, giữ dữ liệu, sửa ô thì hết lỗi', async (code, label, message) => {
+    const user = userEvent.setup()
+    failWith(409, code, message)
+    renderAt(<RegisterPage />, PATHS.register)
+    await fillRegisterForm(user)
+
+    const input = screen.getByLabelText(label)
+    await waitFor(() => expect(input).toHaveAccessibleDescription(message))
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getAllByText(message)).toHaveLength(1)
+    expect(screen.getByLabelText('Họ và tên')).toHaveValue('Nguyễn Văn Mới')
+
+    // Sửa rồi gửi lại được
+    post.mockResolvedValue(ok({ email: EMAIL, resendAfterSeconds: 60 }))
+    await user.clear(input)
+    await user.type(input, label === 'Email' ? 'khac@example.com' : '0912345679')
+    await waitFor(() => expect(screen.queryByText(message)).toBeNull())
+    await user.click(screen.getByRole('button', { name: /Tiếp tục/ }))
+    expect(await screen.findByText('Mã xác minh')).toBeInTheDocument()
+  })
+
+  it('lỗi khác vẫn hiện ở banner', async () => {
+    const user = userEvent.setup()
+    failWith(429, 'OTP_HOURLY_LIMIT', 'Bạn đã yêu cầu quá 5 mã xác minh trong một giờ.')
+    renderAt(<RegisterPage />, PATHS.register)
+    await fillRegisterForm(user)
+    expect(await screen.findByRole('alert')).toHaveTextContent('quá 5 mã')
+    expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'false')
+  })
+})
+
 describe('Đăng nhập lưu kèm người dùng (DEF-ST-82)', () => {
   it('email/mật khẩu: lưu token và id/tên người dùng', async () => {
     const user = userEvent.setup()
@@ -181,6 +221,36 @@ describe('Màn nhập OTP theo R03 III.1.1.1 (12)–(14)', () => {
     await user.type(otpBoxes()[0], '111111')
     expect(await screen.findByText('Mã OTP không chính xác hoặc đã hết hạn.')).toBeInTheDocument()
     await waitFor(() => otpBoxes().forEach((box) => expect(box).toHaveValue('')))
+    expect(screen.getByRole('button', { name: 'Xác minh và tạo tài khoản' })).toBeDisabled()
+  })
+
+  it.each([
+    [' 123456 '],
+    ['123456\n'],
+    ['123 456'],
+    ['1 2 3 4 5 6'],
+    ['\t123456\u00a0'],
+    ['Mã: 123456'],
+    ['1234567'],
+  ])('dán %j điền đủ 6 ô và gửi mã một lần (DEF-ST-05)', async (text) => {
+    const user = userEvent.setup()
+    const verify = vi.fn(() => new Promise<unknown>(() => {}))
+    renderOtp(verify)
+
+    await user.click(otpBoxes()[0])
+    await user.paste(text)
+    await waitFor(() => expect(verify).toHaveBeenCalledWith('123456'))
+    expect(verify).toHaveBeenCalledTimes(1)
+    expect(otpBoxes().map((box) => (box as HTMLInputElement).value).join('')).toBe('123456')
+  })
+
+  it('dán chưa đủ 6 số thì không gửi', async () => {
+    const user = userEvent.setup()
+    const verify = vi.fn(async () => ({}))
+    renderOtp(verify)
+    await user.click(otpBoxes()[0])
+    await user.paste('12345')
+    expect(verify).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Xác minh và tạo tài khoản' })).toBeDisabled()
   })
 

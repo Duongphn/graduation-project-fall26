@@ -34,6 +34,16 @@ export interface ChatOrder {
   partyIds: [string, string];
   toyId: string;
   updatedAt: Date;
+  /** Rentals only: what the booking context bar shows (R03 Chat room (4)). */
+  rental?: ChatRentalTerms;
+}
+
+export interface ChatRentalTerms {
+  /** Set when the renter receives the toy; missing before that. */
+  startDate?: Date;
+  endDate?: Date;
+  days?: number;
+  depositAmount?: number;
 }
 
 export interface ChatUser {
@@ -56,6 +66,8 @@ interface RentalRow {
   renterId: Types.ObjectId;
   ownerId: Types.ObjectId;
   updatedAt: Date;
+  period?: { startDate?: Date; endDate?: Date };
+  pricing?: { days?: number; depositAmount?: number };
 }
 
 interface PurchaseRow {
@@ -76,6 +88,14 @@ const fromRental = (row: RentalRow): ChatOrder => ({
   partyIds: [String(row.renterId), String(row.ownerId)],
   toyId: String(row.toyId),
   updatedAt: row.updatedAt,
+  rental: {
+    ...(row.period?.startDate ? { startDate: row.period.startDate } : {}),
+    ...(row.period?.endDate ? { endDate: row.period.endDate } : {}),
+    ...(row.pricing?.days !== undefined ? { days: row.pricing.days } : {}),
+    ...(row.pricing?.depositAmount !== undefined
+      ? { depositAmount: row.pricing.depositAmount }
+      : {}),
+  },
 });
 
 const fromPurchase = (row: PurchaseRow): ChatOrder => ({
@@ -98,7 +118,17 @@ export const findOrders = async (
   const purchaseIds = idsOf('PURCHASE_ORDER');
   const [rentals, purchases] = await Promise.all([
     rentalIds.length
-      ? RentalOrder.find({ _id: { $in: rentalIds } }, { ...orderFields, renterId: 1, ownerId: 1 })
+      ? RentalOrder.find(
+          { _id: { $in: rentalIds } },
+          {
+            ...orderFields,
+            renterId: 1,
+            ownerId: 1,
+            period: 1,
+            'pricing.days': 1,
+            'pricing.depositAmount': 1,
+          },
+        )
           .lean<RentalRow[]>()
           .exec()
       : [],

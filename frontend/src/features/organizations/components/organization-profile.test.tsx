@@ -40,6 +40,16 @@ describe('OrganizationProfile', () => {
     expect(screen.queryByText('Người phụ trách & liên hệ')).not.toBeInTheDocument()
   })
 
+  // DEF-IT-22: optional short introduction.
+  it('shows the description when there is one', () => {
+    renderWithProviders(
+      <MemoryRouter>
+        <OrganizationProfile organization={{ ...organization, description: 'Nuôi dưỡng trẻ mồ côi từ năm 2010.' }} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Nuôi dưỡng trẻ mồ côi từ năm 2010.')).toBeInTheDocument()
+  })
+
   // GB-53, R03 III.5.2.3 (6): what the organization accepts, and the "Remote area" badge.
   it('shows the accepted age groups and categories, the area served and the remote-area badge', () => {
     renderWithProviders(

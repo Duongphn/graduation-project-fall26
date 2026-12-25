@@ -10,8 +10,24 @@ export const antdTheme: ThemeConfig = {
     colorWarning: palette.warning,
     colorError: palette.danger,
     colorInfo: palette.info,
+    colorLink: palette.info,
+    colorLinkHover: palette.info,
+    // antd derives grey tints from dark status colours: keep its own light backgrounds and borders.
+    colorSuccessBg: '#f0faf3',
+    colorSuccessBorder: '#b5dfc5',
+    colorWarningBg: '#fffbe6',
+    colorWarningBorder: '#f3d98b',
+    // Text of the preset tags color="green" and color="orange".
+    // Both spellings are needed: antd writes green7 and green-7 to the same CSS variable, the last one wins.
+    green7: '#237804',
+    'green-7': '#237804',
+    orange7: '#ad4e00',
+    'orange-7': '#ad4e00',
     colorText: palette.text,
     colorTextSecondary: palette.textMuted,
+    colorTextTertiary: palette.textMuted,
+    colorTextDescription: palette.textMuted,
+    colorTextPlaceholder: '#6b7280',
     colorBorder: palette.border,
     colorBgLayout: palette.background,
     colorBgContainer: palette.surface,
@@ -19,6 +35,8 @@ export const antdTheme: ThemeConfig = {
     fontFamily: "'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
   },
   components: {
+    // Text of an empty table.
+    Table: { colorTextDisabled: palette.textMuted },
     Layout: {
       siderBg: palette.sidebar,
       headerBg: palette.surface,

@@ -28,7 +28,9 @@ openApiRegistry.registerPath({
   path: BASE,
   tags,
   summary: 'Moderation queue of toy posts (UC27)',
-  description: 'Default status pending, oldest submission first. Phones are masked (GB-35).',
+  description:
+    'Default status pending, oldest submission first. `rejected` = hidden with a reject reason. ' +
+    'Phones are masked (GB-35).',
   security: bearerAuthSecurity,
   request: { query: toyModerationQueueQuerySchema },
   responses: {

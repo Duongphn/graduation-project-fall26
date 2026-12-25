@@ -27,3 +27,27 @@ describe('/toys quick filter row on a narrow screen', () => {
     expect(baseRule('.age-chips__list')).toMatch(/overflow-x:\s*auto/)
   })
 })
+
+// DEF-ST-111: the foot of the filter drawer is pulled out by 20 px on each side to reach the edges.
+// Without the same padding on the panel the drawer is 380 px wide on a 360 px screen.
+describe('/toys filter drawer on a narrow screen', () => {
+  // These rules come after the first @media block, so they are read from the whole file.
+  const drawerRule = (selector: string) => {
+    const start = css.indexOf(`${selector} {`)
+    return start < 0 ? '' : css.slice(start, css.indexOf('}', start))
+  }
+
+  it('pads the panel by exactly what the foot is pulled out', () => {
+    const inlinePadding = /padding:\s*\d+px (\d+)px/.exec(drawerRule('.filter-drawer .filter-panel'))?.[1]
+    const pulledOut = /margin-inline:\s*-(\d+)px/.exec(drawerRule('.filter-drawer .filter-panel__foot'))?.[1]
+
+    expect(inlinePadding).toBeDefined()
+    expect(pulledOut).toBe(inlinePadding)
+  })
+
+  it('lets the price inputs shrink so that "Áp dụng" stays inside', () => {
+    expect(baseRule('.price-custom')).toMatch(
+      /grid-template-columns:\s*minmax\(0,\s*1fr\) auto minmax\(0,\s*1fr\) auto/,
+    )
+  })
+})

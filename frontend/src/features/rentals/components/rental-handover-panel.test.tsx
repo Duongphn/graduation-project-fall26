@@ -78,6 +78,43 @@ describe('RentalHandoverPanel: completeness check', () => {
     expect(form.get('missingNote')).toBe('Thiếu điều khiển từ xa')
   })
 
+  it('sends delivery with the carrier and tracking code, trimmed (DEF-UT-13)', async () => {
+    vi.mocked(httpClient.post).mockResolvedValue({ data: { success: true, data: paid } } as never)
+    const { container, user } = renderShip()
+    await addPhoto(container, user)
+    expect(screen.getByRole('radio', { name: /Giao tận nơi/ })).toBeChecked()
+    await user.type(screen.getByLabelText(/Đơn vị vận chuyển/), '  Giao Hàng Nhanh ')
+    await user.type(screen.getByLabelText(/Mã vận đơn/), ' GHN-123 ')
+    await user.click(screen.getByRole('radio', { name: /Đủ như mô tả/ }))
+    await user.click(screen.getByRole('button', { name: /Xác nhận đã giao/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/Giao tận nơi, Giao Hàng Nhanh, mã vận đơn GHN-123/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Đã giao' }))
+    await waitFor(() => expect(httpClient.post).toHaveBeenCalled())
+    const form = vi.mocked(httpClient.post).mock.calls[0][1] as FormData
+    expect([form.get('method'), form.get('carrierName'), form.get('trackingCode')]).toEqual([
+      'DELIVERY',
+      'Giao Hàng Nhanh',
+      'GHN-123',
+    ])
+  })
+
+  it('sends a pickup without the carrier typed before', async () => {
+    vi.mocked(httpClient.post).mockResolvedValue({ data: { success: true, data: paid } } as never)
+    const { container, user } = renderShip()
+    await addPhoto(container, user)
+    await user.type(screen.getByLabelText(/Đơn vị vận chuyển/), 'GHN')
+    await user.click(screen.getByRole('radio', { name: /Người thuê đến lấy/ }))
+    expect(screen.queryByLabelText(/Mã vận đơn/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /Đủ như mô tả/ }))
+    await user.click(screen.getByRole('button', { name: /Xác nhận đã giao/ }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Đã giao' }))
+    await waitFor(() => expect(httpClient.post).toHaveBeenCalled())
+    const form = vi.mocked(httpClient.post).mock.calls[0][1] as FormData
+    expect(form.get('method')).toBe('LOCAL_PICKUP')
+    expect(form.has('carrierName')).toBe(false)
+  })
+
   it('shows each side of the check in the handover record', () => {
     renderWithProviders(
       <RentalHandoverRecord
@@ -130,6 +167,19 @@ describe('RentalHandoverPanel: đơn chưa có kỳ thuê', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('RentalComplaintPanel after the limit (DEF-ST-110)', () => {
+  const inUse = { id: 'o1', status: 'IN_USE', rentalStartedAt: '2026-11-05T10:00:00Z' } as unknown as RentalOrderDetail
+
+  it.each([
+    ['24 hours after receipt by default', inUse, /06\/11\/2026/],
+    ['the date the server sends', { ...inUse, complaintDueAt: '2026-11-08T10:00:00Z' }, /08\/11\/2026/],
+  ])('says when it ended, without a button: %s', (_name, order, date) => {
+    renderWithProviders(<RentalComplaintPanel order={order} now={Date.parse('2026-11-08T10:00:01Z')} />)
+    expect(screen.getByText(/Hạn khiếu nại .* đã kết thúc lúc/)).toHaveTextContent(date)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 })
 

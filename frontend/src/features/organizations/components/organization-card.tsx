@@ -33,6 +33,9 @@ export function OrganizationCard({ organization, isSelected, selectHref, categor
             {organization.isRemoteArea && <RemoteAreaBadge />}
           </p>
           <h3 className="text-base leading-6 font-bold tracking-[-0.01em] text-tf-ink">{organization.name}</h3>
+          {organization.description && (
+            <p className="line-clamp-2 text-sm leading-6 text-tf-ink">{organization.description}</p>
+          )}
           <p className="flex items-start gap-1.5 text-sm leading-5 text-tf-ink-muted">
             <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span className="min-w-0">{organization.address}</span>

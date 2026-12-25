@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronRight, Home } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { RelistDraftError } from '../features/toy-box/components/relist-draft-error'
 import { RelistDraftNotice } from '../features/toy-box/components/relist-draft-notice'
 import { draftToListingValues, parseRelistListingType, TOY_BOX_PARAM } from '../features/toy-box/relist-prefill'
 import { markToyBoxItemRelisted } from '../features/toy-box/toy-box-api'
@@ -87,7 +88,7 @@ export function ToyListingEditorPage() {
     }
   }
 
-  const loadError = categoriesResult.error ?? listingQuery.error ?? (toyBoxItemId ? draftQuery.error : null)
+  const loadError = categoriesResult.error ?? listingQuery.error
 
   return (
     <AccountLayout activeItem="listings">
@@ -127,13 +128,7 @@ export function ToyListingEditorPage() {
             <button
               type="button"
               className="tf-btn tf-btn--soft tf-btn--inline"
-              onClick={() =>
-                void Promise.all([
-                  categoriesResult.refetch(),
-                  listingQuery.refetch(),
-                  toyBoxItemId ? draftQuery.refetch() : undefined,
-                ])
-              }
+              onClick={() => void Promise.all([categoriesResult.refetch(), listingQuery.refetch()])}
             >
               Thử lại
             </button>
@@ -146,8 +141,10 @@ export function ToyListingEditorPage() {
             Xác minh danh tính
           </Link>
         </div>
+      ) : toyBoxItemId && draftQuery.isError ? (
+        <RelistDraftError error={draftQuery.error} onRetry={() => void draftQuery.refetch()} />
       ) : toyBoxItemId && draftQuery.isPending ? (
-        <div className="tf-card load-state">Đang tải thông tin món đồ từ Toy box...</div>
+        <div className="tf-card load-state">Đang tải thông tin món đồ từ Tủ đồ chơi...</div>
       ) : isEdit && listingQuery.isPending ? (
         <div className="tf-card load-state">Đang tải tin đăng...</div>
       ) : isEdit && !listing ? (

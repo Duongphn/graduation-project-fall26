@@ -151,15 +151,52 @@ describe('RentalBookingCard chọn số ngày thuê', () => {
     expect(screen.getByRole('button', { name: 'Gửi yêu cầu thuê' })).toBeDisabled()
   })
 
-  it('không cho chọn quá maxDays', async () => {
+  // DEF-ST-109: báo lỗi thay vì tự đổi số người thuê đã nhập
+  it.each(['0', '1', '31', '99', '2,5', '2.5', '-3'])('số ngày %s: báo lỗi và khoá nút gửi, giữ số đã nhập', async (typed) => {
     const user = renderCard()
     const input = await screen.findByLabelText('Số ngày thuê')
-    await vi.waitFor(() => expect(publicSettings).toHaveBeenCalled())
     await user.clear(input)
-    await user.type(input, '99')
+    await user.type(input, typed)
     await user.tab()
-    await vi.waitFor(() => expect(input).toHaveValue('30'))
-    expect(screen.getByText(/Hạn trả là hết ngày thứ 30/)).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Số ngày thuê phải là số nguyên từ 2 đến 30.')
+    expect(input).toHaveValue(typed.replace('.', ','))
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('button', { name: /Gửi yêu cầu thuê|Đang kiểm tra/ })).toBeDisabled()
+    expect(post.mock.calls.map(([, body]) => (body as { days: number }).days)).not.toContain(Number(typed.replace(',', '.')))
+  })
+
+  it.each(['2', '30', ' 7 '])('số ngày "%s" hợp lệ: không báo lỗi', async (typed) => {
+    const user = renderCard()
+    const input = await screen.findByLabelText('Số ngày thuê')
+    await user.clear(input)
+    await user.type(input, typed)
+    expect(await screen.findByText(new RegExp(`Hạn trả là hết ngày thứ ${typed.trim()}\\.`))).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('bỏ trống số ngày: khoá nút gửi, chỉ nhắc nhập', async () => {
+    const user = renderCard()
+    await user.clear(await screen.findByLabelText('Số ngày thuê'))
+    expect(screen.getByText(/Nhập số ngày thuê từ 2 đến 30/)).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Gửi yêu cầu thuê' })).toBeDisabled()
+  })
+
+  // DEF-ST-108: đơn đang chờ duyệt chưa phải là "đang được thuê"
+  it.each([
+    [{ state: 'pending' }, /đang được giữ cho một yêu cầu thuê khác/],
+    [{ state: 'rented' }, /Đồ chơi đang được thuê, vui lòng quay lại sau/],
+    [{ state: 'pending', myOrderId: 'o9' }, /Bạn đã gửi yêu cầu thuê món này, đang chờ chủ đồ duyệt/],
+    [{ state: 'rented', myOrderId: 'o9' }, /Bạn đang có đơn thuê món này/],
+  ])('món đang bận %o: nói đúng lý do', async (extra, message) => {
+    available = false
+    get.mockImplementation(async () => ({ data: { available: false, ...extra } }))
+    renderCard()
+    await vi.waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(message))
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    const link = screen.queryByRole('link', { name: 'Xem đơn thuê' })
+    if ('myOrderId' in extra) expect(link).toHaveAttribute('href', expect.stringContaining('o9'))
+    else expect(link).toBeNull()
   })
 
   it('lỗi TOY_CURRENTLY_RENTED khi gửi thì hiện một thông báo lỗi', async () => {

@@ -2,6 +2,9 @@ import mongoose, { type Model } from 'mongoose';
 import { TERMINAL_RENTAL_STATUSES } from '../constants/rental-order-status.js';
 import { Address, type IAddress } from '../models/address.model.js';
 import { Category, type ICategory } from '../models/category.model.js';
+import { Conversation } from '../models/conversation.model.js';
+import { Message } from '../models/message.model.js';
+import { Review } from '../models/review.model.js';
 import {
   PurchaseOrder,
   type IPurchaseOrder,
@@ -12,15 +15,23 @@ import {
 } from '../models/rental-order.model.js';
 import { Toy, type IToy } from '../models/toy.model.js';
 import { User, type IUser } from '../models/user.model.js';
+import { averageResponseMinutes } from '../services/owner-response-time.js';
 import { toRatingSummary } from '../services/review.mapper.js';
+import { findRentalStates, rentalStateOf } from './toy-catalog.repository.js';
 import { AppError } from '../utils/app-error.js';
 import { provinceNamePattern } from '../utils/text.js';
 import type {
   ToyCardDto,
   ToyCatalogReadPort,
   ToyDetailDto,
+  ToyOwnerStats,
+  ToyRentalState,
   ToySearchQuery,
 } from '../interfaces/toy-catalog.ports.js';
+
+/** Thời gian phản hồi của chủ đồ tính trên các cuộc trò chuyện gần nhất trong 90 ngày */
+const RESPONSE_WINDOW_MS = 90 * 86_400_000;
+const RESPONSE_CONVERSATIONS = 30;
 
 export const SEARCH_FAILED_MESSAGE = 'Chưa tìm được đồ chơi lúc này. Vui lòng thử lại sau.';
 
@@ -352,9 +363,15 @@ export class AtlasToyCatalogRepository implements ToyCatalogReadPort {
       const total = result?.metadata[0]?.total ?? 0;
       const data = result?.data ?? [];
 
+      const rentalStates = await findRentalStates(
+        data.filter((doc) => doc.listingType === 'rent').map((doc) => doc._id.toString()),
+      );
+
       const items: ToyCardDto[] = data.map((doc) => {
         const firstImage = doc.images?.[0];
+        const rentalState = rentalStates.get(doc._id.toString());
         return {
+          ...(rentalState ? { rentalState } : {}),
           id: doc._id.toString(),
           title: doc.title,
           primaryImage: firstImage ? { url: firstImage.url, publicId: firstImage.publicId } : null,
@@ -472,5 +489,65 @@ export class AtlasToyCatalogRepository implements ToyCatalogReadPort {
       status: { $nin: TERMINAL_RENTAL_STATUSES },
     });
     return active !== null;
+  }
+
+  public async findActiveRental(
+    toyId: string,
+  ): Promise<{ id: string; renterId: string; state: ToyRentalState } | null> {
+    if (!mongoose.Types.ObjectId.isValid(toyId)) {
+      return null;
+    }
+    const order = await this.rentalOrderModel
+      .findOne({
+        toyId: new mongoose.Types.ObjectId(toyId),
+        status: { $nin: TERMINAL_RENTAL_STATUSES },
+      })
+      .select('renterId status')
+      .lean();
+    return order
+      ? {
+          id: order._id.toString(),
+          renterId: order.renterId.toString(),
+          state: rentalStateOf(order.status),
+        }
+      : null;
+  }
+
+  public async getOwnerStats(ownerId: string): Promise<ToyOwnerStats | null> {
+    if (!mongoose.Types.ObjectId.isValid(ownerId)) {
+      return null;
+    }
+    const id = new mongoose.Types.ObjectId(ownerId);
+    const since = new Date(Date.now() - RESPONSE_WINDOW_MS);
+    const [owner, ratings, conversations] = await Promise.all([
+      this.userModel.findById(id).select('avatar').lean(),
+      Review.aggregate<{ sum: number; count: number }>([
+        { $match: { revieweeId: id, direction: { $in: ['RENTER_TO_OWNER', 'BUYER_TO_SELLER'] } } },
+        { $group: { _id: null, sum: { $sum: '$userRating' }, count: { $sum: 1 } } },
+      ]),
+      Conversation.find({ 'participants.userId': id, lastMessageAt: { $gte: since } })
+        .sort({ lastMessageAt: -1 })
+        .limit(RESPONSE_CONVERSATIONS)
+        .select('_id')
+        .lean(),
+    ]);
+    if (!owner) {
+      return null;
+    }
+    const messages =
+      conversations.length === 0
+        ? []
+        : await Message.find({
+            conversationId: { $in: conversations.map((conversation) => conversation._id) },
+            createdAt: { $gte: since },
+          })
+            .sort({ conversationId: 1, createdAt: 1 })
+            .select('conversationId senderId createdAt')
+            .lean();
+    return {
+      ...(owner.avatar ? { avatar: owner.avatar } : {}),
+      rating: toRatingSummary(ratings[0]),
+      responseMinutes: averageResponseMinutes(messages, ownerId),
+    };
   }
 }

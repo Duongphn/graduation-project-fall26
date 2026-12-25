@@ -8,7 +8,7 @@ import type { PendingMessage } from '../hooks/use-chat-room'
 
 /** MSG41 (GB-11): thông tin liên hệ trong tin đã bị máy chủ ẩn thành "***" */
 export const MASKED_NOTICE =
-  'Một số thông tin liên hệ đã được ẩn (***) để bảo vệ bạn. Hãy trao đổi và giao dịch ngay trên ToyFlow.'
+  'Thông tin liên hệ đã được ẩn (***). Vui lòng chỉ giao dịch và thanh toán trên ToyFlow.'
 
 const timeOf = (iso: string) => inVietnam(iso).format('HH:mm')
 

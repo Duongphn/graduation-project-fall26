@@ -114,7 +114,7 @@ export interface AccountDetail extends AccountListItem {
   email: string
   // Null until the user signs in again after sign-ins started to be recorded.
   lastLoginAt: string | null
-  // Null while ratings (UC24) are not built.
+  // Average of every star rating received; null without one.
   averageRating: number | null
   completedBookingCount: number
   lock: {

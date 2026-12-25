@@ -6,9 +6,11 @@ import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import type { AuthMailer } from '../interfaces/auth.ports.js';
 import { AppError } from '../utils/app-error.js';
+import { isDuplicateKeyError } from '../utils/mongo-errors.js';
 import { phoneLookupForms } from '../utils/phone.js';
 import { OtpRequest } from '../models/otp-request.model.js';
 import { RefreshToken } from '../models/refresh-token.model.js';
+import { SignInAttempt } from '../models/sign-in-attempt.model.js';
 import { assertNotAdminLocked } from './account-lock.service.js';
 import { User } from '../models/user.model.js';
 import type {
@@ -67,26 +69,44 @@ const LOCK_MINUTES = 15;
 const LOCKED_MESSAGE = 'Bạn đã đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.';
 
 /**
- * Failed sign-ins for identifiers without an account, kept in memory only so that the answer for
- * an unknown account looks the same as for a wrong password (GB-04).
+ * Failed sign-ins for identifiers without an account are counted in the database, so that the
+ * answer for an unknown account looks the same as for a wrong password (GB-04), also after a
+ * restart. A count that nobody adds to is dropped after a day (TTL index).
  */
-const unknownFailures = new Map<string, { count: number; at: number; lockedUntil?: number }>();
-const isUnknownLocked = (identifier: string): boolean =>
-  (unknownFailures.get(identifier.toLowerCase())?.lockedUntil ?? 0) > Date.now();
-const recordUnknownFailure = (identifier: string): number => {
-  const key = identifier.toLowerCase();
-  const now = Date.now();
-  const previous = unknownFailures.get(key);
-  const count = previous && now - previous.at < LOCK_MINUTES * 60_000 ? previous.count + 1 : 1;
-  if (unknownFailures.size > 10_000) unknownFailures.clear();
-  unknownFailures.set(
-    key,
-    count >= MAX_FAILED_LOGINS
-      ? { count: 0, at: now, lockedUntil: now + LOCK_MINUTES * 60_000 }
-      : { count, at: now },
-  );
+const UNKNOWN_FAILURE_TTL_MS = 24 * 60 * 60 * 1000;
+const hashIdentifier = (identifier: string): string =>
+  crypto.createHmac('sha256', env.jwtAccessSecret).update(identifier.toLowerCase()).digest('hex');
+
+const isUnknownLocked = async (identifier: string): Promise<boolean> =>
+  (await SignInAttempt.exists({
+    identifierHash: hashIdentifier(identifier),
+    lockedUntil: { $gt: new Date() },
+  })) !== null;
+
+const recordUnknownFailure = async (identifier: string): Promise<number> => {
+  const filter = { identifierHash: hashIdentifier(identifier) };
+  const add = () =>
+    SignInAttempt.findOneAndUpdate(
+      filter,
+      { $inc: { count: 1 }, $set: { expiresAt: new Date(Date.now() + UNKNOWN_FAILURE_TTL_MS) } },
+      { new: true, upsert: true },
+    );
+  // Two first failures at once: the second insert hits the unique index, then finds the record.
+  const attempt = await add().catch((error: unknown) => {
+    if (isDuplicateKeyError(error)) return add();
+    throw error;
+  });
+  const count = attempt?.count ?? 1;
+  if (count >= MAX_FAILED_LOGINS) {
+    await SignInAttempt.updateOne(filter, {
+      $set: { count: 0, lockedUntil: new Date(Date.now() + LOCK_MINUTES * 60_000) },
+    });
+  }
   return count;
 };
+
+/** Compared when there is no account, so that an unknown identifier takes as long as a wrong password. */
+const UNKNOWN_ACCOUNT_HASH = bcrypt.hashSync(crypto.randomUUID(), 10);
 
 /**
  * GB-02: an OTP expires after 5 minutes and at most 5 codes are sent per hour to one email (per
@@ -217,7 +237,7 @@ export class AuthService {
       throw new AppError(
         403,
         'USER_LOCKED',
-        `Tài khoản tạm thời bị khóa đến: ${new Date(user.lock.until).toLocaleString('vi-VN')}`
+        LOCKED_MESSAGE,
       );
     }
   }
@@ -248,7 +268,7 @@ export class AuthService {
     // Tài khoản đã đăng ký được vào thẳng không cần OTP, nên bắt buộc Google đã xác minh email —
     // nếu không, ai đó có thể tạo tài khoản Google bằng email người khác để chiếm tài khoản ToyFlow
     if (!payload.email_verified) {
-      throw new AppError(403, 'GOOGLE_EMAIL_UNVERIFIED', 'Email của tài khoản Google này chưa được xác minh.');
+      throw new AppError(403, 'GOOGLE_EMAIL_UNVERIFIED', 'Email Google của bạn chưa được xác minh.');
     }
 
     return {
@@ -267,6 +287,8 @@ export class AuthService {
     if (!user) {
       return null;
     }
+    // Tài khoản đang bị khoá thì không được liên kết Google hay đổi ảnh (GB-03, GB-05)
+    this.assertUserActive(user);
 
     let updated = false;
     if (!user.googleId) {
@@ -281,7 +303,6 @@ export class AuthService {
       await user.save();
     }
 
-    this.assertUserActive(user);
     return user;
   }
 
@@ -705,15 +726,15 @@ export class AuthService {
     // when it has passed the account is unlocked again (JOB-01 behaviour).
     if (
       (!adminLocked && user?.lock?.until && new Date(user.lock.until) > new Date()) ||
-      (!user && isUnknownLocked(lockKey))
+      (!user && (await isUnknownLocked(lockKey)))
     ) {
       throw new AppError(403, 'USER_LOCKED', LOCKED_MESSAGE);
     }
 
-    const isPasswordValid = user ? await bcrypt.compare(dto.password, user.passwordHash) : false;
+    const isPasswordValid = await bcrypt.compare(dto.password, user?.passwordHash ?? UNKNOWN_ACCOUNT_HASH);
     if (!user || !isPasswordValid) {
       // GB-04: one message for an unknown account and for a wrong password, with the attempts left.
-      const failures = user ? await this.recordFailedLogin(user) : recordUnknownFailure(lockKey);
+      const failures = user ? await this.recordFailedLogin(user) : await recordUnknownFailure(lockKey);
       if (failures >= MAX_FAILED_LOGINS) {
         throw new AppError(403, 'USER_LOCKED', LOCKED_MESSAGE);
       }

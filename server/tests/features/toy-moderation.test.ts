@@ -195,6 +195,60 @@ describe('queue', () => {
     ]);
   });
 
+  const titles = (response: { body: { data: { title: string }[] } }) =>
+    response.body.data.map((item) => item.title).sort();
+
+  it('finds posts by part of the Owner name, with or without accents, case and extra spaces', async () => {
+    const owner = await createUser({ fullName: '[ST] Chủ Đồ Nguyễn' });
+    await createPending({ title: 'Xe gỗ' }, owner);
+    await createPending({ title: 'Lego', status: 'hidden' }, owner);
+    await createPending({ title: 'Búp bê' }, await createUser({ fullName: 'Trần Lan' }));
+
+    for (const q of ['Chủ Đồ', 'chu do', 'CHU DO', '  chủ   đồ  ', '[ST] Chủ', 'guyen', 'đồ nguyễn', 'chu do'.normalize('NFD')]) {
+      const response = await get(`/?q=${encodeURIComponent(q)}`);
+      expect(titles(response), q).toEqual(['Xe gỗ']);
+      expect(response.body.pagination.totalItems, q).toBe(1);
+      const counts = await get(`/counts?q=${encodeURIComponent(q)}`);
+      expect(counts.body.data, q).toMatchObject({ pending: 1, hidden: 1 });
+    }
+    // Two letters: the start of a word of the name only ("La" is not in "Xe gỗ" or "Chủ Đồ").
+    expect(titles(await get(`/?q=la`))).toEqual(['Búp bê']);
+    expect(titles(await get(`/?q=ần`))).toEqual([]);
+    expect(titles(await get(`/?q=${encodeURIComponent('.*')}`))).toEqual([]);
+    expect(titles(await get('/?q=khong-co-ai'))).toEqual([]);
+  });
+
+  it('lists a post found by its title and one found by its Owner together, within the filters', async () => {
+    await createPending({ title: 'Robot Minh' });
+    await createPending({ title: 'Bóng', listingType: 'donate', priceOrRate: 0 }, await createUser({ fullName: 'Lê Minh' }));
+    expect(titles(await get('/?q=minh'))).toEqual(['Bóng', 'Robot Minh']);
+    expect(titles(await get('/?q=minh&listingType=donate'))).toEqual(['Bóng']);
+  });
+
+  it('has a Rejected tab with its counter: hidden posts with a reject reason only', async () => {
+    await createPending({
+      title: 'Bị từ chối',
+      status: 'hidden',
+      moderation: { submittedAt: new Date(), rejectReason: 'Ảnh không rõ.' },
+    });
+    await createPending({ title: 'Chủ đồ tự ẩn', status: 'hidden' });
+    await createPending({
+      title: 'Lý do rỗng',
+      status: 'hidden',
+      moderation: { submittedAt: new Date(), rejectReason: '' },
+    });
+    await createPending({ title: 'Đang chờ' });
+
+    const rejected = await get('/?status=rejected');
+    expect(rejected.status).toBe(200);
+    expect(titles(rejected)).toEqual(['Bị từ chối']);
+    expect(rejected.body.data[0]).toMatchObject({
+      status: 'hidden',
+      moderation: { rejectReason: 'Ảnh không rõ.' },
+    });
+    expect((await get('/counts')).body.data).toEqual({ pending: 1, active: 0, hidden: 3, rejected: 1 });
+  });
+
   it('counts every status', async () => {
     await createPending();
     await createToy({ status: 'active' });

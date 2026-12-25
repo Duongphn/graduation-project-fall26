@@ -132,6 +132,14 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
 - **Method / Path**: `GET /api/v1/rentals/:id`
 - **Response (`200 OK`)**:
   Returns `RentalOrderDetailDto`. When requested by the Owner, `renter` information (`fullName`, `avatar`, `trustScore`, `verified`) is included.
+  - `delivery { recipientName, phone, province, ward, street }`: where the Renter receives the toy, copied from the default address when the request is created. Sent to the Renter from `PENDING` to `DISPUTING`, to the Owner from `ACCEPTED` to `DISPUTING`, to an Admin only while `DISPUTING`; never after the order has ended and never in lists.
+  - `complaintDueAt`: end of the Renter's complaint period, once the toy is received.
+
+### 4a. Change the Delivery Address (UC07)
+- **Method / Path**: `PATCH /api/v1/rentals/:id/delivery`
+- **Auth**: Renter only, while the order is `PENDING`, `ACCEPTED` or `PAID` (before the handover)
+- **Body**: `{ "addressId": "<id in the Renter's own address book>" }`
+- **Response (`200 OK`)**: the updated order. After acceptance the Owner is notified (without the address in the text).
 
 ### 5. Get Order Status History (UC07)
 - **Method / Path**: `GET /api/v1/rentals/:id/history`
@@ -238,6 +246,7 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
   - `photos`: 1–10 image files (JPEG, PNG, WebP; max 5MB each).
   - `complete` (`"true" | "false"`, optional on the API, required in the web client): the handover check of GB-41, "Complete as described" or "Something is missing". Left out, nothing is recorded (older clients).
   - `missingNote` (string): required when `complete` is `"false"`, 3–300 characters after trim, what is missing (GB-42). It is added to the notification of the other party.
+  - `method` (`"DELIVERY" | "LOCAL_PICKUP"`, optional): how the toy is handed over. `carrierName` (max 100) and `trackingCode` (max 50) are optional and kept only for `DELIVERY`. Stored in `handover`.
 - **Response (`200 OK`)**: Updates status to `SHIPPING`, sets `handover.ownerPhotos`, `handover.ownerCheck { complete, missingNote? }` when sent and `timer { kind: 'RECEIPT_CONFIRM', dueAt: now + 48h }`.
 
 ### 11. Confirm Receipt (UC09)

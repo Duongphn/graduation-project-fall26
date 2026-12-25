@@ -1,4 +1,4 @@
-import type { DeliveryAddress, DeliveryMethod, PurchaseOrder, PurchaseRole, PurchaseStatus } from './purchase-api'
+import type { DeliveryAddress, DeliveryMethod, PurchaseHistoryEntry, PurchaseOrder, PurchaseRole, PurchaseStatus } from './purchase-api'
 
 export const PURCHASE_STATUS_LABELS: Record<PurchaseStatus, string> = {
   PENDING: 'Chờ thanh toán',
@@ -20,6 +20,16 @@ export const PURCHASE_STATUS_TONES: Record<PurchaseStatus, string> = {
   DISPUTING: 'bg-red-50 text-red-700',
 }
 
+/** Trạng thái lọc được ở danh sách đơn; PENDING và DISPUTING chưa luồng nào tạo ra */
+export const PURCHASE_FILTER_STATUSES = ['PAID', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'CANCELLED'] as const satisfies readonly PurchaseStatus[]
+
+/** Người làm mỗi lần đổi trạng thái: "Người bán · Trần B", hoặc "Hệ thống" */
+export function historyActor(entry: PurchaseHistoryEntry, order: PurchaseOrder): string {
+  if (entry.by === 'SYSTEM') return 'Hệ thống'
+  const [role, name] = entry.by === 'BUYER' ? ['Người mua', order.buyerName] : ['Người bán', order.sellerName]
+  return name ? `${role} · ${name}` : role
+}
+
 export const DELIVERY_METHOD_LABELS: Record<DeliveryMethod, string> = {
   DELIVERY: 'Giao tận nơi',
   LOCAL_PICKUP: 'Tự đến lấy',
@@ -28,7 +38,8 @@ export const DELIVERY_METHOD_LABELS: Record<DeliveryMethod, string> = {
 /** Việc người xem cần làm tiếp với đơn này (undefined: không có) */
 export function nextAction(order: PurchaseOrder, role: PurchaseRole): string | undefined {
   if (role === 'seller' && order.status === 'PAID') return 'Cần gửi hàng'
-  if (role === 'buyer' && (order.status === 'SHIPPING' || order.status === 'DELIVERED')) return 'Xác nhận đã nhận'
+  if (role === 'buyer' && order.status === 'SHIPPING') return 'Gửi ảnh nhận hàng'
+  if (role === 'buyer' && order.status === 'DELIVERED') return 'Xác nhận đã nhận'
   return undefined
 }
 

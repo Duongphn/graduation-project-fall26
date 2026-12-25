@@ -38,7 +38,7 @@ import {
   sendNotices,
   type AccountNotice,
 } from './account-moderation.notices.js';
-import { toMessageDto } from './chat.mapper.js';
+import { readConversation } from './admin-conversation.service.js';
 
 // UC29 Handle Reports: the Admin dismisses a report, removes the reported listing, warns the
 // reported user or locks the account. Unsafe toy reports come first (GB-49). Closing a report
@@ -198,39 +198,20 @@ const loadConversation = async (
 ): Promise<ReportConversation | null> => {
   const conversationId = report.conversationId ?? message?.conversationId;
   if (!conversationId) return null;
-  const conversation = await repository.findConversation(conversationId);
-  if (!conversation) return null;
-  const [page, people] = await Promise.all([
-    repository.findConversationMessagesAround(
-      conversation._id,
-      message?.createdAt ?? report.createdAt,
-      REPORT_CONVERSATION_WINDOW,
-    ),
-    repository.findUsersByIds(uniqueIds(conversation.participants.map((p) => p.userId))),
-  ]);
-  const names = new Map(people.map((user) => [String(user._id), user.fullName]));
-  return {
-    id: String(conversation._id),
-    participants: conversation.participants.map((participant) => ({
-      id: String(participant.userId),
-      fullName: names.get(String(participant.userId)) ?? null,
-    })),
-    messages: page.messages.map((stored) => {
-      const dto = toMessageDto(stored);
-      return {
-        id: dto.id,
-        senderId: dto.senderId,
-        senderName: names.get(dto.senderId) ?? null,
-        text: dto.text,
-        images: dto.images,
-        masked: dto.masked,
-        isReported: report.target.kind === 'message' && dto.id === String(report.target.id),
-        createdAt: dto.createdAt,
-      };
-    }),
-    hasEarlier: page.hasEarlier,
-    hasLater: page.hasLater,
-  };
+  const conversation = await readConversation(
+    conversationId,
+    message?.createdAt ?? report.createdAt,
+    REPORT_CONVERSATION_WINDOW,
+  );
+  return (
+    conversation && {
+      ...conversation,
+      messages: conversation.messages.map((item) => ({
+        ...item,
+        isReported: report.target.kind === 'message' && item.id === String(report.target.id),
+      })),
+    }
+  );
 };
 
 /**

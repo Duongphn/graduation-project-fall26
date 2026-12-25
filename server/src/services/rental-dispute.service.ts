@@ -6,6 +6,7 @@ import {
 } from '../constants/dispute-ruling.js';
 import { type RentalOrderStatus } from '../constants/rental-order-status.js';
 import { type ToyImage } from '../interfaces/toy-listing.ports.js';
+import { Conversation } from '../models/conversation.model.js';
 import { type IDispute } from '../models/dispute.model.js';
 import { type IRentalOrder } from '../models/rental-order.model.js';
 import {
@@ -16,17 +17,23 @@ import {
 } from '../types/rental-dispute.types.js';
 import { type RentalSettings } from '../types/rental-order.types.js';
 import { adminAuditEntry, writeAuditLog } from '../repositories/audit-log.repository.js';
+import { findRatingsReceived, OWNER_RATING_DIRECTIONS } from '../repositories/user-rating.repository.js';
 import type { AdminContext } from '../utils/admin-context.js';
 import { AppError } from '../utils/app-error.js';
 import {
   type DisputeListQuery,
   type ResolveDisputeBody,
 } from '../validations/rental-dispute.validation.js';
+import { type AdminConversation, readConversation } from './admin-conversation.service.js';
 import { RentalOrderCore } from './rental-order-core.js';
 import { toRentalOrderDto } from './rental-order.mapper.js';
+import { type RatingSummary } from './review.mapper.js';
 import { type RulingSplit, rulingEntries, rulingSplit, voucherDiscountOf } from './rental-pricing.js';
 
 const HOUR_MS = 3_600_000;
+
+/** Số tin nhắn tối đa mỗi phía (trước và sau lúc mở khiếu nại) khi Admin đọc chat của đơn. */
+const DISPUTE_CONVERSATION_WINDOW = 100;
 
 const rulingLabels: Record<DisputeRuling, string> = {
   RENTER_AT_FAULT: 'Người thuê có lỗi',
@@ -114,7 +121,10 @@ export class RentalDisputeService extends RentalOrderCore {
     settings: RentalSettings,
     users: Map<string, DisputePartyDto>,
     toys: Map<string, DisputeListItemDto['toy']>,
+    ownerRatings: Map<string, RatingSummary>,
   ): DisputeListItemDto {
+    const ownerId = order.ownerId.toString();
+    const owner = users.get(ownerId);
     return {
       id: dispute._id.toString(),
       code: dispute.code,
@@ -129,7 +139,9 @@ export class RentalDisputeService extends RentalOrderCore {
         order.pricing.rentalFee - voucherDiscountOf(order.pricing) + order.pricing.depositAmount,
       order: { id: order._id.toString(), code: order.code, status: order.status },
       toy: toys.get(order.toyId.toString()) ?? null,
-      owner: users.get(order.ownerId.toString()) ?? null,
+      owner: owner
+        ? { ...owner, rating: ownerRatings.get(ownerId) ?? { average: null, count: 0 } }
+        : null,
       renter: users.get(order.renterId.toString()) ?? null,
     };
   }
@@ -162,14 +174,18 @@ export class RentalDisputeService extends RentalOrderCore {
       .find({ _id: { $in: disputes.map((d) => d.orderId) } })
       .lean();
     const orderById = new Map(orders.map((o) => [o._id.toString(), o]));
-    const [users, toys] = await Promise.all([
+    const [users, toys, ownerRatings] = await Promise.all([
       this.parties(orders.flatMap((o) => [o.ownerId, o.renterId])),
       this.toys(orders.map((o) => o.toyId)),
+      findRatingsReceived(
+        orders.map((o) => o.ownerId),
+        OWNER_RATING_DIRECTIONS,
+      ),
     ]);
 
     const items = disputes.flatMap((d) => {
       const order = orderById.get(d.orderId.toString());
-      return order ? [this.toListItem(d, order, settings, users, toys)] : [];
+      return order ? [this.toListItem(d, order, settings, users, toys, ownerRatings)] : [];
     });
     return { items, total };
   }
@@ -191,10 +207,11 @@ export class RentalDisputeService extends RentalOrderCore {
 
   public async detail(disputeId: string): Promise<DisputeDetailDto> {
     const { dispute, order } = await this.loadCase(disputeId);
-    const [settings, users, toys, history] = await Promise.all([
+    const [settings, users, toys, ownerRatings, history] = await Promise.all([
       this.settings.getRentalSettings(),
       this.parties([order.ownerId, order.renterId]),
       this.toys([order.toyId]),
+      findRatingsReceived([order.ownerId], OWNER_RATING_DIRECTIONS),
       this.orderStatusHistoryModel
         .find({ orderType: 'RENTAL', orderId: order._id })
         .sort({ occurredAt: 1 })
@@ -210,7 +227,7 @@ export class RentalDisputeService extends RentalOrderCore {
       : undefined;
 
     return {
-      ...this.toListItem(dispute, order, settings, users, toys),
+      ...this.toListItem(dispute, order, settings, users, toys, ownerRatings),
       description: dispute.description,
       evidencePhotos: disputeEvidencePhotos(dispute, order),
       missingParts: dispute.missingParts?.length ? dispute.missingParts : undefined,
@@ -225,6 +242,36 @@ export class RentalDisputeService extends RentalOrderCore {
       })),
       resolution,
     };
+  }
+
+  /**
+   * Chat của đơn đang khiếu nại, chỉ để Admin đọc làm bằng chứng. Mỗi lần đọc được ghi nhật ký
+   * (`dispute.view_conversation`) như chat của báo cáo vi phạm; không ghi được thì không trả về.
+   * Null khi hai bên chưa nhắn tin về đơn này.
+   */
+  public async conversation(
+    context: AdminContext,
+    disputeId: string,
+  ): Promise<AdminConversation | null> {
+    const { dispute, order } = await this.loadCase(disputeId);
+    const room = await Conversation.findOne({
+      'context.kind': 'RENTAL_ORDER',
+      'context.id': order._id,
+    })
+      .select('_id')
+      .lean();
+    const conversation =
+      room && (await readConversation(room._id, dispute.openedAt, DISPUTE_CONVERSATION_WINDOW));
+    if (!conversation) return null;
+    await writeAuditLog(
+      adminAuditEntry(
+        context,
+        'dispute.view_conversation',
+        { kind: 'DISPUTE', id: disputeId },
+        { orderCode: order.code, messageCount: conversation.messages.length },
+      ),
+    );
+    return conversation;
   }
 
   /**

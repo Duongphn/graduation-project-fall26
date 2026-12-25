@@ -211,7 +211,7 @@ export class WalletLedgerRepository implements WalletLedgerPort {
           kind: reference.kind,
           id: new Types.ObjectId(reference.id),
         },
-        description,
+        description: entry.description ?? description,
       })),
       { session },
     );

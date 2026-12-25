@@ -28,9 +28,9 @@ export interface LoginPageState {
 const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
   no_code: 'Bạn đã huỷ đăng nhập Google hoặc Google không trả về mã xác thực.',
   no_id_token: 'Google không trả về thông tin tài khoản. Vui lòng thử lại.',
-  GOOGLE_EMAIL_UNVERIFIED: 'Email của tài khoản Google này chưa được Google xác minh.',
+  GOOGLE_EMAIL_UNVERIFIED: 'Email Google của bạn chưa được xác minh.',
   USER_INACTIVE: 'Tài khoản của bạn đã bị khóa hoặc ngừng hoạt động.',
-  USER_LOCKED: 'Tài khoản của bạn đang bị khóa tạm thời.',
+  USER_LOCKED: 'Bạn đã đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.',
   MAIL_SEND_FAILED: 'Không thể gửi mã xác minh tới Gmail của bạn. Vui lòng thử lại sau.',
   google_auth_failed: 'Đăng nhập Google thất bại. Vui lòng thử lại sau.',
 }

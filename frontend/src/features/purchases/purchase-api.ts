@@ -3,7 +3,7 @@ import type { Paginated } from '../../types/api'
 
 /**
  * Mua bán đồ chơi cũ (UC12 Buy now, UC13 Deliver & receive) — server/src/routes/purchase-order.routes.ts
- * POST /purchase-orders/quote, /buy-now · GET /mine, /sold, /:orderId · POST /:orderId/ship, /:orderId/receive, /:orderId/cancel
+ * POST /purchase-orders/quote, /buy-now · GET /mine, /sold (?status=), /:orderId · POST /:orderId/ship, /:orderId/deliver, /:orderId/receive, /:orderId/cancel
  */
 
 export type DeliveryMethod = 'DELIVERY' | 'LOCAL_PICKUP'
@@ -46,11 +46,22 @@ export interface PurchasePhoto {
   publicId?: string
 }
 
+/** Một lần đổi trạng thái (GB-19); SYSTEM: hệ thống tự hoàn tất hoặc tự huỷ khi quá hạn */
+export interface PurchaseHistoryEntry {
+  status: PurchaseStatus
+  at: string
+  by: 'BUYER' | 'SELLER' | 'SYSTEM'
+  userId?: string
+}
+
 export interface PurchaseOrder {
   id: string
   code: string
   buyerId: string
   sellerId: string
+  /** Tên hai bên: chỉ có ở GET /:orderId */
+  buyerName?: string
+  sellerName?: string
   toyId: string
   itemDetails: { title: string; condition?: string; image?: string }
   deliveryMethod: DeliveryMethod
@@ -81,6 +92,8 @@ export interface PurchaseOrder {
   settlement?: { settledAt: string; sellerReceived: number; platformFee: number; autoSettled?: boolean }
   /** PAID: hạn người bán gửi hàng (48 giờ). SHIPPING: lúc đơn tự hoàn tất nếu người mua không xác nhận (7 ngày) */
   timer?: { dueAt?: string }
+  /** Các lần đổi trạng thái, cũ nhất trước */
+  history?: PurchaseHistoryEntry[]
   createdAt: string
 }
 
@@ -136,8 +149,8 @@ export const purchaseApi = {
   quote: (toyId: string, deliveryMethod: DeliveryMethod) =>
     apiPost<PurchaseQuote>('/purchase-orders/quote', { toyId, deliveryMethod }),
   buyNow: (input: BuyNowInput) => apiPost<PurchaseOrder>('/purchase-orders/buy-now', input),
-  list: async (role: PurchaseRole, page: number, limit: number) =>
-    toPaginated(await apiGet<OrderPage>(`/purchase-orders/${role === 'buyer' ? 'mine' : 'sold'}`, { page, limit })),
+  list: async (role: PurchaseRole, page: number, limit: number, status?: PurchaseStatus) =>
+    toPaginated(await apiGet<OrderPage>(`/purchase-orders/${role === 'buyer' ? 'mine' : 'sold'}`, { page, limit, status })),
   detail: (orderId: string) => apiGet<PurchaseOrder>(`/purchase-orders/${orderId}`),
   ship: (orderId: string, input: ShipInput) => apiPost<PurchaseOrder>(`/purchase-orders/${orderId}/ship`, input),
   deliver: (orderId: string, input: DeliverInput) => apiPost<PurchaseOrder>(`/purchase-orders/${orderId}/deliver`, input),

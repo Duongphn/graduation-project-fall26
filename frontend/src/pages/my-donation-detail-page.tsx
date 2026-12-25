@@ -12,6 +12,7 @@ import { DonationReceiverCard } from '../features/donations/components/donation-
 import { DonationTimeline } from '../features/donations/components/DonationTimeline'
 import { DonationToyCard } from '../features/donations/components/donation-toy-card'
 import { ShipDonationForm } from '../features/donations/components/ship-donation-form'
+import { allowedHandoverMethods } from '../features/donations/donation-post-schema'
 import { myDonationQuery, useMyDonationActions } from '../features/donations/donor-queries'
 import { formatDateTime } from '../features/donations/format'
 import type { DonationRequestDetail } from '../features/donations/types'
@@ -122,6 +123,8 @@ export function MyDonationDetailPage() {
                 {isDonor && request.status === 'accepted' && (
                   <ShipDonationForm
                     receiverName={receiverNameOf(request)}
+                    allowedMethods={allowedHandoverMethods(request.organization ?? undefined)}
+                    requestedMethod={request.handoverMethod}
                     loading={actions.handOver.isPending}
                     onSubmit={(input) => actions.handOver.mutate(input)}
                   />

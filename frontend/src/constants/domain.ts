@@ -18,6 +18,9 @@ export type VerificationStatus = (typeof verificationStatuses)[number]
 // toys.status (a rejected post is 'hidden' with moderation.rejectReason)
 export const toyStatuses = ['pending', 'active', 'hidden'] as const
 export type ToyStatus = (typeof toyStatuses)[number]
+// What the Admin filters the moderation queue by: Rejected is derived, never stored.
+export const toyModerationStatuses = [...toyStatuses, 'rejected'] as const
+export type ToyModerationStatus = (typeof toyModerationStatuses)[number]
 
 // donation_requests.status ('received' exists in the model but is not used by the flow)
 export const donationStatuses = [
