@@ -1,5 +1,6 @@
 import { ChevronDown, Shapes } from 'lucide-react'
 import { useFormContext, useWatch } from 'react-hook-form'
+import { ConditionSuggestion } from './condition-suggestion'
 import { FieldError, RequiredMark, SectionTitle } from './listing-form-primitives'
 import type { Category } from '../toy-listing-api'
 import {
@@ -17,9 +18,11 @@ const ageKey = (minAge: number, maxAge: number) => `${minAge}-${maxAge}`
 interface ListingDetailsSectionProps {
   categories: Category[]
   categoriesLoading: boolean
+  /** Ảnh chính vừa chọn, để AI gợi ý tình trạng; không có khi ảnh chính là ảnh đã lưu */
+  coverPhoto?: { key: string; file: File }
 }
 
-export function ListingDetailsSection({ categories, categoriesLoading }: ListingDetailsSectionProps) {
+export function ListingDetailsSection({ categories, categoriesLoading, coverPhoto }: ListingDetailsSectionProps) {
   const {
     control,
     register,
@@ -151,6 +154,13 @@ export function ListingDetailsSection({ categories, categoriesLoading }: Listing
             </label>
           ))}
         </div>
+        {coverPhoto && (
+          <ConditionSuggestion
+            photo={coverPhoto}
+            value={condition}
+            onApply={(next) => setValue('condition', next, { shouldDirty: true, shouldValidate: true })}
+          />
+        )}
         <FieldError id="condition-error" message={errors.condition?.message} />
       </div>
 

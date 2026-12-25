@@ -162,6 +162,7 @@ export function ToyListingForm({
     : categories
 
   const isSaving = saveMutation.isPending
+  const cover = photos.photos[0]
   // GB-08: sửa tin đang hiển thị hoặc bị từ chối là gửi Quản trị viên duyệt lại
   const rejected = listing ? isRejected(listing) : false
   const reviewNotice = rejected ? (
@@ -231,7 +232,11 @@ export function ToyListingForm({
             onRemove={photos.removePhoto}
             onMakeCover={photos.makeCover}
           />
-          <ListingDetailsSection categories={categoryOptions} categoriesLoading={categoriesLoading} />
+          <ListingDetailsSection
+            categories={categoryOptions}
+            categoriesLoading={categoriesLoading}
+            coverPhoto={cover?.kind === 'new' ? cover : undefined}
+          />
         </fieldset>
 
         <div className="listing-form__side">
