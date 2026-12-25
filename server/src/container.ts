@@ -1,12 +1,15 @@
-import { type AiAdvisorSettings, type AiDamageAssessmentSettings, aiConfig, GEMINI_QUEUE_MAX_WAIT_MS } from './config/ai.config.js';
+import { type AiAdvisorSettings, type AiDamageAssessmentSettings, aiConfig, GEMINI_QUEUE_MAX_WAIT_MS, type ToyConditionSettings } from './config/ai.config.js';
 import { GeminiAdvisorClient } from './integrations/ai/gemini.client.js';
 import { GeminiDamageAssessmentClient } from './integrations/ai/gemini-damage-assessment.client.js';
 import { CloudinaryDamageImageLoader } from './integrations/ai/cloudinary-damage-image-loader.js';
 import { RequestLimiter } from './integrations/ai/request-limiter.js';
+import { ToyConditionClient } from './integrations/ai/toy-condition.client.js';
 import type { AdvisorLlm } from './interfaces/ai-advisor.ports.js';
 import type { DamageAssessmentAi, DamageImageLoader } from './interfaces/damage-assessment.ports.js';
+import type { ToyConditionPredictor } from './interfaces/toy-condition.ports.js';
 import { MongoAiAdvisorRepository } from './repositories/ai-advisor.repository.js';
 import { AiAssistanceService } from './services/ai-assistance.service.js';
+import { ToyConditionService } from './services/toy-condition.service.js';
 import { sendOtpEmail, sendResetPasswordEmail } from './integrations/email/mailer.js';
 import { getDefaultMailer } from './integrations/email/notification-mailer.js';
 import type { AuthMailer } from './interfaces/auth.ports.js';
@@ -124,6 +127,8 @@ export interface ContainerOverrides {
   advisorLlm?: AdvisorLlm;
   aiAdvisorSettings?: Partial<AiAdvisorSettings>;
   aiAssistanceService?: AiAssistanceService;
+  toyConditionPredictor?: ToyConditionPredictor;
+  toyConditionSettings?: Partial<ToyConditionSettings>;
   damageAssessmentAi?: DamageAssessmentAi;
   damageImageLoader?: DamageImageLoader;
   damageAssessmentSettings?: Partial<AiDamageAssessmentSettings>;
@@ -156,6 +161,7 @@ export interface Container {
   rentalOrderRepository: RentalOrderRepository;
   purchaseOrderService: PurchaseOrderService;
   aiAssistanceService: AiAssistanceService;
+  toyConditionService: ToyConditionService;
   // Chat (UC25); server.ts attaches chatRealtime to the Socket.IO server.
   chatService: ChatService;
   chatRealtime: SocketChatRealtime;
@@ -322,6 +328,17 @@ export function createContainer(overrides: ContainerOverrides = {}): Container {
   const aiAssistanceService =
     overrides.aiAssistanceService ??
     createAiAssistanceService(overrides, clock, advisorSettings, geminiLimiter);
+  const conditionSettings = { ...aiConfig.toyCondition, ...overrides.toyConditionSettings };
+  const toyConditionService = new ToyConditionService({
+    predictor:
+      overrides.toyConditionPredictor ??
+      new ToyConditionClient({
+        baseUrl: conditionSettings.serviceUrl,
+        apiKey: aiConfig.conditionServiceApiKey,
+        timeoutMs: conditionSettings.timeoutMs,
+      }),
+    settings: conditionSettings,
+  });
   const chatRealtime = new SocketChatRealtime();
   const chatService = overrides.chatService ?? new ChatService({ realtime: chatRealtime, clock });
 
@@ -349,6 +366,7 @@ export function createContainer(overrides: ContainerOverrides = {}): Container {
     rentalOrderRepository,
     purchaseOrderService,
     aiAssistanceService,
+    toyConditionService,
     chatService,
     chatRealtime,
   };

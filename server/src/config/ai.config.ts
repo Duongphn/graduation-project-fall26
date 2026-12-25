@@ -66,6 +66,15 @@ export interface AiDamageAssessmentSettings {
   promptVersion: string;
 }
 
+/** Gợi ý tình trạng đồ chơi từ ảnh chính khi đăng tin (POST /api/v1/ai/toy-condition). */
+export interface ToyConditionSettings {
+  enabled: boolean;
+  serviceUrl: string;
+  timeoutMs: number;
+  /** Dưới ngưỡng này thì không gợi ý, người đăng tự chọn. */
+  confidenceThreshold: number;
+}
+
 const advisor: AiAdvisorSettings = Object.freeze({
   // Chỉ bật khi AI_ADVISOR_ENABLED=true, và không bao giờ khi chạy test (test bật qua override).
   enabled: env.nodeEnv !== 'test' && process.env.AI_ADVISOR_ENABLED === 'true',
@@ -87,10 +96,21 @@ const damageAssessment: AiDamageAssessmentSettings = Object.freeze({
   promptVersion: process.env.AI_DAMAGE_PROMPT_VERSION?.trim() || 'v6',
 });
 
+const conditionServiceUrl = process.env.CONDITION_SERVICE_URL?.trim() ?? '';
+const toyCondition: ToyConditionSettings = Object.freeze({
+  enabled:
+    env.nodeEnv !== 'test' && process.env.AI_CONDITION_ENABLED === 'true' && conditionServiceUrl !== '',
+  serviceUrl: conditionServiceUrl,
+  timeoutMs: positiveInteger('CONDITION_SERVICE_TIMEOUT_MS', 15_000),
+  confidenceThreshold: fraction('AI_CONDITION_CONFIDENCE_THRESHOLD', 0.6),
+});
+
 export const aiConfig = Object.freeze({
   geminiApiKey: process.env.GEMINI_API_KEY?.trim() ?? '',
   damageAssessmentApiKey:
     process.env.GEMINI_DAMAGE_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim() || '',
   advisor,
   damageAssessment,
+  conditionServiceApiKey: process.env.CONDITION_SERVICE_API_KEY?.trim() ?? '',
+  toyCondition,
 });

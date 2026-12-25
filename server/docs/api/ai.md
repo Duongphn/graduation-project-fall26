@@ -93,3 +93,44 @@ Every question writes one `AiRequest` document (collection `airequests`):
 `user_id`, `request_type: "advisor"`, `status` (the `source`), `prompt`, `response`,
 `token_usage { input, output, thoughts, calls }`, `latency_ms`, `model_name`, `createdAt`.
 A logging failure is printed to the console and never breaks the answer.
+
+---
+
+# Toy Condition Suggestion API
+
+Suggests the condition of a toy from its cover photo on the listing form. The prediction comes from
+[condition-service](../../../condition-service/README.md) (ONNX model). It is only a suggestion: the seller decides.
+
+### 1. Feature status
+- **Method / Path**: `GET /api/v1/ai/toy-condition` (public)
+- **Response**: `{ "success": true, "data": { "enabled": true } }`. The form uploads no photo when it is `false`.
+
+### 2. Suggest a condition
+- **Method / Path**: `POST /api/v1/ai/toy-condition`
+- **Auth**: Bearer token; at most 30 requests per minute per IP
+- **Code**: `routes/ai.routes.ts` → `ToyConditionController.suggest` → `ToyConditionService.suggest` → `ToyConditionClient`
+- **Request**: multipart, exactly one `image` (JPG, PNG, WebP, at most 5 MB)
+- **Response (`200 OK`)**:
+  ```json
+  { "success": true, "data": { "label": "tot", "confidence": 0.82, "suggestedCondition": "Tốt (70–89%)", "needsManualCheck": false } }
+  ```
+
+| Model label | `suggestedCondition` |
+|---|---|
+| `moi` | `Mới` |
+| `tot` | `Tốt (70–89%)` |
+| `tray_xuoc` | `Cũ nhiều` |
+| `hong` | `null`, the form asks the seller to check the toy |
+| any label below the threshold (0.6) | `null` |
+
+The model has no label for `Như mới (90–99%)`, so it never suggests that value.
+
+- **Errors**: `400` `INVALID_IMAGE_UPLOAD` / `INVALID_IMAGE_FORMAT`, `401`, `429`, `503` `CONDITION_AI_DISABLED` / `CONDITION_AI_UNAVAILABLE`
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `AI_CONDITION_ENABLED` | `false` | Also needs `CONDITION_SERVICE_URL` |
+| `CONDITION_SERVICE_URL` | empty | Base URL of condition-service |
+| `CONDITION_SERVICE_API_KEY` | empty | Sent as `X-API-Key` |
+| `CONDITION_SERVICE_TIMEOUT_MS` | `15000` | Then the API answers `503` |
+| `AI_CONDITION_CONFIDENCE_THRESHOLD` | `0.6` | Below it there is no suggestion |
