@@ -7,7 +7,7 @@ import { env } from '../config/env.js';
 import type { AuthMailer } from '../interfaces/auth.ports.js';
 import { AppError } from '../utils/app-error.js';
 import { isDuplicateKeyError } from '../utils/mongo-errors.js';
-import { phoneLookupForms } from '../utils/phone.js';
+import { createNoPhoneValue, phoneLookupForms, visiblePhone } from '../utils/phone.js';
 import { OtpRequest } from '../models/otp-request.model.js';
 import { RefreshToken } from '../models/refresh-token.model.js';
 import { SignInAttempt } from '../models/sign-in-attempt.model.js';
@@ -167,7 +167,7 @@ export class AuthService {
         id: String(user._id),
         email: user.email,
         fullName: user.fullName,
-        phone: user.phone,
+        phone: visiblePhone(user.phone),
         role: user.role,
         avatar: user.avatar,
       },
@@ -446,13 +446,12 @@ export class AuthService {
       : await User.findOne({ email: decoded.email });
 
     if (!user && decoded.profile) {
-      const randomPhone = `09${Math.floor(10000000 + Math.random() * 90000000)}`;
       const dummyPasswordHash = await bcrypt.hash(crypto.randomUUID(), 10);
 
       user = await User.create({
         email: decoded.email,
         fullName: decoded.profile.fullName,
-        phone: randomPhone,
+        phone: createNoPhoneValue(),
         passwordHash: dummyPasswordHash,
         avatar: decoded.profile.avatar,
         googleId: decoded.profile.googleId,
@@ -520,13 +519,12 @@ export class AuthService {
 
     let user = await User.findOne({ email });
     if (!user) {
-      const randomPhone = `09${Math.floor(10000000 + Math.random() * 90000000)}`;
       const dummyPasswordHash = await bcrypt.hash(crypto.randomUUID(), 10);
 
       user = await User.create({
         email,
         fullName: 'Test User',
-        phone: randomPhone,
+        phone: createNoPhoneValue(),
         passwordHash: dummyPasswordHash,
         role: 'USER',
         status: 'ACTIVE',

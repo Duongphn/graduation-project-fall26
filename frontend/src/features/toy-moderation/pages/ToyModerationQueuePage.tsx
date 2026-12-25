@@ -1,6 +1,7 @@
 import { EyeOutlined } from '@ant-design/icons'
 import { Button, Input, Select, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
+import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import {
@@ -18,6 +19,7 @@ import { listingTypeLabels, toOptions } from '../../../constants/labels'
 import { useListParams } from '../../../hooks/useListParams'
 import { adminHomeCrumb, adminPaths } from '../../../routes/paths'
 import { useAdminCategoryOptions } from '../../categories/hooks'
+import { BulkRejectBar } from '../components/BulkRejectBar'
 import { OwnerCell } from '../components/OwnerCell'
 import { queueStatusTabs } from '../constants'
 import { formatAgeRange } from '../../../utils/format'
@@ -41,6 +43,14 @@ export function ToyModerationQueuePage() {
     ...(q ? { q } : {}),
   })
   const categories = useAdminCategoryOptions()
+
+  // The selected posts, as they were when ticked: if the Owner edits one later, the server refuses
+  // that post instead of rejecting content the Admin has not seen. Another page, tab or filter
+  // starts a new selection, so nothing off screen is ever rejected.
+  const listKey = JSON.stringify(params)
+  const [selection, setSelection] = useState<{ listKey: string; toys: ToyModerationListItem[] }>({ listKey, toys: [] })
+  const selected = selection.listKey === listKey ? selection.toys : []
+  const selectToys = (toys: ToyModerationListItem[]) => setSelection({ listKey, toys })
 
   // The detail page gets the current tab and filters, to come back to them after a decision.
   const linkState = toQueueLinkState(location.search)
@@ -190,7 +200,26 @@ export function ToyModerationQueuePage() {
         />
       </FilterBar>
 
+      {isPendingTab && <BulkRejectBar toys={selected} onClear={() => selectToys([])} />}
+
       <DataTable<ToyModerationListItem>
+        rowSelection={
+          isPendingTab
+            ? {
+                selectedRowKeys: selected.map((toy) => toy.id),
+                preserveSelectedRowKeys: true,
+                onChange: (keys, rows) =>
+                  selectToys(
+                    keys.flatMap((key) => {
+                      const toy =
+                        selected.find((item) => item.id === key) ?? rows.find((item) => item?.id === key)
+                      return toy ? [toy] : []
+                    }),
+                  ),
+                getCheckboxProps: (item) => ({ 'aria-label': `Chọn tin ${item.title}` }),
+              }
+            : undefined
+        }
         items={queue.data?.items}
         pagination={queue.data?.pagination}
         error={queue.error}

@@ -10,6 +10,7 @@ import {
 import { sendPaginated, sendSuccess } from '../utils/response.js';
 import type {
   ApproveToyBody,
+  BulkRejectToysBody,
   RejectToyBody,
   ToyModerationCountsQuery,
   ToyModerationQueueQuery,
@@ -46,6 +47,17 @@ export const approve = async (request: Request, response: Response): Promise<voi
     getAdminContext(request),
   );
   sendSuccess(response, result, { message: 'Đã duyệt tin đăng.' });
+};
+
+// POST /api/v1/admin/toys/reject
+export const rejectMany = async (request: Request, response: Response): Promise<void> => {
+  const result = await service.rejectToys(
+    getValidatedBody<BulkRejectToysBody>(request),
+    getAdminContext(request),
+  );
+  sendSuccess(response, result, {
+    message: `Đã từ chối ${result.rejected.length} tin đăng.`,
+  });
 };
 
 // POST /api/v1/admin/toys/:id/reject

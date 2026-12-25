@@ -86,6 +86,12 @@ export type SafetyChecklist = Record<SafetyChecklistKey, boolean>
 
 export type ToyStatusCounts = Record<ToyModerationStatus, number>
 
+// Several posts rejected with one reason: the posts left unchanged are listed with the cause.
+export interface BulkRejectResult {
+  rejected: string[]
+  failed: Array<{ id: string; code: string; message: string }>
+}
+
 export interface ToyModerationDecision {
   id: string
   // 'hidden' = rejected (moderation.rejectReason is set).

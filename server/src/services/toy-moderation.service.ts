@@ -1,6 +1,7 @@
 import type { Types } from 'mongoose';
 
 import { adminAuditEntry, writeAuditLog } from '../repositories/audit-log.repository.js';
+import { AppError } from '../utils/app-error.js';
 import { conflict, notFound, unprocessable } from '../utils/http-errors.js';
 import { domainEvents } from '../utils/domain-events.js';
 import type { AdminContext } from '../utils/admin-context.js';
@@ -21,6 +22,8 @@ import {
   toyModerationSortFields,
   type ModerationToyStatus,
   type ApproveToyBody,
+  type BulkRejectToysBody,
+  type BulkRejectToysResult,
   type RejectToyBody,
   type SafetyChecklist,
   type ToyModerationCountsQuery,
@@ -302,3 +305,30 @@ export const rejectToy = (
   context: AdminContext,
 ): Promise<ToyModerationDecision> =>
   decide(toyId, body.expectedUpdatedAt, { to: 'hidden', reason: body.reason }, context);
+
+/**
+ * Rejects several posts with one reason (R03 II.7.2 step 3.2). Each post is decided on its own, with
+ * its own audit entry and notice to the Owner, so a post that was edited or decided meanwhile is
+ * reported in `failed` and does not stop the others.
+ */
+export const rejectToys = async (
+  body: BulkRejectToysBody,
+  context: AdminContext,
+): Promise<BulkRejectToysResult> => {
+  const result: BulkRejectToysResult = { rejected: [], failed: [] };
+  for (const { id, expectedUpdatedAt } of body.items) {
+    try {
+      await rejectToy(id, { expectedUpdatedAt, reason: body.reason }, context);
+      result.rejected.push(id);
+    } catch (error) {
+      // The posts before this one are already rejected: the Admin still gets the full result.
+      if (!(error instanceof AppError)) console.error('[toy-moderation] bulk reject', id, error);
+      result.failed.push(
+        error instanceof AppError
+          ? { id, code: error.code, message: error.message }
+          : { id, code: 'INTERNAL_ERROR', message: 'Không từ chối được tin này. Vui lòng thử lại.' },
+      );
+    }
+  }
+  return result;
+};

@@ -549,3 +549,75 @@ describe('findContactDetails', () => {
     });
   });
 });
+
+describe('reject several posts (DEF-ST-123, R03 II.7.2 step 3.2)', () => {
+  const reason = 'Ảnh không rõ, vui lòng chụp lại.';
+  const itemOf = (toy: { _id: unknown; updatedAt: Date }) => ({ id: String(toy._id), expectedUpdatedAt: tokenOf(toy) });
+
+  it('rejects every selected post with one reason, one audit entry and one notice each', async () => {
+    const handler = vi.fn(async () => undefined);
+    domainEvents.subscribe('TOY_REVIEWED', handler);
+    const toys = [await createPending({ title: 'A' }), await createPending({ title: 'B' })];
+    const other = await createPending({ title: 'C' });
+
+    const response = await post('/reject', { items: toys.map(itemOf), reason: `  ${reason}  ` });
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual({ rejected: toys.map((toy) => String(toy._id)), failed: [] });
+    for (const toy of toys) {
+      expect(await Toy.findById(toy._id).lean()).toMatchObject({ status: 'hidden', moderation: { rejectReason: reason } });
+    }
+    expect((await Toy.findById(other._id).lean())?.status).toBe('pending');
+    expect(await AuditLog.countDocuments({ action: 'toy.reject' })).toBe(2);
+    await vi.waitFor(() => expect(handler).toHaveBeenCalledTimes(2));
+  });
+
+  it('reports the edited, decided and missing posts and still rejects the others', async () => {
+    const [edited, decided, good] = [await createPending(), await createPending({ status: 'active' }), await createPending()];
+    const items = [edited, decided, good].map(itemOf);
+    await pause(5);
+    await Toy.updateOne({ _id: edited._id }, { $set: { description: 'Edited by the owner.' } });
+    const missing = newId().toString();
+
+    const response = await post('/reject', {
+      items: [items[0], items[1], { id: missing, expectedUpdatedAt: new Date().toISOString() }, items[2]],
+      reason,
+    });
+    expect(response.status).toBe(200);
+    expect(response.body.data.rejected).toEqual([String(good._id)]);
+    expect(response.body.data.failed.map((item: { id: string; code: string }) => [item.id, item.code])).toEqual([
+      [String(edited._id), 'TOY_CHANGED'],
+      [String(decided._id), 'TOY_ALREADY_DECIDED'],
+      [missing, 'TOY_NOT_FOUND'],
+    ]);
+    expect((await Toy.findById(edited._id).lean())?.status).toBe('pending');
+    expect((await Toy.findById(decided._id).lean())?.status).toBe('active');
+  });
+
+  it('validates the list (1 to 100, no repeats) and the reason (5 to 500 characters)', async () => {
+    const item = itemOf(await createPending());
+    const many = (n: number) => Array.from({ length: n }, () => ({ ...item, id: newId().toString() }));
+    for (const body of [
+      { items: [], reason },
+      { items: many(101), reason },
+      { items: [item, item], reason },
+      { items: [item, { ...item, id: item.id.toUpperCase() }], reason },
+      { items: [{ id: 'abc', expectedUpdatedAt: item.expectedUpdatedAt }], reason },
+      { items: [{ id: item.id }], reason },
+      { items: [item], reason: '    ' },
+      { items: [item], reason: 'abcd' },
+      { items: [item], reason: 'x'.repeat(501) },
+      { items: [item] },
+    ]) {
+      expect((await post('/reject', body)).status, JSON.stringify(body).slice(0, 80)).toBe(400);
+    }
+    expect(await Toy.countDocuments({ status: 'pending' })).toBe(1);
+    expect((await post('/reject', { items: [item], reason: 'x'.repeat(500) })).body.data.rejected).toEqual([item.id]);
+  });
+
+  it('is for the Admin only', async () => {
+    const body = { items: [itemOf(await createPending())], reason };
+    expect((await request(app).post('/api/v1/admin/toys/reject').send(body)).status).toBe(401);
+    const user = await request(app).post('/api/v1/admin/toys/reject').set('x-test-user', ADMIN_ID).set('x-test-role', 'USER').send(body);
+    expect(user.status).toBe(403);
+  });
+});

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,7 +8,7 @@ import { toyModerationApi } from '../api'
 import type { ToyModerationListItem } from '../types'
 import { ToyModerationQueuePage } from './ToyModerationQueuePage'
 
-vi.mock('../api', () => ({ toyModerationApi: { queue: vi.fn(), counts: vi.fn() } }))
+vi.mock('../api', () => ({ toyModerationApi: { queue: vi.fn(), counts: vi.fn(), rejectMany: vi.fn() } }))
 vi.mock('../../categories/hooks', () => ({ useAdminCategoryOptions: () => ({ data: [], isLoading: false }) }))
 
 const queue = vi.mocked(toyModerationApi.queue)
@@ -58,5 +58,53 @@ describe('Hàng chờ duyệt tin (R03 III.7.1.1 (3)-(4), DEF-IT-15)', () => {
   it('địa chỉ cũ ?status=hidden mở tab Chờ duyệt', async () => {
     renderAt('/?status=hidden')
     await waitFor(() => expect(queue).toHaveBeenCalledWith(expect.objectContaining({ status: 'pending' })))
+  })
+})
+
+describe('Từ chối nhiều tin (R03 III.7.1.1 (5), DEF-ST-123)', () => {
+  const pending = ['Xe gỗ', 'Búp bê'].map((title, index) => ({
+    ...rejected,
+    id: `64b00000000000000000001${index}`,
+    title,
+    status: 'pending',
+    moderation: { ...rejected.moderation, rejectReason: null },
+  })) as ToyModerationListItem[]
+  const pagination = { page: 1, limit: 10, totalItems: 2, totalPages: 1, hasNextPage: false, hasPrevPage: false }
+
+  it('chọn tin thì hiện thanh thao tác, gửi một lý do chung và báo tin chưa từ chối được', async () => {
+    queue.mockResolvedValue({ items: pending, pagination })
+    vi.mocked(toyModerationApi.rejectMany).mockResolvedValue({
+      rejected: [pending[0]!.id],
+      failed: [{ id: pending[1]!.id, code: 'TOY_CHANGED', message: 'Người đăng vừa sửa tin này.' }],
+    })
+    const user = userEvent.setup()
+    renderAt('/')
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Chọn tin Xe gỗ' }))
+    expect(screen.getByText('Đã chọn 1 tin')).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: 'Chọn tin Búp bê' }))
+    // Không có duyệt hàng loạt
+    expect(screen.queryByRole('button', { name: /^Duyệt/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Từ chối các tin đã chọn/ }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('textbox'))
+    await user.paste('Ảnh không rõ')
+    await user.click(within(dialog).getByRole('button', { name: 'Từ chối' }))
+
+    await waitFor(() =>
+      expect(toyModerationApi.rejectMany).toHaveBeenCalledWith(
+        pending.map((toy) => ({ id: toy.id, expectedUpdatedAt: toy.updatedAt })),
+        'Ảnh không rõ',
+      ),
+    )
+    expect(await screen.findByText(/Người đăng vừa sửa tin này/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText(/Đã chọn/)).not.toBeInTheDocument())
+  }, 20_000)
+
+  it('tab khác Chờ duyệt không có ô chọn', async () => {
+    renderAt('/?status=rejected')
+    await screen.findAllByText('Xe gỗ')
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })
 })

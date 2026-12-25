@@ -1,5 +1,6 @@
 import { apiGet, apiGetPage, apiPost } from '../../services/http'
 import type {
+  BulkRejectResult,
   SafetyChecklist,
   ToyModerationDecision,
   ToyModerationDetail,
@@ -26,4 +27,7 @@ export const toyModerationApi = {
 
   reject: (id: string, expectedUpdatedAt: string, reason: string) =>
     apiPost<ToyModerationDecision>(`${BASE}/${id}/reject`, { expectedUpdatedAt, reason }),
+
+  rejectMany: (items: Array<{ id: string; expectedUpdatedAt: string }>, reason: string) =>
+    apiPost<BulkRejectResult>(`${BASE}/reject`, { items, reason }),
 }

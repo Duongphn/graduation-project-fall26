@@ -148,7 +148,7 @@ export function ProfileHero({ profile, latestVerification, hasAddress, onAvatarS
             <ul className="profile-hero__contacts">
               <li>
                 <Phone aria-hidden />
-                <span className="tabular-nums">{profile.phone}</span>
+                <span className="tabular-nums">{profile.phone || 'Chưa có số điện thoại'}</span>
               </li>
               <li className="min-w-0">
                 <Mail aria-hidden />
