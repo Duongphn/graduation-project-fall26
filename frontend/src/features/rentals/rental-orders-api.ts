@@ -78,6 +78,8 @@ export interface RentalOrder {
     /** Người thuê xác nhận lúc trả (GB-41) */
     check?: HandoverCheck
   }
+  /** Chủ đồ đã báo không trả đồ: phí trả trễ tính đến lúc báo, chỉ trừ nếu người thuê có lỗi */
+  notReturned?: { lateDays: number; lateFee: number }
   /** Kết quả chủ đồ kiểm tra đồ trả: GOOD → Hoàn tất, DAMAGED → Đang khiếu nại (cọc giữ nguyên) */
   /** Chủ đồ quyết toán; khiếu nại của người thuê không qua quyết toán nên chỉ có `resolution` sau phán quyết */
   settlement?: {
@@ -253,6 +255,8 @@ export interface RentalOrderDetail extends RentalOrder {
   delivery?: RentalDelivery
   /** Hạn người thuê khiếu nại (UC17), có từ lúc nhận đồ */
   complaintDueAt?: string
+  /** Từ lúc này chủ đồ được báo người thuê không trả đồ (chỉ có khi đơn Đang thuê) */
+  notReturnedFrom?: string
 }
 
 export interface RentalDelivery {
@@ -332,7 +336,7 @@ export interface RentalDispute {
   id: string
   code: string
   status: DisputeStatus
-  /** ComplaintReason, hoặc DAMAGED_ON_RETURN khi chủ đồ quyết toán Hư hỏng */
+  /** ComplaintReason, DAMAGED_ON_RETURN khi chủ đồ quyết toán Hư hỏng, hoặc NOT_RETURNED */
   reason: string
   description: string
   claimant: 'owner' | 'renter'
@@ -649,6 +653,16 @@ export const useOpenRentalComplaint = (orderId: string) => {
     onError,
   })
 }
+
+/** Chủ đồ báo người thuê quá hạn không trả đồ: mở khiếu nại, đơn sang Đang khiếu nại */
+export const useReportNotReturned = (orderId: string) =>
+  useApiMutation({
+    mutationFn: (description: string) =>
+      apiPost<RentalOrder>(`/rentals/${orderId}/not-returned`, { description }),
+    successMessage: 'Đã báo không trả đồ. Người thuê có 72 giờ để phản hồi, sau đó quản trị viên ToyFlow quyết định.',
+    invalidate: [rentalKeys.all],
+    invalidateOnConflict: true,
+  })
 
 /** UC18: bên bị khiếu nại phản hồi một lần (multipart: message, 0–10 ảnh) */
 export const useRespondRentalDispute = (orderId: string) => {

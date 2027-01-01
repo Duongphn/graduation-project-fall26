@@ -4,6 +4,7 @@ import {
   OPEN_DISPUTE_STATUSES,
   rulingUpholdsClaim,
 } from '../constants/dispute-ruling.js';
+import { NOT_RETURNED_REASON } from '../constants/rental-complaint.js';
 import { type RentalOrderStatus } from '../constants/rental-order-status.js';
 import { type ToyImage } from '../interfaces/toy-listing.ports.js';
 import { Conversation } from '../models/conversation.model.js';
@@ -283,6 +284,7 @@ export class RentalDisputeService extends RentalOrderCore {
     order: IRentalOrder,
     claimant: 'owner' | 'renter',
     input: ResolveDisputeBody,
+    lateFee: number,
   ): { split: RulingSplit; compensation: number; rentRefund: number } {
     if (input.compensationRate > 0 && !rulingUpholdsClaim(input.ruling, claimant)) {
       throw new AppError(
@@ -294,7 +296,6 @@ export class RentalDisputeService extends RentalOrderCore {
       );
     }
     const { rentalFee, depositAmount, platformFeeRate } = order.pricing;
-    const lateFee = order.returnInfo?.lateFee ?? 0;
     const rate = input.compensationRate / 100;
     const compensation =
       claimant === 'owner'
@@ -348,7 +349,12 @@ export class RentalDisputeService extends RentalOrderCore {
     }
 
     const claimant = this.claimantOf(dispute, order);
-    const { split, compensation, rentRefund } = this.computeSplit(order, claimant, input);
+    const notReturned = dispute.reason === NOT_RETURNED_REASON;
+    // Báo không trả đồ chỉ là lời chủ đồ: người thuê không có lỗi thì cũng không mất phí trả trễ
+    const dropLateFee = notReturned && input.ruling !== 'RENTER_AT_FAULT';
+    const lateFee = dropLateFee ? 0 : (order.returnInfo?.lateFee ?? 0);
+    const { split, compensation, rentRefund } = this.computeSplit(order, claimant, input, lateFee);
+    const hideToy = notReturned && input.ruling === 'RENTER_AT_FAULT';
     const wallets = await this.prepareSettleWallets(order);
     const resolution = {
       ruling: input.ruling,
@@ -368,6 +374,7 @@ export class RentalDisputeService extends RentalOrderCore {
       changedBy: adminId,
       note: `Quản trị viên giải quyết khiếu nại: ${input.adminDecision}`,
       set: {
+        ...(dropLateFee ? { 'returnInfo.lateDays': 0, 'returnInfo.lateFee': 0 } : {}),
         'settlement.resolution': {
           ruling: input.ruling,
           compensationAmount: compensation,
@@ -403,6 +410,14 @@ export class RentalDisputeService extends RentalOrderCore {
           session,
           'Quyết toán theo phán quyết khiếu nại',
         );
+        // Chủ đồ không còn giữ món đồ: ẩn tin để không ai thuê tiếp, chủ đồ tự hiện lại khi lấy lại được
+        if (hideToy) {
+          await this.toyModel.updateOne(
+            { _id: o.toyId, status: 'active' },
+            { $set: { status: 'hidden' }, $inc: { bookingVersion: 1 } },
+            { session },
+          );
+        }
         // Nhật ký hệ thống (UC31): cùng transaction nên chỉ có dòng log khi phán quyết đã ghi
         await writeAuditLog(
           adminAuditEntry(
@@ -434,7 +449,7 @@ export class RentalDisputeService extends RentalOrderCore {
       updated,
       'owner',
       title,
-      `${intro} ${vnd(split.owner)} đã được chuyển vào ví của bạn${ownerExtra}. ${verdict}`,
+      `${intro} ${vnd(split.owner)} đã được chuyển vào ví của bạn${ownerExtra}. ${verdict}${hideToy ? ' Tin đồ chơi đã được ẩn, bạn có thể hiện lại khi nhận lại đồ.' : ''}`,
       'DISPUTE',
     );
     await this.notifyParty(

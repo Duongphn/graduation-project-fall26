@@ -9,6 +9,11 @@ export const renterComplaintReasons = [
 ] as const;
 export type RenterComplaintReason = (typeof renterComplaintReasons)[number];
 
+/** Chủ đồ báo người thuê quá hạn mà không trả đồ (đơn IN_USE → DISPUTING) */
+export const NOT_RETURNED_REASON = 'NOT_RETURNED';
+export const NOT_RETURNED_DESCRIPTION_MIN = 5;
+export const NOT_RETURNED_DESCRIPTION_MAX = 500;
+
 /** Lý do bắt buộc người thuê liệt kê các bộ phận bị thiếu */
 export const MISSING_PARTS_REASON: RenterComplaintReason = 'MISSING_PARTS';
 /** Danh sách bộ phận bị thiếu: mỗi dòng một bộ phận */

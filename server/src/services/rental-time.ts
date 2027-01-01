@@ -186,6 +186,11 @@ export function returnReminderDue(endDate: Date, now: Date, s: RentalSettings): 
   return reminderTime.getTime() > now.getTime() ? reminderTime : now;
 }
 
+/** Từ lúc này chủ đồ được báo người thuê không trả đồ: hạn trả cộng số giờ chờ. */
+export function notReturnedFrom(endDate: Date, s: RentalSettings): Date {
+  return addHours(rentalEnd(endDate), s.notReturnedHours);
+}
+
 export function settlementDue(requestedAt: Date, s: RentalSettings): Date {
   return addHours(requestedAt, s.settlementHours);
 }

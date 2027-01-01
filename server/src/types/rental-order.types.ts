@@ -36,6 +36,8 @@ export interface RentalSettings {
   disputeReplyHours: number;
   /** Người thuê báo đồ có vấn đề trong số giờ này kể từ lúc nhận đồ (UC17) */
   renterComplaintHours: number;
+  /** Quá hạn trả đủ số giờ này mà chưa trả thì chủ đồ được báo không trả đồ */
+  notReturnedHours: number;
   /** Số ngày sau khi quyết toán mà hai bên còn được đánh giá nhau */
   reviewWindowDays: number;
 }
@@ -56,6 +58,7 @@ export const DEFAULT_RENTAL_SETTINGS: RentalSettings = {
   bookingWindowDays: 180,
   disputeReplyHours: 72,
   renterComplaintHours: 24,
+  notReturnedHours: 72,
   reviewWindowDays: 14,
 };
 
@@ -72,6 +75,7 @@ export const RENTAL_POLICY_FIELDS = [
   'returnReminderHours',
   'disputeReplyHours',
   'renterComplaintHours',
+  'notReturnedHours',
   'lateFeeMultiplier',
 ] as const satisfies readonly (keyof RentalSettings)[];
 
@@ -192,6 +196,8 @@ export interface RentalOrderDto {
     lateFee: number;
     check?: HandoverCheckDto | undefined;
   } | undefined;
+  /** Chủ đồ đã báo người thuê không trả đồ: phí trả trễ tính đến lúc báo */
+  notReturned?: { lateDays: number; lateFee: number } | undefined;
   /** Có khi chủ đồ quyết toán, hoặc chỉ có `resolution` khi Admin phán quyết khiếu nại của người thuê */
   settlement?: {
     result?: 'GOOD' | 'DAMAGED' | undefined;
@@ -415,6 +421,8 @@ export interface RentalOrderDetailDto extends Omit<RentalOrderDto, 'pricing'> {
   delivery?: RentalDeliveryDto | undefined;
   /** Hạn người thuê khiếu nại (UC17), có từ lúc nhận đồ */
   complaintDueAt?: Date | undefined;
+  /** Từ lúc này, nếu đơn vẫn Đang thuê, chủ đồ được báo người thuê không trả đồ */
+  notReturnedFrom?: Date | undefined;
 }
 
 export interface RentalDeliveryDto {

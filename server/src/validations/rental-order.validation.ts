@@ -9,6 +9,8 @@ import {
   MISSING_PART_MAX_LENGTH,
   MISSING_PARTS_MAX_ITEMS,
   MISSING_PARTS_REASON,
+  NOT_RETURNED_DESCRIPTION_MAX,
+  NOT_RETURNED_DESCRIPTION_MIN,
   DISPUTE_RESPONSE_MAX,
   DISPUTE_RESPONSE_MIN,
   renterComplaintReasons,
@@ -362,6 +364,20 @@ function readText(value: unknown, min: number, max: number, message: string): st
     throw new AppError(400, 'VALIDATION_ERROR', message);
   }
   return trimmed;
+}
+
+/** Chủ đồ báo không trả đồ: mô tả việc đã liên hệ người thuê ra sao */
+export function validateNotReturnedInput(body: unknown): { description: string } {
+  const { description } =
+    typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+  return {
+    description: readText(
+      description,
+      NOT_RETURNED_DESCRIPTION_MIN,
+      NOT_RETURNED_DESCRIPTION_MAX,
+      `Mô tả phải có độ dài từ ${NOT_RETURNED_DESCRIPTION_MIN} đến ${NOT_RETURNED_DESCRIPTION_MAX} ký tự.`,
+    ),
+  };
 }
 
 export interface RenterComplaintInput {

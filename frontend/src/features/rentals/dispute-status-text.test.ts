@@ -30,6 +30,15 @@ describe('disputingStatusText (BUG-03 test prod 11/12)', () => {
     expect(text).toMatch(/^Đã hết hạn phản hồi\./)
   })
 
+  it('chủ đồ báo không trả đồ: hai bên thấy đúng việc, không nói hư hỏng', () => {
+    const ask = (isOwner: boolean, dispute: object) =>
+      disputingStatusText({ isOwner, claimant: 'owner', notReturned: true, dispute: dispute as never, now: NOW })
+    expect(ask(true, open).title).toBe('Đã báo người thuê không trả đồ')
+    expect(ask(false, open).text).toMatch(/Bạn có 72 giờ để phản hồi.*mất toàn bộ tiền cọc/)
+    expect(ask(false, { ...open, response: reply }).text).toMatch(/Bạn đã gửi phản hồi/)
+    expect(ask(true, expired).text).toMatch(/Người thuê không phản hồi trong hạn/)
+  })
+
   it('giữ lời nhắc cũ khi chưa tải xong khiếu nại', () => {
     const { text } = disputingStatusText({ isOwner: false, claimant: 'owner', now: NOW })
     expect(text).toMatch(/72 giờ/)

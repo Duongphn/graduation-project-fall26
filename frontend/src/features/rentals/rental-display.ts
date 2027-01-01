@@ -232,6 +232,7 @@ export const COMPLAINT_REASON_META: Record<string, { label: string; hint?: strin
   NOT_AS_DESCRIBED: { label: 'Không đúng mô tả', hint: 'Khác mẫu, khác tình trạng chủ đồ đã ghi' },
   OTHER: { label: 'Vấn đề khác', hint: 'Mô tả cụ thể ở bên dưới' },
   DAMAGED_ON_RETURN: { label: 'Hư hỏng khi trả' },
+  NOT_RETURNED: { label: 'Không trả đồ' },
 }
 
 export const complaintReasonLabel = (reason: string) => COMPLAINT_REASON_META[reason]?.label ?? reason

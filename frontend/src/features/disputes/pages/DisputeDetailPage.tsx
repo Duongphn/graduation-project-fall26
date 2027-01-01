@@ -39,11 +39,14 @@ export function DisputeDetailPage() {
         </div>
         <DisputeEvidence dispute={dispute} />
         <DisputeConversationCard key={`chat-${dispute.id}`} dispute={dispute} />
-        <AiDamageAssessmentCard
-          orderId={dispute.order.id}
-          audience="admin"
-          readOnly={dispute.status === 'resolved' || dispute.status === 'closed'}
-        />
+        {/* Không trả đồ thì không có ảnh lúc trả để AI đối chiếu */}
+        {dispute.reason !== 'NOT_RETURNED' && (
+          <AiDamageAssessmentCard
+            orderId={dispute.order.id}
+            audience="admin"
+            readOnly={dispute.status === 'resolved' || dispute.status === 'closed'}
+          />
+        )}
         <DisputeDecisionPanel key={dispute.id} dispute={dispute} />
       </div>
     </>

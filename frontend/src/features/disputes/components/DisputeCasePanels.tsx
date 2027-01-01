@@ -79,6 +79,12 @@ export function DisputeCaseCard({ dispute }: { dispute: DisputeDetail }) {
             {formatMoney(returnInfo.lateFee)} ({returnInfo.lateDays} ngày, trừ vào cọc)
           </Descriptions.Item>
         )}
+        {dispute.rentalOrder.notReturned && (
+          <Descriptions.Item label="Phí trả trễ">
+            {formatMoney(dispute.rentalOrder.notReturned.lateFee)} ({dispute.rentalOrder.notReturned.lateDays} ngày, chỉ trừ
+            vào cọc nếu người thuê có lỗi)
+          </Descriptions.Item>
+        )}
         <Descriptions.Item label="Mở lúc">
           {formatDateTime(dispute.openedAt)}
           {isOpen && openDays > 0 && ` (đã mở ${openDays} ngày)`}
@@ -111,7 +117,13 @@ export function DisputeEvidence({ dispute }: { dispute: DisputeDetail }) {
   const { handover, returnInfo } = dispute.rentalOrder
   const claim = (
     <EvidenceBlock
-      title={dispute.claimant === 'owner' ? 'Ảnh hư hỏng khi nhận lại' : 'Khiếu nại khi nhận đồ'}
+      title={
+        dispute.reason === 'NOT_RETURNED'
+          ? 'Báo người thuê không trả đồ'
+          : dispute.claimant === 'owner'
+            ? 'Ảnh hư hỏng khi nhận lại'
+            : 'Khiếu nại khi nhận đồ'
+      }
       at={dispute.openedAt}
       photos={dispute.evidencePhotos}
       text={dispute.description}
