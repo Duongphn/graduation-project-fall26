@@ -7,6 +7,7 @@ import { isVerifiedUser } from '../repositories/donation-request.repository.js';
 import { saveWithActiveCategory } from '../repositories/toy-listing.repository.js';
 import { AppError } from '../utils/app-error.js';
 import { validateToyImage } from '../utils/image-validation.js';
+import { uploadImages } from '../utils/upload-images.js';
 import { objectIdSchema } from '../validations/common.validation.js';
 import { handoverMethodSchema } from '../validations/donation-request.validation.js';
 import { DONOR_REQUEST_NOTE_MAX } from '../constants/donation-request-transitions.js';
@@ -117,13 +118,12 @@ export const createDonationPost = async (
   const target = parseDonationTarget(body);
   if (target) await assertOrganizationTakesToys(target.organizationId, target.handoverMethod);
 
-  const uploaded: Array<{ url: string; publicId: string }> = [];
+  const uploaded = await uploadImages(imageStorage, files);
   const cleanUp = async () => {
     if (uploaded.length === 0) return;
     await imageStorage.delete(uploaded.map((image) => image.publicId)).catch(() => undefined);
   };
   try {
-    for (const file of files) uploaded.push(await imageStorage.upload(file.buffer, file.mimetype));
     // The check above ran before the uploads; the touch write re-checks the category atomically.
     // A new document on every run of the callback, which runs again after a transient commit
     // error.
