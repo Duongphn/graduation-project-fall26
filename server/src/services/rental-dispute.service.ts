@@ -442,9 +442,13 @@ export class RentalDisputeService extends RentalOrderCore {
     const title = 'Khiếu nại đơn thuê đã được giải quyết';
     const intro = `Quản trị viên đã giải quyết khiếu nại đơn ${updated.code}.`;
     const verdict = `Phán quyết: ${rulingLabels[input.ruling]}. Lý do: ${input.adminDecision}`;
-    const ownerExtra = compensation > 0 ? ` (gồm ${vnd(compensation)} bồi thường)` : '';
-    const renterExtra =
-      compensation > 0 ? ` (đã trừ ${vnd(compensation)} bồi thường cho chủ đồ)` : '';
+    // Nêu cả phí trả trễ, không thì người thuê không hiểu vì sao cọc còn ít hơn phần bồi thường đã trừ
+    const extras = [
+      ...(lateFee > 0 ? [`${vnd(lateFee)} phí trả trễ`] : []),
+      ...(compensation > 0 ? [`${vnd(compensation)} bồi thường`] : []),
+    ].join(' và ');
+    const ownerExtra = extras ? ` (gồm ${extras})` : '';
+    const renterExtra = extras ? ` (đã trừ ${extras} cho chủ đồ)` : '';
     await this.notifyParty(
       updated,
       'owner',
