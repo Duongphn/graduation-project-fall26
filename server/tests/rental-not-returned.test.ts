@@ -142,6 +142,11 @@ describe('Chủ đồ báo người thuê không trả đồ', () => {
     expect(total.sum).toBe(0);
     expect((await RentalOrder.findById(id))?.status).toBe('COMPLETED');
     expect((await Toy.findById(toyId))?.status).toBe('hidden');
+    // Thông báo nêu đủ phí trả trễ lẫn bồi thường
+    const bodyTo = (userId: string) =>
+      notifier.sent.find((n: any) => n.userId === userId && n.title === 'Khiếu nại đơn thuê đã được giải quyết').body;
+    expect(bodyTo(renterId)).toContain('(đã trừ 150.000 VND phí trả trễ và 50.000 VND bồi thường cho chủ đồ)');
+    expect(bodyTo(ownerId)).toContain('(gồm 150.000 VND phí trả trễ và 50.000 VND bồi thường)');
     await resolve(dispute.id, 'RENTER_AT_FAULT', 100).expect(409);
 
     // Nhận lại đồ rồi thì chủ đồ tự hiện tin lại được
@@ -170,6 +175,7 @@ describe('Chủ đồ báo người thuê không trả đồ', () => {
       .expect(200);
     await resolve((await disputeOf(id)).id, 'OWNER_AT_FAULT', 0).expect(200);
     expect(await balances()).toEqual({ escrow: 0, owner: 135_000, platform: 15_000, renter: 350_000 });
+    expect(notifier.sent.filter((n: any) => n.userId === renterId).at(-1).body).not.toContain('đã trừ');
     expect((await Toy.findById(toyId))?.status).toBe('active');
     const order = await RentalOrder.findById(id);
     expect(order?.returnInfo).toMatchObject({ lateDays: 0, lateFee: 0 });
