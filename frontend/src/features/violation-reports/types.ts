@@ -118,6 +118,18 @@ export interface PayoutHoldInput {
   note: string
 }
 
+// Refund the buyer of a held purchase in full; the order is cancelled.
+export interface PurchaseRefundInput {
+  orderId: string
+  note: string
+}
+
+export interface PurchaseRefundResult {
+  id: string
+  code: string
+  refund: number
+}
+
 export type ReportStatusCounts = Record<ReportStatus, number>
 
 export interface ReportFilters {

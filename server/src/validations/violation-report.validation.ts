@@ -282,6 +282,24 @@ export const payoutHoldBodySchema = z
   .openapi('PurchasePayoutHoldRequest');
 export type PayoutHoldBody = z.infer<typeof payoutHoldBodySchema>;
 
+/** Refund the buyer of a held purchase (UC29): the order is cancelled, the seller gets nothing. */
+export const purchaseRefundBodySchema = z
+  .object({
+    orderId: objectIdSchema,
+    note: z.string().trim().min(5).max(300).openapi({
+      description: 'Shown to the buyer and the seller.',
+      example: 'Người bán gửi nhầm món, người mua đã gửi trả lại.',
+    }),
+  })
+  .strict()
+  .openapi('PurchaseRefundRequest');
+export type PurchaseRefundBody = z.infer<typeof purchaseRefundBodySchema>;
+
+export const purchaseRefundResultSchema = z
+  .object({ id: z.string(), code: z.string(), refund: z.number().int() })
+  .openapi('PurchaseRefundResult');
+export type PurchaseRefundResult = z.infer<typeof purchaseRefundResultSchema>;
+
 export const payoutHoldResultSchema = reportPurchaseOrderSchema.openapi('PurchasePayoutHoldResult');
 
 export const adminReportDetailSchema = adminReportListItemSchema

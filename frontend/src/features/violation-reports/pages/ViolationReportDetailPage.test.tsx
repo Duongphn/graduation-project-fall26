@@ -9,7 +9,7 @@ import type { ReportDetail } from '../types'
 import { ViolationReportDetailPage } from './ViolationReportDetailPage'
 
 // No network: the api module is replaced; each test decides what the server answers.
-vi.mock('../api', () => ({ violationReportsApi: { detail: vi.fn(), resolve: vi.fn(), payoutHold: vi.fn() } }))
+vi.mock('../api', () => ({ violationReportsApi: { detail: vi.fn(), resolve: vi.fn(), payoutHold: vi.fn(), refundPurchase: vi.fn() } }))
 
 const detail = vi.mocked(violationReportsApi.detail)
 const payoutHold = vi.mocked(violationReportsApi.payoutHold)
@@ -178,6 +178,26 @@ describe('ViolationReportDetailPage (UC29, STC_COM_05)', () => {
       expect(payoutHold).toHaveBeenCalledWith(base.id, { orderId: order.id, hold: true, note: 'Hàng không đúng mô tả, đang xem xét.' }),
     )
     expect(await screen.findByText('Đã tạm giữ tiền của đơn.')).toBeInTheDocument()
+  }, 15_000)
+
+  it('hoàn tiền người mua: chỉ có ở đơn đang giữ, phải nhập lý do', async () => {
+    const user = userEvent.setup()
+    const refundPurchase = vi.mocked(violationReportsApi.refundPurchase)
+    refundPurchase.mockResolvedValue({ id: order.id, code: order.code, refund: 230_000 })
+    const free = { ...order, id: '64b0000000000000000000d2', code: 'PO261219-FREE1' }
+    const held = { ...order, payoutHold: { heldAt: '2026-12-19T08:00:00.000Z', note: 'Đang xem xét.', reportId: base.id } }
+    detail.mockResolvedValue({ ...base, purchaseOrders: [free, held] })
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Hoàn tiền người mua' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent(/230\.000.*người bán không nhận tiền/)
+    const ok = within(dialog).getByRole('button', { name: 'Hoàn tiền' })
+    expect(ok).toBeDisabled()
+    await user.type(within(dialog).getByRole('textbox'), ' Gửi nhầm món. ')
+    await user.click(ok)
+    await waitFor(() => expect(refundPurchase).toHaveBeenCalledWith(base.id, { orderId: order.id, note: 'Gửi nhầm món.' }))
+    expect(await screen.findByText(/Đã hoàn 230\.000.*PO261219-ABCDE/)).toBeInTheDocument()
   }, 15_000)
 
   it('đơn đang giữ hiển thị lý do và nút bỏ giữ, kể cả khi báo cáo đã đóng', async () => {

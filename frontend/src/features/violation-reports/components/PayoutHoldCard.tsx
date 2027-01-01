@@ -1,7 +1,7 @@
 import { App, Button, Card, Input, Tag, Typography } from 'antd'
 
 import { formatDateTime, formatMoney } from '../../../utils/format'
-import { usePayoutHold } from '../hooks'
+import { usePayoutHold, usePurchaseRefund } from '../hooks'
 import type { ReportDetail, ReportPurchaseOrder } from '../types'
 
 const NOTE_MIN = 5
@@ -18,19 +18,16 @@ type ModalApi = ReturnType<typeof App.useApp>['modal']
 // that modal.confirm returns, and the note lives in a local variable.
 function openPayoutDialog(
   modal: ModalApi,
-  order: ReportPurchaseOrder,
-  hold: boolean,
+  text: { title: string; content: string; okText: string; danger?: boolean },
   submit: (note: string) => Promise<void>,
 ) {
   let note = ''
   const dialog = modal.confirm({
-    title: hold ? `Tạm giữ tiền đơn ${order.code}?` : `Bỏ giữ tiền đơn ${order.code}?`,
+    title: text.title,
     content: (
       <div className="flex flex-col gap-2">
         <Typography.Paragraph className="!mb-0">
-          {hold
-            ? 'ToyFlow sẽ không tự trả tiền cho người bán khi hết hạn xác nhận, cho đến khi Admin bỏ giữ. Người mua vẫn có thể xác nhận đã nhận hàng.'
-            : 'Đơn tiếp tục như bình thường. Nếu đã quá hạn xác nhận, đơn sẽ tự hoàn tất và trả tiền người bán trong lần chạy tiếp theo.'}
+          {text.content}
         </Typography.Paragraph>
         <Input.TextArea
           aria-label="Lý do gửi người mua và người bán"
@@ -39,13 +36,13 @@ function openPayoutDialog(
           rows={3}
           onChange={(event) => {
             note = event.target.value
-            dialog.update({ okButtonProps: { disabled: note.trim().length < NOTE_MIN } })
+            dialog.update({ okButtonProps: { disabled: note.trim().length < NOTE_MIN, danger: text.danger ?? false } })
           }}
         />
       </div>
     ),
-    okText: hold ? 'Tạm giữ tiền' : 'Bỏ giữ',
-    okButtonProps: { disabled: true },
+    okText: text.okText,
+    okButtonProps: { disabled: true, danger: text.danger ?? false },
     cancelText: 'Hủy',
     onOk: () => submit(note.trim()).catch(() => undefined),
   })
@@ -57,14 +54,43 @@ interface PayoutHoldCardProps {
 
 // Evaluation III.C, UC29: the buyer reported the seller. While the report is pending the Admin
 // holds the payout of a sent purchase between them, so JOB-08 does not pay the seller after
-// 7 days; the Admin releases it once the case is clear (also after the report is closed).
+// 7 days; then the Admin releases it or refunds the buyer in full (also after the report is closed).
+// A refund needs the hold first, so the seller is told before losing the money.
 export function PayoutHoldCard({ report }: PayoutHoldCardProps) {
   const { modal } = App.useApp()
   const mutation = usePayoutHold()
+  const refund = usePurchaseRefund()
 
   const ask = (order: ReportPurchaseOrder, hold: boolean) =>
-    openPayoutDialog(modal, order, hold, (note) =>
-      mutation.mutateAsync({ id: report.id, input: { orderId: order.id, hold, note } }).then(() => undefined),
+    openPayoutDialog(
+      modal,
+      hold
+        ? {
+            title: `Tạm giữ tiền đơn ${order.code}?`,
+            content:
+              'ToyFlow sẽ không tự trả tiền cho người bán khi hết hạn xác nhận, cho đến khi Admin bỏ giữ. Người mua vẫn có thể xác nhận đã nhận hàng.',
+            okText: 'Tạm giữ tiền',
+          }
+        : {
+            title: `Bỏ giữ tiền đơn ${order.code}?`,
+            content:
+              'Đơn tiếp tục như bình thường. Nếu đã quá hạn xác nhận, đơn sẽ tự hoàn tất và trả tiền người bán trong lần chạy tiếp theo.',
+            okText: 'Bỏ giữ',
+          },
+      (note) =>
+        mutation.mutateAsync({ id: report.id, input: { orderId: order.id, hold, note } }).then(() => undefined),
+    )
+
+  const askRefund = (order: ReportPurchaseOrder) =>
+    openPayoutDialog(
+      modal,
+      {
+        title: `Hoàn tiền đơn ${order.code} cho người mua?`,
+        content: `Người mua nhận lại ${formatMoney(order.totalPayable)}, đơn bị huỷ và người bán không nhận tiền. Không hoàn tác được. ToyFlow không theo dõi việc gửi trả, nên hãy chắc người mua đã trả lại đồ nếu cần.`,
+        okText: 'Hoàn tiền',
+        danger: true,
+      },
+      (note) => refund.mutateAsync({ id: report.id, input: { orderId: order.id, note } }).then(() => undefined),
     )
 
   return (
@@ -85,9 +111,14 @@ export function PayoutHoldCard({ report }: PayoutHoldCardProps) {
                 <Typography.Text type="secondary" className="text-xs">
                   Lý do: {order.payoutHold.note}
                 </Typography.Text>
-                <Button size="small" className="self-start" onClick={() => ask(order, false)}>
-                  Bỏ giữ
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="small" onClick={() => ask(order, false)}>
+                    Bỏ giữ
+                  </Button>
+                  <Button size="small" danger onClick={() => askRefund(order)}>
+                    Hoàn tiền người mua
+                  </Button>
+                </div>
               </>
             ) : (
               <>

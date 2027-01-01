@@ -31,8 +31,8 @@ export interface PurchaseSettlement {
   autoSettled?: boolean | undefined;
 }
 
-/** Ai hủy đơn: người mua, người bán, hay job tự hủy khi quá hạn gửi hàng */
-export const purchaseCancelSources = ['BUYER', 'SELLER', 'SYSTEM'] as const;
+/** Ai hủy đơn: người mua, người bán, job tự hủy khi quá hạn gửi hàng, hay Admin hoàn tiền đơn đã gửi (UC29) */
+export const purchaseCancelSources = ['BUYER', 'SELLER', 'SYSTEM', 'ADMIN'] as const;
 export type PurchaseCancelSource = (typeof purchaseCancelSources)[number];
 
 export interface PurchaseCancellation {

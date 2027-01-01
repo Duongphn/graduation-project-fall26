@@ -160,4 +160,60 @@ describe('Admin payout hold of a reported purchase (UC28, UC29, JOB-08)', () => 
       .send({ orderId: other.orderId, hold: true, note: NOTE })
       .expect(403);
   });
+
+  const refund = (reportId: string, body: Record<string, unknown>, auth = authHeader(admin.id, 'ADMIN')) =>
+    request(app).post(`/api/v1/admin/violation-reports/${reportId}/purchase-refund`).set(auth).send(body);
+
+  it('refunds the buyer of a held purchase in full, once', async () => {
+    const { seller, buyer, orderId, reportId } = await buyAndShip();
+    const before = await balance({ userId: buyer.id });
+
+    // Not held yet: the seller was not told, so no refund
+    expect((await refund(reportId, { orderId, note: NOTE }).expect(409)).body.error.code).toBe('ORDER_NOT_REFUNDABLE');
+    await hold(reportId, { orderId, hold: true, note: NOTE }).expect(200);
+
+    const both = await Promise.all([refund(reportId, { orderId, note: NOTE }), refund(reportId, { orderId, note: NOTE })]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(both.find((r) => r.status === 200)?.body.data).toMatchObject({ id: orderId, refund: 200_000 });
+
+    expect(await balance({ userId: buyer.id })).toBe(before + 200_000);
+    expect(await balance({ userId: seller.id })).toBe(0);
+    expect(await balance({ ownerType: 'escrow' })).toBe(0);
+    const seen = (await request(app).get(`/api/v1/purchase-orders/${orderId}`).set(authHeader(buyer.id)).expect(200)).body.data;
+    expect(seen).toMatchObject({ status: 'CANCELLED', cancellation: { by: 'ADMIN', reason: NOTE } });
+    expect(seen.payoutHold).toBeUndefined();
+    expect(seen.timer).toBeUndefined();
+    expect(seen.history.at(-1)).toMatchObject({ status: 'CANCELLED', by: 'ADMIN' });
+
+    // The toy can be listed again, but only by the seller
+    expect(await Toy.findOne({ ownerId: seller.id })).toMatchObject({ status: 'hidden', quantity: 1 });
+    expect(await AuditLog.countDocuments({ action: 'purchase.refund' })).toBe(1);
+    expect(await service.runDueTimers(new Date(Date.now() + 8 * DAY))).toEqual({ cancelled: 0, autoCompleted: 0, failed: 0 });
+  });
+
+  it('pays only one side when the buyer confirms at the same time as the refund', async () => {
+    const { seller, buyer, orderId, reportId } = await buyAndShip();
+    await hold(reportId, { orderId, hold: true, note: NOTE }).expect(200);
+    await deliverPurchase(app, orderId, buyer.id).expect(200);
+    const before = await balance({ userId: buyer.id });
+    const [received, refunded] = await Promise.all([
+      request(app).post(`/api/v1/purchase-orders/${orderId}/receive`).set(authHeader(buyer.id)).send(),
+      refund(reportId, { orderId, note: NOTE }),
+    ]);
+    expect([received.status, refunded.status].filter((status) => status === 200)).toHaveLength(1);
+    expect(await balance({ ownerType: 'escrow' })).toBe(0);
+    expect(await balance({ userId: seller.id })).toBe(received.status === 200 ? 190_000 : 0);
+    expect(await balance({ userId: buyer.id })).toBe(before + (refunded.status === 200 ? 200_000 : 0));
+  });
+
+  it('refuses a refund of an order of other people, a short note and a non-Admin', async () => {
+    const mine = await buyAndShip();
+    const other = await buyAndShip();
+    await hold(other.reportId, { orderId: other.orderId, hold: true, note: NOTE }).expect(200);
+    expect((await refund(mine.reportId, { orderId: other.orderId, note: NOTE }).expect(404)).body.error.code).toBe('ORDER_NOT_FOUND');
+    await refund(other.reportId, { orderId: other.orderId, note: '  abc  ' }).expect(400);
+    await refund(other.reportId, { orderId: other.orderId, note: 'x'.repeat(301) }).expect(400);
+    await refund(other.reportId, { orderId: other.orderId, note: NOTE }, authHeader(other.buyer.id)).expect(403);
+    expect((await PurchaseOrder.findById(other.orderId))?.status).toBe('SHIPPING');
+  });
 });

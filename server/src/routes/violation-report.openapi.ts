@@ -19,6 +19,8 @@ import {
   createReportBodySchema,
   payoutHoldBodySchema,
   payoutHoldResultSchema,
+  purchaseRefundBodySchema,
+  purchaseRefundResultSchema,
   reportStatusCountsSchema,
   resolveReportBodySchema,
   resolveReportResultSchema,
@@ -121,6 +123,27 @@ openApiRegistry.registerPath({
       content: jsonContent(successResponseSchema(resolveReportResultSchema)),
     },
     ...errorResponses(400, 401, 403, 404, 409, 422),
+  },
+});
+
+openApiRegistry.registerPath({
+  method: 'post',
+  path: `${ADMIN_BASE}/{id}/purchase-refund`,
+  tags: adminTags,
+  summary: 'Refund the buyer of a held purchase in full',
+  description:
+    'Only a sent, not completed purchase between the reporter and the reported user whose payout ' +
+    'is held. The whole amount paid goes back to the buyer, the order becomes CANCELLED (by ' +
+    'ADMIN) and the toy post stays hidden. Writes purchase.refund and notifies both sides. 404 ' +
+    'ORDER_NOT_FOUND, 409 ORDER_NOT_REFUNDABLE.',
+  security: bearerAuthSecurity,
+  request: { params: idParamsSchema, body: { content: jsonContent(purchaseRefundBodySchema) } },
+  responses: {
+    200: {
+      description: 'The refunded order',
+      content: jsonContent(successResponseSchema(purchaseRefundResultSchema)),
+    },
+    ...errorResponses(400, 401, 403, 404, 409),
   },
 });
 

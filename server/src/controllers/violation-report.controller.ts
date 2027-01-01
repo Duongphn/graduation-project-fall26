@@ -15,6 +15,7 @@ import type {
   AdminReportListQuery,
   CreateReportBody,
   PayoutHoldBody,
+  PurchaseRefundBody,
   ResolveReportBody,
 } from '../validations/violation-report.validation.js';
 
@@ -59,6 +60,14 @@ export const resolve = async (request: Request, response: Response): Promise<voi
   sendSuccess(response, result, {
     message: result.status === 'dismissed' ? 'Đã bỏ qua báo cáo.' : 'Đã xử lý báo cáo.',
   });
+};
+
+// POST /api/v1/admin/violation-reports/:id/purchase-refund
+export const purchaseRefund = async (request: Request, response: Response): Promise<void> => {
+  const { id } = getValidatedParams<IdParams>(response);
+  const body = getValidatedBody<PurchaseRefundBody>(request);
+  const result = await adminService.refundPurchase(id, body, getAdminContext(request));
+  sendSuccess(response, result, { message: 'Đã hoàn tiền cho người mua.' });
 };
 
 // POST /api/v1/admin/violation-reports/:id/payout-hold
