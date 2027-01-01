@@ -6,6 +6,7 @@ import { apiGet, apiPatch, apiPost, apiPostForm } from '../../services/http'
 import type { RentalPricing } from '../toy-catalog/rental-request-api'
 import type { ToyImage } from '../toy-listings/toy-listing-api'
 import { myWalletQuery, walletKeys } from '../wallet/wallet-queries'
+import { appendPhotos } from '../../utils/shrink-image'
 
 /**
  * GET /rentals, GET /rentals/:id, /history, POST /:id/accept, /:id/reject (UC07), POST /:id/pay (UC08),
@@ -500,9 +501,9 @@ const HANDOVER_SUCCESS: Record<HandoverStep, string> = {
 export const useRentalHandover = (orderId: string, step: HandoverStep, onSuccess?: () => void) => {
   const onError = usePhotoErrorHandler()
   return useApiMutation({
-    mutationFn: ({ photos, check, how }: { photos: File[]; check?: HandoverCheck; how?: HandoverMethodInput }) => {
+    mutationFn: async ({ photos, check, how }: { photos: File[]; check?: HandoverCheck; how?: HandoverMethodInput }) => {
       const form = new FormData()
-      photos.forEach((file) => form.append('photos', file))
+      await appendPhotos(form, 'photos', photos)
       appendCheck(form, check)
       appendMethod(form, how)
       return apiPostForm<RentalOrder>(`/rentals/${orderId}/${step}`, form)
@@ -522,9 +523,9 @@ export const RETURN_NOTE_MAX = 500
 export const useRentalReturn = (orderId: string) => {
   const onError = usePhotoErrorHandler()
   return useApiMutation({
-    mutationFn: ({ photos, note, check }: { photos: File[]; note: string; check?: HandoverCheck }) => {
+    mutationFn: async ({ photos, note, check }: { photos: File[]; note: string; check?: HandoverCheck }) => {
       const form = new FormData()
-      photos.forEach((file) => form.append('photos', file))
+      await appendPhotos(form, 'photos', photos)
       if (note.trim()) form.append('note', note.trim())
       appendCheck(form, check)
       return apiPostForm<RentalOrder>(`/rentals/${orderId}/return`, form)
@@ -629,7 +630,7 @@ const SETTLE_SUCCESS: Record<SettlementResult, string> = {
 export const useOpenRentalComplaint = (orderId: string) => {
   const onError = usePhotoErrorHandler()
   return useApiMutation({
-    mutationFn: ({
+    mutationFn: async ({
       reason,
       description,
       missingParts = [],
@@ -644,7 +645,7 @@ export const useOpenRentalComplaint = (orderId: string) => {
       form.append('reason', reason)
       form.append('description', description.trim())
       if (reason === 'MISSING_PARTS') missingParts.forEach((part) => form.append('missingParts', part))
-      photos.forEach((file) => form.append('photos', file))
+      await appendPhotos(form, 'photos', photos)
       return apiPostForm<RentalOrder>(`/rentals/${orderId}/complaints`, form)
     },
     successMessage: 'Đã gửi khiếu nại. Chủ đồ có 72 giờ để phản hồi, sau đó quản trị viên ToyFlow quyết định.',
@@ -668,10 +669,10 @@ export const useReportNotReturned = (orderId: string) =>
 export const useRespondRentalDispute = (orderId: string) => {
   const onError = usePhotoErrorHandler()
   return useApiMutation({
-    mutationFn: ({ message, photos }: { message: string; photos: File[] }) => {
+    mutationFn: async ({ message, photos }: { message: string; photos: File[] }) => {
       const form = new FormData()
       form.append('message', message.trim())
-      photos.forEach((file) => form.append('photos', file))
+      await appendPhotos(form, 'photos', photos)
       return apiPostForm<RentalDispute>(`/rentals/${orderId}/dispute/response`, form)
     },
     successMessage: 'Đã gửi phản hồi. Quản trị viên ToyFlow sẽ xem xét hồ sơ của cả hai bên.',
@@ -684,7 +685,7 @@ export const useRespondRentalDispute = (orderId: string) => {
 export const useRentalSettle = (orderId: string) => {
   const onError = usePhotoErrorHandler()
   return useApiMutation({
-    mutationFn: (input: SettleInput) => {
+    mutationFn: async (input: SettleInput) => {
       if (input.result === 'GOOD')
         return apiPost<RentalOrder>(`/rentals/${orderId}/settle`, {
           result: 'GOOD',
@@ -694,7 +695,7 @@ export const useRentalSettle = (orderId: string) => {
       form.append('result', 'DAMAGED')
       form.append('description', input.description.trim())
       appendCheck(form, input.check)
-      input.photos.forEach((file) => form.append('photos', file))
+      await appendPhotos(form, 'photos', input.photos)
       return apiPostForm<RentalOrder>(`/rentals/${orderId}/settle`, form)
     },
     successMessage: (_data, input) => SETTLE_SUCCESS[input.result],

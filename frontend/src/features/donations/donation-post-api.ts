@@ -1,6 +1,7 @@
 import { httpClient, type ApiResponse } from '../../services/http-client'
 import type { ToyListing } from '../toy-listings/toy-listing-api'
 import type { DonationHandoverMethod } from './types'
+import { appendPhotos } from '../../utils/shrink-image'
 
 /** Tin tặng vừa tạo: như ToyListing nhưng listingType là 'donate' */
 export type DonationPost = Omit<ToyListing, 'listingType'> & {
@@ -41,7 +42,7 @@ export async function createDonationPost(input: DonationPostInput): Promise<Dona
   form.append('ageRange', JSON.stringify({ minAge: input.minAge, maxAge: input.maxAge }))
   form.append('safetyDeclaration', String(input.safetyDeclaration))
   form.append('hasSmallParts', String(input.hasSmallParts))
-  input.images.forEach((file) => form.append('images', file))
+  await appendPhotos(form, 'images', input.images)
   if (input.organizationId && input.handoverMethod) {
     form.append('organizationId', input.organizationId)
     form.append('handoverMethod', input.handoverMethod)
@@ -74,7 +75,7 @@ export async function updateDonationPost(toyId: string, input: DonationPostUpdat
   form.append('description', input.description)
   form.append('ageRange', JSON.stringify({ minAge: input.minAge, maxAge: input.maxAge }))
   form.append('hasSmallParts', String(input.hasSmallParts))
-  input.newImages.forEach((file) => form.append('images', file))
+  await appendPhotos(form, 'images', input.newImages)
   if (input.removeImagePublicIds.length > 0) {
     form.append('removeImagePublicIds', JSON.stringify(input.removeImagePublicIds))
   }

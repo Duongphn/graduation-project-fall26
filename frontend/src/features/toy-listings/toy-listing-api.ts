@@ -7,6 +7,7 @@ import {
   tooFewPhotosMessage,
   type ListingFormValues,
 } from './toy-listing-schema'
+import { appendPhotos } from '../../utils/shrink-image'
 
 /** Các endpoint /toys và /categories trả JSON thô (chưa bọc envelope `{ success, data }`) */
 
@@ -124,7 +125,7 @@ function appendListingFields(form: FormData, values: ListingFormValues, savedCat
 export async function createToyListing(payload: { values: ListingFormValues; newImages: File[] }): Promise<ToyListing> {
   const form = new FormData()
   appendListingFields(form, payload.values)
-  payload.newImages.forEach((file) => form.append('images', file))
+  await appendPhotos(form, 'images', payload.newImages)
 
   const { data } = await httpClient.post<ToyListing>('/toys', form, { timeout: 60_000 })
   return data
@@ -140,7 +141,7 @@ export async function updateToyListing(payload: {
 }): Promise<ToyListing> {
   const form = new FormData()
   appendListingFields(form, payload.values, payload.savedCategoryId)
-  payload.newImages.forEach((file) => form.append('images', file))
+  await appendPhotos(form, 'images', payload.newImages)
   if (payload.removeImagePublicIds.length > 0) {
     form.append('removeImagePublicIds', JSON.stringify(payload.removeImagePublicIds))
   }
