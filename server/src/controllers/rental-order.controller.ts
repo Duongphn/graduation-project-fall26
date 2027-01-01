@@ -258,6 +258,16 @@ export class RentalOrderController {
     }
   };
 
+  /** Chủ đồ báo người thuê quá hạn không trả đồ (JSON: description) */
+  public reportNotReturned = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const data = await this.service.reportNotReturned(req.auth!, req.params.id as string, req.body);
+      res.status(201).json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  };
+
   public getDispute = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const data = await this.service.getDispute(req.auth!, req.params.id as string);

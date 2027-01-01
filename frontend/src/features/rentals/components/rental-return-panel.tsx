@@ -123,6 +123,8 @@ export function RentalReturnPanel({ order, now }: { order: RentalOrderDetail; no
           <span>
             <strong>Đã quá hạn trả {lateDays} ngày.</strong> Phí trễ đang tính thêm {formatVnd(dailyRate)} mỗi ngày
             và trừ vào tiền cọc, hãy gửi trả sớm nhất có thể.
+            {order.notReturnedFrom &&
+              ` Từ ${formatDateTime(order.notReturnedFrom)} chủ đồ có thể báo bạn không trả đồ và bạn có thể mất toàn bộ tiền cọc.`}
           </span>
         </p>
       ) : (

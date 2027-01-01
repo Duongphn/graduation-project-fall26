@@ -6,6 +6,8 @@ import type {
   ReportListItem,
   ReportListParams,
   PayoutHoldInput,
+  PurchaseRefundInput,
+  PurchaseRefundResult,
   ReportPurchaseOrder,
   ReportStatusCounts,
   ResolveReportInput,
@@ -32,4 +34,8 @@ export const violationReportsApi = {
   // Hold or release the payout of a sent purchase from the reported user to the reporter.
   payoutHold: (id: string, input: PayoutHoldInput) =>
     apiPost<ReportPurchaseOrder>(`${ADMIN_BASE}/${id}/payout-hold`, input),
+
+  // Refund the buyer of a held purchase in full (409 ORDER_NOT_REFUNDABLE when it is not held).
+  refundPurchase: (id: string, input: PurchaseRefundInput) =>
+    apiPost<PurchaseRefundResult>(`${ADMIN_BASE}/${id}/purchase-refund`, input),
 }

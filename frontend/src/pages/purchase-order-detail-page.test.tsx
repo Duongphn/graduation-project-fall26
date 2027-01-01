@@ -162,6 +162,19 @@ describe('PurchaseOrderDetailPage', () => {
     expect(screen.getByText(/ToyFlow đã hoàn toàn bộ tiền vào ví của bạn/)).toBeInTheDocument()
   })
 
+  it.each([
+    ['buyer-1', /ToyFlow đã hoàn toàn bộ tiền vào ví của bạn/],
+    ['seller-1', /Tin của bạn đang ẩn/],
+  ])('Admin hoàn tiền theo báo cáo: %s thấy lý do và tiền về đâu', async (userId, money) => {
+    renderAs(userId, order({ status: 'CANCELLED', cancelledAt: '2026-11-23T03:00:00.000Z', cancellation: { by: 'ADMIN', reason: 'Gửi nhầm món' }, history: [{ status: 'CANCELLED', at: '2026-11-23T03:00:00.000Z', by: 'ADMIN' }] }))
+
+    const text = await screen.findByText(/Quản trị viên đã huỷ đơn\. Lý do: Gửi nhầm món\./)
+    expect(text).toHaveTextContent(money)
+    expect(screen.queryByText('Bạn sẽ nhận')).not.toBeInTheDocument()
+    expect(screen.queryByText(/tự huỷ/)).not.toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Lịch sử trạng thái' })).getByRole('listitem')).toHaveTextContent('Quản trị viên')
+  })
+
   it('đơn tự huỷ vì quá hạn vẫn hiện câu cũ', async () => {
     renderAs('seller-1', order({ status: 'CANCELLED', cancelledAt: '2026-11-23T03:00:00.000Z', cancellation: { by: 'SYSTEM', reason: 'Người bán không gửi hàng đúng hạn' } }))
 

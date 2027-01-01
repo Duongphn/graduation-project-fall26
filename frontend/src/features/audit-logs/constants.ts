@@ -69,6 +69,7 @@ export const auditActionLabels: Record<string, string> = {
   'withdrawal.reject': 'Từ chối lệnh rút tiền (hoàn tiền vào ví)',
   'purchase.payout_hold': 'Tạm giữ tiền đơn mua (có báo cáo)',
   'purchase.payout_release': 'Bỏ giữ tiền đơn mua',
+  'purchase.refund': 'Hoàn tiền đơn mua cho người mua',
 }
 
 export const auditActionLabel = (action: string): string =>

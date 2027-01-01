@@ -138,3 +138,34 @@ it('số lẻ dùng dấu phẩy ở phí nền tảng và điểm tin cậy (DE
   expect(screen.getByText('Phí nền tảng 12,5%')).toBeInTheDocument()
   expect(screen.getByText('4,5')).toBeInTheDocument()
 })
+
+describe('Người thuê không trả đồ', () => {
+  const late = { status: 'IN_USE', period: { startDate: '2026-01-01', endDate: '2026-01-03' } } as const
+
+  it('chủ đồ báo được khi đã tới mốc server gửi', async () => {
+    const user = renderPage(orderOf({ ...late, notReturnedFrom: '2026-01-06T17:00:00.000Z' }), OWNER)
+    vi.mocked(httpClient.post).mockResolvedValue({ data: { success: true, data: orderOf({ status: 'DISPUTING' }) } } as never)
+    await user.click(screen.getByRole('button', { name: 'Báo không trả đồ' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent(/tối đa 200\.000/)
+    await user.type(screen.getByRole('textbox'), 'Gọi 3 lần không trả lời')
+    await user.click(screen.getByRole('button', { name: 'Gửi khiếu nại' }))
+    await waitFor(() => expect(httpClient.post).toHaveBeenCalled())
+    expect(vi.mocked(httpClient.post).mock.calls[0].slice(0, 2)).toEqual([
+      '/rentals/o1/not-returned',
+      { description: 'Gọi 3 lần không trả lời' },
+    ])
+  })
+
+  it('chưa tới mốc thì chỉ cho biết khi nào báo được', () => {
+    renderPage(orderOf({ ...late, notReturnedFrom: '2099-01-06T17:00:00.000Z' }), OWNER)
+    expect(screen.queryByRole('button', { name: 'Báo không trả đồ' })).not.toBeInTheDocument()
+    expect(screen.getByText(/07\/01\/2099.*bạn có thể báo không trả đồ/)).toBeInTheDocument()
+  })
+
+  it('người thuê quá hạn không thấy nút nhưng được cảnh báo mất cọc', () => {
+    renderPage(orderOf({ ...late, notReturnedFrom: '2026-01-06T17:00:00.000Z' }), RENTER)
+    expect(screen.queryByRole('button', { name: 'Báo không trả đồ' })).not.toBeInTheDocument()
+    expect(screen.getByText(/mất toàn bộ tiền cọc/)).toBeInTheDocument()
+  })
+})

@@ -26,6 +26,7 @@ export const PURCHASE_FILTER_STATUSES = ['PAID', 'SHIPPING', 'DELIVERED', 'COMPL
 /** Người làm mỗi lần đổi trạng thái: "Người bán · Trần B", hoặc "Hệ thống" */
 export function historyActor(entry: PurchaseHistoryEntry, order: PurchaseOrder): string {
   if (entry.by === 'SYSTEM') return 'Hệ thống'
+  if (entry.by === 'ADMIN') return 'Quản trị viên'
   const [role, name] = entry.by === 'BUYER' ? ['Người mua', order.buyerName] : ['Người bán', order.sellerName]
   return name ? `${role} · ${name}` : role
 }

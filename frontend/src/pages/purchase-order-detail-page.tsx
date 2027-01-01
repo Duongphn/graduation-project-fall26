@@ -96,8 +96,8 @@ function MoneyCard({ order, role }: { order: PurchaseOrder; role: PurchaseRole }
             {pricing.shippingFee > 0 && <Row label="Phí giao hàng" value={`+${formatVnd(pricing.shippingFee)}`} />}
             <Row label={`Hoa hồng ToyFlow (${commissionPercent(pricing)})`} value={`−${formatVnd(pricing.platformFee)}`} />
             <Row
-              label={settlement ? 'Đã nhận vào ví' : 'Bạn sẽ nhận'}
-              value={formatVnd(settlement?.sellerReceived ?? pricing.sellerNet)}
+              label={settlement ? 'Đã nhận vào ví' : order.status === 'CANCELLED' ? 'Bạn nhận (đơn đã huỷ)' : 'Bạn sẽ nhận'}
+              value={formatVnd(settlement?.sellerReceived ?? (order.status === 'CANCELLED' ? 0 : pricing.sellerNet))}
               strong
             />
           </>
@@ -145,6 +145,13 @@ function WaitingNote({ order, role }: { order: PurchaseOrder; role: PurchaseRole
         : ''
     const reason = order.cancellation.reason.trim()
     text = `${who} đã huỷ đơn. Lý do: ${/[.!?…]$/.test(reason) ? reason : `${reason}.`} ${money}${listing}`
+  } else if (order.status === 'CANCELLED' && order.cancellation?.by === 'ADMIN') {
+    const reason = order.cancellation.reason.trim()
+    const money =
+      role === 'buyer'
+        ? 'ToyFlow đã hoàn toàn bộ tiền vào ví của bạn.'
+        : 'Toàn bộ tiền đã hoàn cho người mua. Tin của bạn đang ẩn, bạn có thể hiện lại sau khi nhận lại đồ.'
+    text = `Quản trị viên đã huỷ đơn. Lý do: ${/[.!?…]$/.test(reason) ? reason : `${reason}.`} ${money}`
   } else if (order.status === 'CANCELLED') {
     text =
       role === 'seller'

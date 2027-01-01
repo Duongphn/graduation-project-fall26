@@ -299,6 +299,12 @@ All routes are mounted under `/api/v1/rentals`. Every endpoint requires authenti
 - **When**: order `IN_USE`, at most `rental.renterComplaintHours` (default 24, copied onto the order like the other time limits, GB-38) after `rentalStartedAt`; later is `409 COMPLAINT_WINDOW_CLOSED`.
 - **Response (`201 Created`)**: the order in `DISPUTING` (its timer removed). A `Dispute` is created with the Renter as claimant, the Owner as respondent, the photos as `evidencePhotos`, the parts as `missingParts` and `timer.dueAt = now + disputeReplyHours`. The Owner gets a `DISPUTE` notification and the Admins a link to the case. The Owner's own way to complain stays `settle` with `DAMAGED`.
 
+### 14b. Owner Reports the Toy Not Returned
+- **Method / Path**: `POST /api/v1/rentals/:id/not-returned` (JSON), the Owner only.
+- **Body**: `description` (5–500 characters).
+- **When**: order `IN_USE`, at least `rental.notReturnedHours` (default 72, copied onto the order, GB-38) after the end of the last rental day; earlier is `409 NOT_RETURNED_TOO_EARLY` with `details.availableFrom`. The detail response carries this moment as `notReturnedFrom`.
+- **Response (`201 Created`)**: the order in `DISPUTING` with `notReturned { lateDays, lateFee }`, the late fee counted up to the report. A `Dispute` (`NOT_RETURNED`) opens with the Renter as respondent; the reply window and the Admin ruling are the same as for damage. The late fee is only taken when the ruling is `RENTER_AT_FAULT`; the toy post is then hidden until the Owner shows it again.
+
 ### 15. View and Answer the Dispute (UC18)
 - `GET /api/v1/rentals/:id/dispute` (either party): `{ id, code, status, reason, description, claimant, viewerRole, evidencePhotos, missingParts?, openedAt, replyDueAt, canRespond, response?, resolvedAt? }`. `404 DISPUTE_NOT_FOUND` when the order has none. The ruling and its amounts are in the order's `settlement.resolution`.
 - `POST /api/v1/rentals/:id/dispute/response` (`multipart/form-data`), the respondent only (`403 FORBIDDEN_RENTAL_ACTION` for the claimant): `message` (10–1000 characters), `photos` (0–10 images). Once only (`409 DISPUTE_ALREADY_ANSWERED`), before the deadline (`409 DISPUTE_REPLY_CLOSED`). The dispute becomes `under_review` with `response { message, photos, respondedAt }`; the claimant and the Admins are notified.
@@ -336,6 +342,7 @@ All error responses adhere to the standard envelope `{ "success": false, "error"
 | `INVALID_RENTAL_TRANSITION` | 409 | Action cannot be performed in the current order status or deadline has expired |
 | `DISPUTE_NOT_FOUND` | 404 | Admin: the dispute does not exist or is not a rental dispute; party: the order has no dispute |
 | `DISPUTE_REPLY_PENDING` | 409 | Admin: the other party has not replied and the reply window is still open (`details.replyDueAt`) |
+| `NOT_RETURNED_TOO_EARLY` | 409 | Owner reports the toy not returned before `notReturnedFrom` |
 | `COMPLAINT_WINDOW_CLOSED` | 409 | Renter complaint more than `renterComplaintHours` (24h) after receipt |
 | `DISPUTE_ALREADY_ANSWERED` | 409 | The respondent already replied to the dispute |
 | `DISPUTE_REPLY_CLOSED` | 409 | The reply comes after the 72h deadline |

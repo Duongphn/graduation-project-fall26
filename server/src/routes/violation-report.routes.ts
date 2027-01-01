@@ -10,6 +10,7 @@ import {
   adminReportListQuerySchema,
   createReportBodySchema,
   payoutHoldBodySchema,
+  purchaseRefundBodySchema,
   resolveReportBodySchema,
 } from '../validations/violation-report.validation.js';
 import './violation-report.openapi.js';
@@ -55,4 +56,9 @@ adminViolationReportsRouter.post(
   '/:id/payout-hold',
   validateRequest({ params: idParamsSchema, body: payoutHoldBodySchema }),
   controller.payoutHold,
+);
+adminViolationReportsRouter.post(
+  '/:id/purchase-refund',
+  validateRequest({ params: idParamsSchema, body: purchaseRefundBodySchema }),
+  controller.purchaseRefund,
 );

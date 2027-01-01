@@ -906,10 +906,51 @@ export class PurchaseOrderService {
   }
 
   /**
-   * Lõi hủy dùng chung cho job và người dùng: hoàn toàn bộ tiền từ Escrow về ví người mua, chuyển đơn
-   * sang CANCELLED và gỡ khoá chống bán trùng của tin. Chỉ đơn còn PAID mới được xử lý (đọc lại trong
-   * transaction), nên người dùng hủy, người bán gửi hàng và job chạy cùng lúc thì chỉ một bên thắng.
-   * Trả null khi đơn không còn PAID (hoặc chưa tới hạn với job).
+   * Admin hoàn toàn bộ tiền cho người mua khi báo cáo đúng (hàng nhầm, hỏng, không nhận được; UC29).
+   * Chỉ đơn đã gửi, chưa hoàn tất và đang bị giữ tiền. Tin vẫn ẩn để người bán tự hiện lại.
+   * `audit` chạy trong cùng transaction. Trả null khi đơn không còn ở trạng thái đó.
+   */
+  public async refundHeldOrder(
+    orderId: Types.ObjectId,
+    input: {
+      adminId: string;
+      note: string;
+      audit: (refund: number, session: ClientSession) => Promise<void>;
+    },
+  ): Promise<{ refund: number } | null> {
+    const order = await this.cancelPaidOrder(
+      orderId,
+      { by: 'ADMIN', userId: input.adminId, reason: input.note, reopenListing: false, audit: input.audit },
+      new Date(),
+    );
+    if (!order) return null;
+
+    const refund = order.pricing?.totalPayable ?? order.price;
+    const link = `/purchases/${order._id.toString()}`;
+    notify({
+      type: 'PURCHASE_ORDER',
+      to: [order.buyerId.toString()],
+      title: 'Admin đã hoàn tiền đơn mua',
+      body: `ToyFlow đã hoàn ${refund.toLocaleString('vi-VN')} đ của đơn ${order.code} vào ví của bạn. Lý do: ${asSentence(input.note)}`,
+      link,
+      actorId: input.adminId,
+    });
+    notify({
+      type: 'PURCHASE_ORDER',
+      to: [order.sellerId.toString()],
+      title: 'Đơn bán đã bị huỷ và hoàn tiền',
+      body: `Admin đã huỷ đơn ${order.code} và hoàn toàn bộ tiền cho người mua. Lý do: ${asSentence(input.note)} Tin của bạn đang ẩn, bạn có thể hiện lại sau khi nhận lại đồ.`,
+      link,
+      actorId: input.adminId,
+    });
+    return { refund };
+  }
+
+  /**
+   * Lõi hủy dùng chung cho job, người dùng và Admin: hoàn toàn bộ tiền từ Escrow về ví người mua, chuyển
+   * đơn sang CANCELLED và gỡ khoá chống bán trùng của tin. Chỉ đơn còn PAID (Admin: đơn đã gửi đang bị giữ
+   * tiền) mới được xử lý, đọc lại trong transaction, nên nhiều thao tác cùng lúc thì chỉ một bên thắng.
+   * Trả null khi đơn không còn ở trạng thái đó (hoặc chưa tới hạn với job).
    */
   private async cancelPaidOrder(
     orderId: Types.ObjectId,
@@ -921,11 +962,16 @@ export class PurchaseOrderService {
       reopenListing: boolean;
       /** Job: chỉ hủy khi hạn gửi hàng đã qua */
       dueBefore?: Date | undefined;
+      /** Admin: ghi nhật ký trong cùng transaction */
+      audit?: ((refund: number, session: ClientSession) => Promise<void>) | undefined;
     },
     now: Date,
   ): Promise<HydratedDocument<IPurchaseOrder> | null> {
     return withTransaction(async (session: ClientSession) => {
-      const filter: Record<string, unknown> = { _id: orderId, status: 'PAID' };
+      const filter: Record<string, unknown> =
+        opts.by === 'ADMIN'
+          ? { _id: orderId, status: { $in: ['SHIPPING', 'DELIVERED'] }, payoutHold: { $exists: true } }
+          : { _id: orderId, status: 'PAID' };
       if (opts.dueBefore) filter['timer.dueAt'] = { $lte: opts.dueBefore };
       const order = await this.purchaseOrderModel.findOne(filter).session(session);
       if (!order) return null; // Người bán vừa gửi hàng, hoặc đơn đã được hủy
@@ -940,7 +986,9 @@ export class PurchaseOrderService {
           ? `người bán không gửi hàng trong ${formatHours(policyOf(order).shipDeadlineHours)}`
           : opts.by === 'BUYER'
             ? 'người mua hủy đơn'
-            : 'người bán hủy đơn';
+            : opts.by === 'ADMIN'
+              ? 'Admin hoàn tiền theo báo cáo'
+              : 'người bán hủy đơn';
       await this.ledger.post(
         `purchase_order_refund_${order._id.toString()}`,
         { kind: 'purchase_order', id: order._id.toString() },
@@ -970,6 +1018,7 @@ export class PurchaseOrderService {
           : { $inc: { quantity: 1, bookingVersion: 1 } },
         { session },
       );
+      await opts.audit?.(refund, session);
       return order;
     });
   }

@@ -98,6 +98,7 @@ describe('Rental orders keep the settings they were created with (GB-38)', () =>
       returnReminderHours: 24,
       disputeReplyHours: 72,
       renterComplaintHours: 24,
+      notReturnedHours: 72,
       lateFeeMultiplier: 1.5,
     });
   });

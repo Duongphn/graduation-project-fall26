@@ -1,12 +1,14 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import { useApiMutation } from '../../hooks/useApiMutation'
+import { formatMoney } from '../../utils/format'
 import { accountKeys } from '../accounts/hooks'
 import { auditLogKeys } from '../audit-logs/hooks'
 import { violationReportsApi } from './api'
 import type {
   CreateReportInput,
   PayoutHoldInput,
+  PurchaseRefundInput,
   ReportFilters,
   ReportListParams,
   ResolveReportInput,
@@ -58,6 +60,16 @@ export const usePayoutHold = () =>
       violationReportsApi.payoutHold(id, input),
     successMessage: (order) =>
       order.payoutHold ? 'Đã tạm giữ tiền của đơn.' : 'Đã bỏ giữ tiền của đơn.',
+    invalidate: [reportKeys.all, auditLogKeys.all],
+    invalidateOnConflict: true,
+  })
+
+// The report is right: refund the buyer of the held purchase in full.
+export const usePurchaseRefund = () =>
+  useApiMutation({
+    mutationFn: ({ id, input }: { id: string; input: PurchaseRefundInput }) =>
+      violationReportsApi.refundPurchase(id, input),
+    successMessage: (order) => `Đã hoàn ${formatMoney(order.refund)} của đơn ${order.code} cho người mua.`,
     invalidate: [reportKeys.all, auditLogKeys.all],
     invalidateOnConflict: true,
   })

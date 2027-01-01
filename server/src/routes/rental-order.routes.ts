@@ -36,6 +36,8 @@ export function createRentalOrderRouter(
   router.post('/:id/settle', authenticate, requireActor, rentalPhotoUpload, controller.settle);
   // Khiếu nại (UC17–UC18): người thuê mở, hai bên xem, bên bị khiếu nại phản hồi một lần
   router.post('/:id/complaints', authenticate, requireActor, rentalPhotoUpload, controller.openComplaint);
+  // Chủ đồ báo người thuê quá hạn không trả đồ: mở khiếu nại để Admin phán quyết tiền cọc
+  router.post('/:id/not-returned', authenticate, requireActor, controller.reportNotReturned);
   router.get('/:id/dispute', authenticate, controller.getDispute);
   router.post('/:id/dispute/response', authenticate, requireActor, rentalPhotoUpload, controller.respondToDispute);
 

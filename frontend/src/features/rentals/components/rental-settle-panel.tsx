@@ -421,10 +421,12 @@ export function RentalSettlementRecord({ order, isOwner }: { order: RentalOrderD
           <Scale aria-hidden />
           <span>
             <strong>
-              {/* Khiếu nại của chủ đồ đi qua quyết toán Hư hỏng; của người thuê thì không có result */}
+              {/* Báo hư hỏng có result; báo không trả đồ chỉ có disputeId; người thuê khiếu nại thì không có cả hai */}
               {settlement.result === 'DAMAGED'
                 ? 'Quản trị viên đã giải quyết khiếu nại hư hỏng'
-                : 'Quản trị viên đã giải quyết khiếu nại của người thuê'}
+                : settlement.disputeId
+                  ? 'Quản trị viên đã giải quyết khiếu nại không trả đồ'
+                  : 'Quản trị viên đã giải quyết khiếu nại của người thuê'}
             </strong>
             <time dateTime={resolution.resolvedAt}>{formatDateTime(resolution.resolvedAt)}</time>
           </span>

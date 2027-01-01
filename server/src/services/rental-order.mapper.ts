@@ -95,6 +95,11 @@ export function toRentalOrderDto(doc: RentalOrderDoc | IRentalOrder): RentalOrde
             check: toCheckDto(doc.returnInfo.check),
           }
         : undefined,
+    // Báo không trả đồ: có phí trễ nhưng người thuê chưa từng gửi yêu cầu trả
+    notReturned:
+      doc.returnInfo && !doc.returnInfo.requestedAt && (doc.returnInfo.lateDays ?? 0) > 0
+        ? { lateDays: doc.returnInfo.lateDays, lateFee: doc.returnInfo.lateFee ?? 0 }
+        : undefined,
     // Khiếu nại của người thuê không qua quyết toán: settlement chỉ có resolution sau phán quyết
     settlement:
       doc.settlement && (doc.settlement.settledAt || doc.settlement.resolution)
@@ -213,6 +218,7 @@ export function toRentalOrderDetailDto(
     financialBreakdown?: RentalFinancialBreakdownDto | undefined;
     viewerRole?: 'renter' | 'owner' | 'admin' | undefined;
     complaintDueAt?: Date | undefined;
+    notReturnedFrom?: Date | undefined;
   } = {},
 ): RentalOrderDetailDto {
   const baseDto = toRentalOrderDto(order);
@@ -234,6 +240,7 @@ export function toRentalOrderDetailDto(
     pricing,
     ...(delivery ? { delivery } : {}),
     ...(extras.complaintDueAt ? { complaintDueAt: extras.complaintDueAt } : {}),
+    ...(extras.notReturnedFrom ? { notReturnedFrom: extras.notReturnedFrom } : {}),
     ...(extras.toy !== undefined ? { toy: extras.toy } : {}),
     ...(extras.renter !== undefined ? { renter: extras.renter } : {}),
     ...(extras.owner !== undefined ? { owner: extras.owner } : {}),

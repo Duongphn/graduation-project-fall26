@@ -4,6 +4,7 @@ import { reportStatuses, type ReportAction } from '../constants/violation-report
 import * as repository from '../repositories/violation-report.repository.js';
 import { countViolationsOf } from '../repositories/account-admin.repository.js';
 import { adminAuditEntry, writeAuditLog } from '../repositories/audit-log.repository.js';
+import { WalletLedgerRepository } from '../repositories/wallet-ledger.repository.js';
 import type { AdminContext } from '../utils/admin-context.js';
 import { buildPrivateImageUrl } from '../utils/cloudinary-signing.js';
 import { zeroFilledCounts } from '../utils/counts.js';
@@ -19,6 +20,8 @@ import {
   type AdminReportListItem,
   type AdminReportListQuery,
   type PayoutHoldBody,
+  type PurchaseRefundBody,
+  type PurchaseRefundResult,
   type ReportConversation,
   type ReportPurchaseOrder,
   type ReportStatusCounts,
@@ -31,6 +34,7 @@ import {
   notifyLocked,
   type LockResult,
 } from './account-lock.service.js';
+import { PurchaseOrderService } from './purchase-order.service.js';
 import {
   accountWarnedNotice,
   listingRemovedNotice,
@@ -396,6 +400,51 @@ export const setPayoutHold = async (
   });
 
   return toReportPurchase(updated);
+};
+
+/**
+ * The report is right (wrong, broken or missing toy): the Admin refunds the buyer in full. Only an
+ * order whose payout is held, so the seller was told first and JOB-08 cannot pay at the same time.
+ */
+export const refundPurchase = async (
+  id: string,
+  body: PurchaseRefundBody,
+  context: AdminContext,
+): Promise<PurchaseRefundResult> => {
+  const report = await repository.findReportById(id);
+  if (!report) throw reportNotFound();
+  if (!report.target.userId) throw purchaseNotFound();
+  const order = await repository.findPurchaseBetween(
+    body.orderId,
+    report.reporterId,
+    report.target.userId,
+  );
+  if (!order) throw purchaseNotFound();
+
+  const result = await new PurchaseOrderService(new WalletLedgerRepository()).refundHeldOrder(
+    order._id,
+    {
+      adminId: context.actor.actorId,
+      note: body.note,
+      audit: (refund, session) =>
+        writeAuditLog(
+          adminAuditEntry(
+            context,
+            'purchase.refund',
+            { kind: 'PURCHASE_ORDER', id: String(order._id) },
+            { code: order.code, reportId: id, note: body.note, refund },
+          ),
+          session,
+        ),
+    },
+  );
+  if (!result) {
+    throw conflict(
+      'ORDER_NOT_REFUNDABLE',
+      'Chỉ hoàn tiền được đơn đã gửi hàng, chưa hoàn tất và đang được tạm giữ tiền.',
+    );
+  }
+  return { id: String(order._id), code: order.code, refund: result.refund };
 };
 
 // ---- Resolve ----

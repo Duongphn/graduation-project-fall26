@@ -50,7 +50,7 @@ export interface PurchasePhoto {
 export interface PurchaseHistoryEntry {
   status: PurchaseStatus
   at: string
-  by: 'BUYER' | 'SELLER' | 'SYSTEM'
+  by: 'BUYER' | 'SELLER' | 'SYSTEM' | 'ADMIN'
   userId?: string
 }
 
@@ -85,8 +85,8 @@ export interface PurchaseOrder {
   completedAt?: string
   /** CANCELLED: lúc đơn bị huỷ (người mua, người bán, hoặc tự huỷ vì người bán không gửi hàng đúng hạn) */
   cancelledAt?: string
-  /** Ai huỷ và lý do; SYSTEM là tự huỷ vì quá hạn gửi hàng. Đơn huỷ trước khi có chức năng này không có */
-  cancellation?: { by: 'BUYER' | 'SELLER' | 'SYSTEM'; reason: string }
+  /** Ai huỷ và lý do; SYSTEM là tự huỷ vì quá hạn gửi hàng, ADMIN là hoàn tiền theo báo cáo (UC29). Đơn huỷ trước khi có chức năng này không có */
+  cancellation?: { by: 'BUYER' | 'SELLER' | 'SYSTEM' | 'ADMIN'; reason: string }
   /** Admin đang tạm giữ tiền vì người mua đã báo cáo người bán (UC28, UC29) */
   payoutHold?: { heldAt: string; note: string }
   settlement?: { settledAt: string; sellerReceived: number; platformFee: number; autoSettled?: boolean }

@@ -16,6 +16,7 @@ import { RentalComplaintPanel } from '../features/rentals/components/rental-comp
 import { RentalDisputePanel } from '../features/rentals/components/rental-dispute-panel'
 import { RentalReviewPanel } from '../features/reviews/components/rental-review-panel'
 import { RentalHandoverPanel, RentalHandoverRecord } from '../features/rentals/components/rental-handover-panel'
+import { RentalNotReturnedPanel } from '../features/rentals/components/rental-not-returned-panel'
 import { RentalPayPanel } from '../features/rentals/components/rental-pay-panel'
 import { RentalReturnPanel, RentalReturnRecord } from '../features/rentals/components/rental-return-panel'
 import { RentalSettlePanel, RentalSettlementRecord } from '../features/rentals/components/rental-settle-panel'
@@ -225,6 +226,7 @@ function DecisionPanel({ order, isOwner, isRenter, now }: DecisionPanelProps) {
               ? 'Người thuê không xác nhận trước hạn nên hệ thống đã tự xác nhận nhận hàng. Bạn sẽ được báo khi người thuê gửi trả đồ.'
               : 'Bạn sẽ được báo khi người thuê gửi trả đồ.'}
         </p>
+        {due.late && isOwner && <RentalNotReturnedPanel order={order} now={now} />}
       </section>
     )
   }
@@ -278,7 +280,8 @@ function DecisionPanel({ order, isOwner, isRenter, now }: DecisionPanelProps) {
     // Không có quyết toán: người thuê khiếu nại khi nhận đồ (UC17); có: chủ đồ báo hư hỏng khi đối soát (UC11)
     ;({ title, text } = disputingStatusText({
       isOwner,
-      claimant: order.settlement ? 'owner' : 'renter',
+      claimant: order.settlement || order.notReturned ? 'owner' : 'renter',
+      notReturned: Boolean(order.notReturned),
       dispute: dispute.data,
       now,
     }))

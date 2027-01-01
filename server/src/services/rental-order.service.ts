@@ -4,6 +4,7 @@ import {
   type RentalOrderStatus,
   type RentalTimerKind,
 } from '../constants/rental-order-status.js';
+import { NOT_RETURNED_REASON } from '../constants/rental-complaint.js';
 import { type ToyImage } from '../interfaces/toy-listing.ports.js';
 import { type LedgerEntry } from '../interfaces/wallet.ports.js';
 import { type RentalDelivery, type RentalOrderDoc } from '../models/rental-order.model.js';
@@ -13,6 +14,7 @@ import {
   addHours,
   assertRentalDays,
   formatHours,
+  notReturnedFrom,
   ownerResponseDue,
   paymentDue,
   receiptDue,
@@ -63,6 +65,7 @@ import {
   validateDisputeResponseInput,
   validateHandoverCheckInput,
   validateHandoverMethodInput,
+  validateNotReturnedInput,
   validateRenterComplaintInput,
   type HandoverCheckInput,
 } from '../validations/rental-order.validation.js';
@@ -649,15 +652,15 @@ export class RentalOrderService extends RentalOrderCore {
 
     // GB-38: hạn khiếu nại theo số giờ của chính đơn này, cùng cách tính với openComplaint
     const receivedAt = order.rentalStartedAt ?? order.handover?.receivedAt;
-    const complaintDueAt = receivedAt
-      ? addHours(
-          receivedAt,
-          withOrderPolicy(await this.settings.getRentalSettings(), order.policy).renterComplaintHours,
-        )
-      : undefined;
+    const s = withOrderPolicy(await this.settings.getRentalSettings(), order.policy);
+    const complaintDueAt = receivedAt ? addHours(receivedAt, s.renterComplaintHours) : undefined;
 
     return toRentalOrderDetailDto(order, {
       complaintDueAt,
+      notReturnedFrom:
+        order.status === 'IN_USE' && order.period?.endDate
+          ? notReturnedFrom(order.period.endDate, s)
+          : undefined,
       toy: toyDto,
       renter: renterDto,
       owner: ownerDto,
@@ -1285,6 +1288,92 @@ export class RentalOrderService extends RentalOrderCore {
       'Khiếu nại đơn thuê mới',
       `Đơn thuê ${updated.code} có khiếu nại từ người thuê.`,
       dispute ? notificationLinks.adminDispute(dispute._id.toString()) : undefined,
+    );
+
+    return toRentalOrderDto(updated);
+  }
+
+  /**
+   * Chủ đồ báo người thuê không trả đồ: đơn IN_USE đã quá hạn trả ít nhất notReturnedHours. Phí trả
+   * trễ chốt tại lúc báo, đơn sang DISPUTING; người thuê có disputeReplyHours để phản hồi rồi Admin
+   * phán quyết (tối đa toàn bộ tiền cọc), như khiếu nại hư hỏng.
+   */
+  public async reportNotReturned(
+    actor: RequestActor,
+    orderId: string,
+    body: unknown,
+  ): Promise<RentalOrderDto> {
+    const existing = await this.loadForParty(actor, orderId, 'owner');
+    this.assertStatus(existing, 'IN_USE');
+    const { description } = validateNotReturnedInput(body);
+
+    const now = this.clock.now();
+    const s = withOrderPolicy(await this.settings.getRentalSettings(), existing.policy);
+    const { endDate } = requireRentalPeriod(existing);
+    const availableFrom = notReturnedFrom(endDate, s);
+    if (now.getTime() < availableFrom.getTime()) {
+      throw new AppError(
+        409,
+        'NOT_RETURNED_TOO_EARLY',
+        `Chỉ báo không trả đồ được từ ${formatVnDateTime(availableFrom)}, khi đã quá hạn trả ${formatHours(s.notReturnedHours)}.`,
+        { availableFrom },
+      );
+    }
+    const { lateDays, lateFee } = computeLateFee(
+      {
+        endDate,
+        dailyRate: existing.pricing.dailyRate,
+        depositAmount: existing.pricing.depositAmount,
+      },
+      now,
+      s,
+    );
+
+    const disputeId = new Types.ObjectId();
+    const updated = await this.transition({
+      orderId,
+      from: 'IN_USE',
+      to: 'DISPUTING',
+      changedBy: actor.userId,
+      note: 'Chủ đồ báo người thuê không trả đồ',
+      set: {
+        'returnInfo.lateDays': lateDays,
+        'returnInfo.lateFee': lateFee,
+        'settlement.disputeId': disputeId,
+      },
+      inTransaction: async (order, session) => {
+        await this.disputeModel.create(
+          [
+            {
+              _id: disputeId,
+              code: 'DP' + this.repository.generateCode(now).slice(2),
+              orderType: 'rental_order',
+              orderId: order._id,
+              claimantId: order.ownerId,
+              respondentId: order.renterId,
+              reason: NOT_RETURNED_REASON,
+              description,
+              status: 'open',
+              openedAt: now,
+              timer: { dueAt: addHours(now, s.disputeReplyHours) },
+            },
+          ],
+          { session },
+        );
+      },
+    });
+
+    await this.notifyParty(
+      updated,
+      'renter',
+      'Chủ đồ báo bạn không trả đồ chơi',
+      `Đơn ${updated.code} đã quá hạn trả ${lateDays} ngày. Bạn có ${formatHours(s.disputeReplyHours)} để phản hồi kèm bằng chứng. Sau đó quản trị viên quyết định, bạn có thể mất toàn bộ tiền cọc.`,
+      'DISPUTE',
+    );
+    await this.notifyAdmins(
+      'Khiếu nại không trả đồ chơi mới',
+      `Đơn thuê ${updated.code} bị chủ đồ báo người thuê không trả đồ.`,
+      notificationLinks.adminDispute(disputeId.toString()),
     );
 
     return toRentalOrderDto(updated);

@@ -68,7 +68,9 @@ export function DisputeDecisionPanel({ dispute }: { dispute: DisputeDetail }) {
   const waiting = !dispute.response && new Date(dispute.replyDueAt).getTime() > now
   const upholds = ruling ? rulingUpholdsClaim(ruling, dispute.claimant) : false
   const appliedRate = upholds ? rate : 0
-  const lateFee = dispute.rentalOrder.returnInfo?.lateFee ?? 0
+  // Báo không trả đồ: phí trả trễ chỉ trừ khi người thuê có lỗi (giống server)
+  const notReturnedFee = ruling === 'RENTER_AT_FAULT' ? dispute.rentalOrder.notReturned?.lateFee : 0
+  const lateFee = dispute.rentalOrder.returnInfo?.lateFee ?? notReturnedFee ?? 0
   const split = previewRuling(dispute.rentalOrder.pricing, lateFee, dispute.claimant, ruling ?? 'UNDETERMINED', appliedRate)
   const noteLength = note.trim().length
   const noteError =
