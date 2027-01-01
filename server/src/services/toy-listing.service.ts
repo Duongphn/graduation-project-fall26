@@ -5,11 +5,11 @@ import { toRatingSummary } from './review.mapper.js';
 import { AppError } from '../utils/app-error.js';
 import type { ToyImageStorage } from '../interfaces/toy-listing.ports.js';
 import { validateToyImage } from '../utils/image-validation.js';
+import { uploadImages } from '../utils/upload-images.js';
 import { Toy, type IToy } from '../models/toy.model.js';
 import type {
   ListingFilterStatus,
   OwnerModerationView,
-  ToyImage,
   ToyListingDto,
   ToyListingPorts,
   ToyModeration,
@@ -165,22 +165,7 @@ export class ToyListingService {
       validateToyImage(file.buffer, file.mimetype);
     }
 
-    const uploadedAssets: ToyImage[] = [];
-    try {
-      for (const file of files) {
-        const asset = await this.imageStorage.upload(file.buffer, file.mimetype);
-        uploadedAssets.push(asset);
-      }
-    } catch (uploadError) {
-      if (uploadedAssets.length > 0) {
-        try {
-          await this.imageStorage.delete(uploadedAssets.map((a) => a.publicId));
-        } catch {
-          // Suppress cleanup error to rethrow initial upload error
-        }
-      }
-      throw uploadError;
-    }
+    const uploadedAssets = await uploadImages(this.imageStorage, files);
 
     try {
       // The check above ran before the uploads; the touch write re-checks the category atomically.
@@ -430,22 +415,7 @@ export class ToyListingService {
       validateToyImage(file.buffer, file.mimetype);
     }
 
-    const newUploadedAssets: ToyImage[] = [];
-    try {
-      for (const file of newFiles) {
-        const asset = await this.imageStorage.upload(file.buffer, file.mimetype);
-        newUploadedAssets.push(asset);
-      }
-    } catch (uploadError) {
-      if (newUploadedAssets.length > 0) {
-        try {
-          await this.imageStorage.delete(newUploadedAssets.map((a) => a.publicId));
-        } catch {
-          // Suppress
-        }
-      }
-      throw uploadError;
-    }
+    const newUploadedAssets = await uploadImages(this.imageStorage, newFiles);
 
     // A donation post the Admin rejected is sent again by an edit (UC33 5.1, BF-04 3a). GB-60: a
     // donation post hidden because the Admin cancelled its Shipping request stays hidden until

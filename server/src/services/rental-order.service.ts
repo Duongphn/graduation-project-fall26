@@ -76,6 +76,7 @@ import {
   type EarlierHandover,
 } from './handover-check.rules.js';
 import { validateToyImage } from '../utils/image-validation.js';
+import { uploadImages } from '../utils/upload-images.js';
 import { slugify } from '../utils/slug.js';
 import { type RentalCancelActor } from '../types/order-cancel.types.js';
 import { decideRentalCancel } from './rental-cancel-policy.js';
@@ -840,19 +841,7 @@ export class RentalOrderService extends RentalOrderCore {
       validateToyImage(file.buffer, file.mimetype);
     }
 
-    const uploaded: ToyImage[] = [];
-    try {
-      for (const file of files) {
-        const item = await this.photos.upload(file.buffer, file.mimetype);
-        uploaded.push(item);
-      }
-      return uploaded;
-    } catch (err) {
-      if (uploaded.length > 0) {
-        await this.photos.delete(uploaded.map((p) => p.publicId)).catch(() => {});
-      }
-      throw err;
-    }
+    return uploadImages(this.photos, files);
   }
 
   /**
